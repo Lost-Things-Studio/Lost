@@ -67,7 +67,7 @@ void OvUI::Core::UIManager::ApplyStyle(Styling::EStyle p_style)
 	style.ApplyToImGui(m_scale);
 }
 
-bool OvUI::Core::UIManager::LoadFont(const std::string& p_id, const std::string & p_path, std::optional<float> p_fontSize)
+bool OvUI::Core::UIManager::LoadFont(const std::string& p_id, const std::filesystem::path& p_path, std::optional<float> p_fontSize)
 {
 	if (m_fonts.find(p_id) == m_fonts.end())
 	{
