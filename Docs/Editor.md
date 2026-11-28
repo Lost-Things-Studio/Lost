@@ -1,7 +1,7 @@
 # Editor
 
-What the editor does with the edits made to a scene: undoing and redoing them, the unsaved mark, and the question
-asked before changes are lost.
+What the editor does with the edits made to a scene, a material or an animation graph: undoing and redoing them, the
+unsaved mark, and the question asked before changes are lost.
 
 ## Undo and redo
 
@@ -42,6 +42,14 @@ renderers, its material and its name.
 - each material starts its own edits, forgotten when another is opened;
 - Save marks the material saved.
 
+**The animation graph editor's edits** are its own too (see [Animation](Animation.md#the-graph-editor)):
+- they are undone with its Undo and Redo buttons, or Ctrl+Z and Ctrl+Y while it, or a part of it, has the focus, in
+  edit mode as while the game plays;
+- one edit per gesture: a state moved, a field typed in, a slider dragged;
+- each graph starts its own edits, forgotten when another is opened. Its file renamed in the asset browser, the graph
+  follows it, and its edits are forgotten;
+- the panel shows the graph's unsaved mark, `*` after its path, and Save takes it away.
+
 ### What is not undone
 
 - **Files.** Saving a scene or a material, saving an actor as a prefab, applying an actor to its prefab: undoing such
@@ -72,3 +80,6 @@ its structure takes as much as two copies of the scene file. `OvCore::SceneSyste
   - **Don't Save** goes on, and the changes are lost;
   - **Cancel**, or Escape, stays.
 - **During a game**, the question is about the scene as it was edited. Save stops the game first.
+- **An animation graph with unsaved changes** has the same question, about the graph ("The animation graph
+  "Hero.loanim" has unsaved changes"), before the graph editor opens another graph and before the editor closes, after
+  the scene's. Closing the panel loses nothing: the graph is there when it opens again.
