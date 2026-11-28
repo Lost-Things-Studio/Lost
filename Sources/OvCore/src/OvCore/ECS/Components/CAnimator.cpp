@@ -147,6 +147,11 @@ const std::optional<std::string>& OvCore::ECS::Components::CAnimator::GetError()
 	return m_error;
 }
 
+const OvCore::Animation::AnimationGraph* OvCore::ECS::Components::CAnimator::GetGraph() const
+{
+	return m_graph ? &*m_graph : nullptr;
+}
+
 std::optional<size_t> OvCore::ECS::Components::CAnimator::FindParameter(const std::string& p_name, Animation::EGraphParameterType p_type)
 {
 	const auto* graph = EnsureLoaded();

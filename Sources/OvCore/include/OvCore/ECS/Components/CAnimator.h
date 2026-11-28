@@ -96,6 +96,12 @@ namespace OvCore::ECS::Components
 		const std::optional<std::string>& GetError() const;
 
 		/**
+		* The graph as it plays, or nullptr when none is loaded (no graph file, an error, or not read yet: see IsLoaded).
+		* The graph editor follows it while the game plays
+		*/
+		const Animation::AnimationGraph* GetGraph() const;
+
+		/**
 		* Sets a number parameter, returning false for an unknown parameter or one of another kind
 		* @param p_name
 		* @param p_value
