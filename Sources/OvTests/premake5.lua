@@ -24,8 +24,9 @@ project "OvTests"
 		-- The package tool's commands
 		"%{wks.location}/Sources/LostPack/src/LostPack/Commands.cpp",
 
-		-- The editor's game builder, which needs no window either
+		-- The editor's game builder, which needs no window either, and the graph canvas' geometry
 		"%{wks.location}/Sources/OvEditor/src/OvEditor/Core/GameBuilder.cpp",
+		"%{wks.location}/Sources/OvEditor/src/OvEditor/Utils/GraphCanvas.cpp",
 	}
 
 	includedirs {

@@ -420,4 +420,36 @@ TEST_SUITE("Animation graph")
 		CHECK(graph.GetValue(Parameter(graph, "Grounded")) == 1.0f);
 		CHECK(Weight(graph, 0, "Idle") == doctest::Approx(1.0f));
 	}
+	TEST_CASE("a fade says how far it has gone and which transition started it")
+	{
+		auto graph = Graph();
+		const size_t attack = Parameter(graph, "Attack");
+
+		graph.Update(1.0f / 60.0f);
+		CHECK_FALSE(graph.GetTransitionProgress(1).has_value());
+		CHECK_FALSE(graph.GetActiveTransition(1).has_value());
+
+		// The upper body's first transition, from any state to Swing over 0.1 s
+		graph.SetTrigger(attack);
+		graph.Update(0.02f);
+		REQUIRE(graph.GetTransitionProgress(1).has_value());
+		CHECK(*graph.GetTransitionProgress(1) == doctest::Approx(0.0f));
+		CHECK(graph.GetActiveTransition(1) == 0u);
+
+		graph.Update(0.05f);
+		CHECK(*graph.GetTransitionProgress(1) == doctest::Approx(0.5f));
+		CHECK(graph.GetActiveTransition(1) == 0u);
+
+		// The fade over, nothing fades
+		graph.Update(0.06f);
+		CHECK_FALSE(graph.GetTransitionProgress(1).has_value());
+		CHECK_FALSE(graph.GetActiveTransition(1).has_value());
+
+		// Play fades without a transition; a layer that is not there neither fades
+		CHECK(graph.Play(1, 0, 0.2f));
+		CHECK(graph.GetTransitionProgress(1).has_value());
+		CHECK_FALSE(graph.GetActiveTransition(1).has_value());
+		CHECK_FALSE(graph.GetTransitionProgress(7).has_value());
+		CHECK_FALSE(graph.GetActiveTransition(7).has_value());
+	}
 }
