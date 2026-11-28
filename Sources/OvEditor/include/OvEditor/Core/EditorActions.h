@@ -526,8 +526,16 @@ namespace OvEditor::Core
 		void ConfirmLeaveScene(const std::string& p_what, std::function<void()> p_action);
 
 		/**
-		* Holds a close of the editor's window back until the unsaved changes of the scene are saved or dropped. The editor
-		* calls it at the end of each frame
+		* As ConfirmLeaveScene, then the same question for the animation graph the graph editor has open: for an action
+		* that loses every edit not saved (closing the editor)
+		* @param p_what
+		* @param p_action
+		*/
+		void ConfirmLeaveEditor(const std::string& p_what, std::function<void()> p_action);
+
+		/**
+		* Holds a close of the editor's window back until the unsaved changes of the scene and of the graph editor are
+		* saved or dropped. The editor calls it at the end of each frame
 		*/
 		void HandleCloseRequest();
 		#pragma endregion

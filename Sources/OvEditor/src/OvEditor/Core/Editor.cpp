@@ -25,6 +25,7 @@
 #include <OvTools/Utils/SystemCalls.h>
 
 #include <OvEditor/Core/Editor.h>
+#include <OvEditor/Panels/AnimationGraphEditor.h>
 #include <OvEditor/Panels/AssetBrowser.h>
 #include <OvEditor/Panels/ItemPicker.h>
 #include <OvEditor/Panels/AssetProperties.h>
@@ -152,7 +153,14 @@ void OvEditor::Core::Editor::SetupUI()
 			{
 				EDITOR_EXEC(LoadSceneFromDisk(path));
 			}
-			else if (fileType == EFileType::SCRIPT || fileType == EFileType::SHADER || fileType == EFileType::SHADER_PART || fileType == EFileType::ANIMATION_GRAPH)
+			else if (fileType == EFileType::ANIMATION_GRAPH)
+			{
+				// Once the frame is over: the question about the graph open may be asked first
+				EDITOR_EXEC(DelayAction([path]() {
+					EDITOR_PANEL(AnimationGraphEditor, "Animation Graph Editor").OpenGraph(path);
+				}));
+			}
+			else if (fileType == EFileType::SCRIPT || fileType == EFileType::SHADER || fileType == EFileType::SHADER_PART)
 			{
 				EDITOR_EXEC(OpenInCodeEditor(m_editorActions.GetRealPath(path)));
 			}
@@ -220,6 +228,7 @@ void OvEditor::Core::Editor::SetupUI()
 	m_panelsManager.CreatePanel<Panels::GameView>("Game View", true, settings);
 	m_panelsManager.CreatePanel<Panels::Toolbar>("Toolbar", true, settings);
 	m_panelsManager.CreatePanel<Panels::MaterialEditor>("Material Editor", false, settings);
+	m_panelsManager.CreatePanel<Panels::AnimationGraphEditor>("Animation Graph Editor", false, settings);
 	m_panelsManager.CreatePanel<Panels::ProjectSettings>("Project Settings", false, settings);
 	m_panelsManager.CreatePanel<Panels::AssetProperties>("Asset Properties", false, settings);
 	m_panelsManager.CreatePanel<Panels::TextureDebugger>("Texture Debugger", false, settings);
@@ -334,10 +343,14 @@ void OvEditor::Core::Editor::HandleGlobalShortcuts()
 
 		if (undo || redo)
 		{
-			// The material editor has its own edits, undone while it has the focus
+			// The material editor and the graph editor have their own edits, undone while they have the focus
 			if (auto& materialEditor = EDITOR_PANEL(MaterialEditor, "Material Editor"); materialEditor.IsOpened() && materialEditor.IsFocused())
 			{
 				undo ? materialEditor.Undo() : materialEditor.Redo();
+			}
+			else if (auto& graphEditor = EDITOR_PANEL(AnimationGraphEditor, "Animation Graph Editor"); graphEditor.HasFocus())
+			{
+				undo ? graphEditor.Undo() : graphEditor.Redo();
 			}
 			else
 			{

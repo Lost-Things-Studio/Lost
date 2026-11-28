@@ -18,6 +18,7 @@
 #include <OvCore/ECS/Components/CSkinnedMeshRenderer.h>
 #include <OvCore/Global/ServiceLocator.h>
 #include <OvCore/Helpers/GUIDrawer.h>
+#include <OvCore/Helpers/GUIHelpers.h>
 #include <OvCore/Helpers/Serializer.h>
 #include <OvCore/ResourceManagement/ModelManager.h>
 #include <OvCore/SceneSystem/Scene.h>
@@ -681,11 +682,23 @@ void OvCore::ECS::Components::CAnimator::BuildParameterWidgets(OvUI::Internal::W
 	}
 
 	auto& reload = p_container.CreateWidget<OvUI::Widgets::Buttons::Button>("Reload Graph");
+	reload.lineBreak = false;
 	reload.ClickedEvent += [this, &p_container]
 	{
 		Reload();
 		EnsureLoaded();
 		BuildParameterWidgets(p_container);
+	};
+
+	// In the editor, the graph editor
+	auto& edit = p_container.CreateWidget<OvUI::Widgets::Buttons::Button>("Edit Graph");
+	edit.disabled = m_graphPath.empty();
+	edit.ClickedEvent += [this]
+	{
+		if (!m_graphPath.empty())
+		{
+			OvCore::Helpers::GUIHelpers::Open(m_graphPath);
+		}
 	};
 
 	const auto* graph = EnsureLoaded();
