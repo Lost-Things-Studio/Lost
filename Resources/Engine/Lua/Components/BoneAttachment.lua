@@ -4,6 +4,8 @@
 --- The skinned mesh is the target actor's SkinnedMeshRenderer when a target is set, else the nearest ancestor's.
 --- Every frame, once every script has run, the actor is placed at the bone's pose times the offset:
 --- no script has to read the bone. Attachments are placed parents first, so one can ride on another.
+--- A script reading the transform of the actor, or of one under it, finds it on its bone as the bone stands then:
+--- the read places it first.
 ---@class BoneAttachment : Component
 BoneAttachment = {}
 

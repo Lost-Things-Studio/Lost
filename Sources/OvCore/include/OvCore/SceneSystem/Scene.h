@@ -170,6 +170,14 @@ namespace OvCore::SceneSystem
 		void UpdateBoneAttachments();
 
 		/**
+		* Places the bone attachments of an actor and of its ancestors on their bones as the bones stand now, from the
+		* top down, so that what reads the actor's transform during the frame finds it on its bone rather than where the
+		* last frame left it. Lua's transform reads call it for an actor that rides a bone or hangs under one that does.
+		* @param p_actor
+		*/
+		void PlaceBoneAttachments(const ECS::Actor& p_actor);
+
+		/**
 		* Moves every particle system's clock on, once the actors are where the frame leaves them
 		* @param p_deltaTime
 		*/

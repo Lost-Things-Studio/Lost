@@ -17,6 +17,11 @@
 #include "OvCore/ECS/Components/Behaviour.h"
 #include "OvCore/API/ISerializable.h"
 
+namespace OvCore::ECS::Components
+{
+	class CBoneAttachment;
+}
+
 namespace OvCore::ECS
 {
 	/**
@@ -169,6 +174,18 @@ namespace OvCore::ECS
 		* Returns the ID of the parent of this actor
 		*/
 		int64_t GetParentID() const;
+
+		/**
+		* Returns the actor's bone attachment, or nullptr: kept by the actor's scene, so that a read of a transform finds
+		* without searching the components whether it rides a bone
+		*/
+		Components::CBoneAttachment* GetBoneAttachment() const;
+
+		/**
+		* Sets the actor's bone attachment. Called by the scene as the component is added or removed
+		* @param p_attachment
+		*/
+		void SetBoneAttachment(Components::CBoneAttachment* p_attachment);
 
 		/**
 		* Returns the children of this actor
@@ -446,6 +463,9 @@ namespace OvCore::ECS
 		bool	m_awaked = false;
 		bool	m_started = false;
 		bool	m_wasActive = false;
+
+		/* The bone attachment among the components, kept by the scene */
+		Components::CBoneAttachment* m_boneAttachment = nullptr;
 
 		/* Parenting system stuff */
 		int64_t					m_parentID = 0;

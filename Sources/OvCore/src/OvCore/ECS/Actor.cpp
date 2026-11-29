@@ -276,6 +276,16 @@ int64_t OvCore::ECS::Actor::GetParentID() const
 	return m_parentID;
 }
 
+OvCore::ECS::Components::CBoneAttachment* OvCore::ECS::Actor::GetBoneAttachment() const
+{
+	return m_boneAttachment;
+}
+
+void OvCore::ECS::Actor::SetBoneAttachment(Components::CBoneAttachment* p_attachment)
+{
+	m_boneAttachment = p_attachment;
+}
+
 std::vector<OvCore::ECS::Actor*>& OvCore::ECS::Actor::GetChildren()
 {
 	return m_children;
