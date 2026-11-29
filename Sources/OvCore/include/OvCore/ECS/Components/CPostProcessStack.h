@@ -14,6 +14,7 @@
 #include <OvCore/Rendering/PostProcess/TonemappingEffect.h>
 #include <OvCore/Rendering/PostProcess/AutoExposureEffect.h>
 #include <OvCore/Rendering/FogSettings.h>
+#include <OvCore/Rendering/WorldSettings.h>
 
 namespace OvCore::ECS { class Actor; }
 
@@ -121,9 +122,21 @@ namespace OvCore::ECS::Components
 		*/
 		void SetFogSettings(const OvCore::Rendering::FogSettings& p_settings);
 
+		/**
+		* Returns the world's weather and daylight values, carried to every shader (not saved: a script sets them)
+		*/
+		const OvCore::Rendering::WorldSettings& GetWorldSettings() const;
+
+		/**
+		* Sets the world's weather and daylight values
+		* @param p_settings
+		*/
+		void SetWorldSettings(const OvCore::Rendering::WorldSettings& p_settings);
+
 	private:
 		OvCore::Rendering::PostProcess::PostProcessStack m_settings;
 		OvCore::Rendering::FogSettings m_fog;
+		OvCore::Rendering::WorldSettings m_world;
 	};
 
 	template<>

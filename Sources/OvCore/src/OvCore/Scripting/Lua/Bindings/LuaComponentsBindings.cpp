@@ -1231,6 +1231,17 @@ void BindLuaComponents(sol::state& p_luaState)
 		"MaxOpacity", &OvCore::Rendering::FogSettings::maxOpacity
 	);
 
+	p_luaState.new_usertype<OvCore::Rendering::WorldSettings>("WorldSettings",
+		"WindStrength", &OvCore::Rendering::WorldSettings::windStrength,
+		"WindSway", &OvCore::Rendering::WorldSettings::windSway,
+		"WindTravel", &OvCore::Rendering::WorldSettings::windTravel,
+		"Wetness", &OvCore::Rendering::WorldSettings::wetness,
+		"Daylight", &OvCore::Rendering::WorldSettings::daylight,
+		"Snow", &OvCore::Rendering::WorldSettings::snow,
+		"Flash", &OvCore::Rendering::WorldSettings::flash,
+		"Night", &OvCore::Rendering::WorldSettings::night
+	);
+
 	p_luaState.new_usertype<CPostProcessStack>("PostProcessStack",
 		sol::base_classes, sol::bases<AComponent>(),
 		"GetTonemappingSettings", &CPostProcessStack::GetTonemappingSettings,
@@ -1242,7 +1253,9 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetAutoExposureSettings", &CPostProcessStack::SetAutoExposureSettings,
 		"SetFXAASettings", &CPostProcessStack::SetFXAASettings,
 		"GetFogSettings", &CPostProcessStack::GetFogSettings,
-		"SetFogSettings", &CPostProcessStack::SetFogSettings
+		"SetFogSettings", &CPostProcessStack::SetFogSettings,
+		"GetWorldSettings", &CPostProcessStack::GetWorldSettings,
+		"SetWorldSettings", &CPostProcessStack::SetWorldSettings
 	);
 
 	p_luaState.new_enum<CReflectionProbe::ERefreshMode>("ReflectionProbeRefreshMode", {
