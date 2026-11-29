@@ -254,6 +254,19 @@ namespace OvPhysics::Entities
 		void WakeUp();
 
 		/**
+		* Returns true if the body sleeps: a dynamic or kinematic body left at rest long enough stops being simulated
+		* until something wakes it (a force, an impulse, a velocity, a move, a body moved, added or removed around it, a
+		* change of layer or gravity). Never true for a static body, a character or a body not in the simulation
+		*/
+		bool IsSleeping() const;
+
+		/**
+		* Returns true if the body is in the simulation and not simulated: static, or sleeping. Two bodies at rest that
+		* touch keep touching, though the simulation no longer reports their contact
+		*/
+		bool IsAtRest() const;
+
+		/**
 		* Defines if the physical object should be enabled or not
 		* @param p_enabled
 		*/
@@ -293,6 +306,12 @@ namespace OvPhysics::Entities
 
 		void Consider();
 		void Unconsider();
+
+		/**
+		* Wakes the bodies that touch or nearly touch this one, and this one: what rests on it or under it sees its
+		* change (a move, its removal, a layer or a trigger flag changed)
+		*/
+		void WakeNeighbours();
 
 		/* Needed by the physics engine */
 		virtual void UpdateBodyTransform();

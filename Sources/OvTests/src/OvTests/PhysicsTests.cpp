@@ -142,8 +142,7 @@ TEST_SUITE("Physics layers")
 
 	TEST_CASE("bodies at rest wake up when what they collide with changes")
 	{
-		// A body at rest may sleep (bodies never do yet, see PhysicalObject): a change of layers must wake it, or it
-		// would stay up on what it now goes through
+		// A body at rest sleeps: a change of layers must wake it, or it would stay up on what it now goes through
 		World world;
 		world.AddBox({ 0.0f, 0.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
 		auto& crate = world.AddBox({ -2.0f, 1.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 2, false);
@@ -375,6 +374,185 @@ TEST_SUITE("Physics debris")
 		REQUIRE(again.size() == 2);
 		CHECK(again[0].object == &piece);
 		CHECK(events > 0);
+	}
+}
+
+TEST_SUITE("Physics sleep")
+{
+	/**
+	* A wide floor and a crate resting on it, asleep
+	*/
+	struct Rest : World
+	{
+		PhysicalBox& floor = AddBox({ 0.0f, 0.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		PhysicalBox& crate = AddBox({ 0.0f, 1.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+
+		Rest()
+		{
+			Step(3.0f);
+		}
+
+		float Height() const { return crate.GetTransform().GetWorldPosition().y; }
+	};
+
+	TEST_CASE("a body at rest falls asleep, and a force, an impulse or a velocity wakes it")
+	{
+		Rest rest;
+		CHECK(rest.crate.IsSleeping());
+		CHECK(rest.crate.IsAtRest());
+		CHECK_FALSE(rest.floor.IsSleeping()); // static: at rest, never asleep
+		CHECK(rest.floor.IsAtRest());
+		CHECK(rest.Height() == doctest::Approx(0.75f).epsilon(0.05));
+
+		// Nothing given, it stays asleep: a zero velocity is no reason to wake
+		rest.crate.SetLinearVelocity(FVector3::Zero);
+		CHECK(rest.crate.IsSleeping());
+
+		rest.crate.AddImpulse({ 0.0f, 5.0f, 0.0f });
+		CHECK_FALSE(rest.crate.IsSleeping());
+		rest.Step(0.2f);
+		CHECK(rest.Height() > 1.0f);
+
+		rest.Step(3.0f);
+		REQUIRE(rest.crate.IsSleeping());
+		rest.crate.AddForce({ 0.0f, 400.0f, 0.0f });
+		CHECK_FALSE(rest.crate.IsSleeping());
+		rest.Step(0.2f);
+		CHECK(rest.Height() > 0.8f);
+
+		rest.Step(3.0f);
+		REQUIRE(rest.crate.IsSleeping());
+		rest.crate.SetLinearVelocity({ 0.0f, 4.0f, 0.0f });
+		CHECK_FALSE(rest.crate.IsSleeping());
+		rest.Step(0.2f);
+		CHECK(rest.Height() > 1.0f);
+
+		rest.Step(3.0f);
+		REQUIRE(rest.crate.IsSleeping());
+		rest.crate.SetAngularVelocity({ 0.0f, 6.0f, 0.0f });
+		CHECK_FALSE(rest.crate.IsSleeping());
+	}
+
+	TEST_CASE("a sleeping body wakes when what it rests on is removed, moved, made a trigger or goes through it")
+	{
+		SUBCASE("removed")
+		{
+			Rest rest;
+			REQUIRE(rest.crate.IsSleeping());
+			rest.floor.SetEnabled(false);
+			rest.Step(1.0f);
+			CHECK(rest.Height() < -1.0f);
+		}
+
+		SUBCASE("moved down")
+		{
+			Rest rest;
+			REQUIRE(rest.crate.IsSleeping());
+			rest.transforms[0]->SetLocalPosition({ 0.0f, -2.0f, 0.0f });
+			rest.Step(2.0f);
+			CHECK(rest.Height() == doctest::Approx(-1.25f).epsilon(0.05));
+		}
+
+		SUBCASE("made a trigger")
+		{
+			Rest rest;
+			REQUIRE(rest.crate.IsSleeping());
+			rest.floor.SetTrigger(true);
+			rest.Step(1.0f);
+			CHECK(rest.Height() < -1.0f);
+		}
+
+		SUBCASE("put on a layer the crate goes through")
+		{
+			Rest rest;
+			rest.engine.SetLayersCollide(0, 4, false);
+			rest.Step(3.0f); // the change of layers woke it: it sleeps again
+			REQUIRE(rest.crate.IsSleeping());
+			rest.floor.SetLayer(4);
+			rest.Step(1.0f);
+			CHECK(rest.Height() < -1.0f);
+		}
+
+		SUBCASE("a kinematic platform moved down")
+		{
+			World world;
+			auto& platform = world.AddBox({ 0.0f, 0.0f, 0.0f }, { 1.0f, 0.25f, 1.0f }, 0, false);
+			auto& crate = world.AddBox({ 0.0f, 1.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+			world.AddBox({ 0.0f, -3.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+			platform.SetKinematic(true);
+			world.Step(3.0f);
+			REQUIRE(crate.IsSleeping());
+
+			world.transforms[0]->SetLocalPosition({ 0.0f, -1.0f, 0.0f });
+			world.Step(2.0f);
+			CHECK(crate.GetTransform().GetWorldPosition().y == doctest::Approx(-0.5f).epsilon(0.05));
+		}
+	}
+
+	TEST_CASE("a sleeping body wakes when it is moved, when a body appears where it rests, and when gravity changes")
+	{
+		SUBCASE("moved up into the air")
+		{
+			Rest rest;
+			REQUIRE(rest.crate.IsSleeping());
+			rest.transforms[1]->SetLocalPosition({ 0.0f, 3.0f, 0.0f });
+			rest.Step(2.0f);
+			CHECK(rest.Height() == doctest::Approx(0.75f).epsilon(0.05));
+			CHECK_FALSE(rest.Height() == doctest::Approx(3.0f).epsilon(0.05));
+		}
+
+		SUBCASE("a static body appears where it rests")
+		{
+			Rest rest;
+			REQUIRE(rest.crate.IsSleeping());
+			rest.AddBox({ 0.0f, 0.75f, 0.0f }, { 0.5f, 0.5f, 0.5f }, 0);
+			CHECK_FALSE(rest.crate.IsSleeping());
+		}
+
+		SUBCASE("gravity turned upward")
+		{
+			Rest rest;
+			REQUIRE(rest.crate.IsSleeping());
+			rest.engine.SetGravity({ 0.0f, 9.81f, 0.0f });
+			CHECK_FALSE(rest.crate.IsSleeping());
+			rest.Step(1.0f);
+			CHECK(rest.Height() > 3.0f);
+		}
+	}
+
+	TEST_CASE("bodies at rest that touch keep their contact and trigger events, and stop once one leaves")
+	{
+		World world;
+		auto& floor = world.AddBox({ 0.0f, 0.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		auto& trigger = world.AddBox({ 2.0f, 1.0f, 0.0f }, { 0.5f, 0.5f, 0.5f }, 0, true, true);
+		auto& crate = world.AddBox({ 0.0f, 1.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+		auto& inside = world.AddBox({ 2.0f, 1.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+
+		int stays = 0, stops = 0, triggerStays = 0, triggerStops = 0;
+		floor.CollisionStayEvent += [&](PhysicalObject&) { ++stays; };
+		floor.CollisionStopEvent += [&](PhysicalObject&) { ++stops; };
+		trigger.TriggerStayEvent += [&](PhysicalObject& p_other) { if (&p_other == &inside) ++triggerStays; };
+		trigger.TriggerStopEvent += [&](PhysicalObject& p_other) { if (&p_other == &inside) ++triggerStops; };
+
+		world.Step(3.0f);
+		REQUIRE(crate.IsSleeping());
+		REQUIRE(inside.IsSleeping());
+		CHECK(stops == 0);
+		CHECK(triggerStops == 0);
+
+		// Asleep, they still touch: a stay every update, as when they were awake
+		const int staysBefore = stays;
+		const int triggerStaysBefore = triggerStays;
+		world.Step(1.0f);
+		CHECK(stays >= staysBefore + 2 * 55); // the crate and the one in the trigger, sixty updates
+		CHECK(triggerStays >= triggerStaysBefore + 55);
+		CHECK(stops == 0);
+		CHECK(triggerStops == 0);
+
+		// Moved out of the trigger, the body stops touching it
+		world.transforms[3]->SetLocalPosition({ -3.0f, 1.0f, 0.0f });
+		world.Step(2.0f);
+		CHECK(triggerStops == 1);
 	}
 }
 

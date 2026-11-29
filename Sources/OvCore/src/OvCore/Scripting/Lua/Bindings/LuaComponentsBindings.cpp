@@ -724,6 +724,8 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetStatic", &CPhysicalObject::SetStatic,
 		"IsDebris", &CPhysicalObject::IsDebris,
 		"SetDebris", &CPhysicalObject::SetDebris,
+		"IsSleeping", &CPhysicalObject::IsSleeping,
+		"WakeUp", &CPhysicalObject::WakeUp,
 		"IsInterpolated", &CPhysicalObject::IsInterpolated,
 		"SetInterpolated", &CPhysicalObject::SetInterpolated,
 		"GetCollisionLayer", [](CPhysicalObject& p_this) { return static_cast<int>(p_this.GetCollisionLayer()); },
