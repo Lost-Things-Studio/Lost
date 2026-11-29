@@ -37,7 +37,7 @@ namespace
 	constexpr float kMinimumMass = 0.001f;
 
 	/**
-	* A character's sweeps go through its own body, and through ragdolls when the settings ask it
+	* A character's sweeps go through its own body, through debris, and through ragdolls when the settings ask it
 	*/
 	class CharacterBodyFilter final : public JPH::BodyFilter
 	{
@@ -56,7 +56,12 @@ namespace
 		bool ShouldCollideLocked(const JPH::Body& p_body) const override
 		{
 			// A ragdoll's bodies carry no physical object
-			return !(m_ignoreRagdolls && p_body.GetUserData() == 0);
+			if (p_body.GetUserData() == 0)
+			{
+				return !m_ignoreRagdolls;
+			}
+
+			return !reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_body.GetUserData())->IsDebris();
 		}
 
 	private:

@@ -202,6 +202,11 @@ bool OvPhysics::Entities::PhysicalObject::IsCharacter() const
 	return false;
 }
 
+bool OvPhysics::Entities::PhysicalObject::IsDebris() const
+{
+	return m_debris && !IsCharacter();
+}
+
 void OvPhysics::Entities::PhysicalObject::SetInterpolated(bool p_interpolated)
 {
 	if (p_interpolated != m_interpolated)
@@ -335,6 +340,17 @@ void OvPhysics::Entities::PhysicalObject::SetStatic(bool p_static)
 	if (m_static != p_static && !IsCharacter())
 	{
 		m_static = p_static;
+		RecreateBody();
+	}
+}
+
+void OvPhysics::Entities::PhysicalObject::SetDebris(bool p_debris)
+{
+	if (m_debris != p_debris && !IsCharacter())
+	{
+		m_debris = p_debris;
+
+		// Its contacts were made under the former rules: a body made again keeps none of them
 		RecreateBody();
 	}
 }

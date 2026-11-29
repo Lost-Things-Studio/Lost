@@ -104,6 +104,15 @@ function PhysicalObject:IsStatic() end
 ---@param static boolean
 function PhysicalObject:SetStatic(static) end
 
+--- Returns true if the physical object is debris: it rests on the world but goes through the dynamic bodies, the
+--- characters, the ragdolls and other debris, raises no collision nor trigger event, and no query ever meets it
+---@return boolean
+function PhysicalObject:IsDebris() end
+
+--- Defines if the physical object is debris (see IsDebris). Its body is created again: set it once
+---@param debris boolean
+function PhysicalObject:SetDebris(debris) end
+
 --- Returns true if the actor's transform is interpolated between the last two physics steps
 ---@return boolean
 function PhysicalObject:IsInterpolated() end

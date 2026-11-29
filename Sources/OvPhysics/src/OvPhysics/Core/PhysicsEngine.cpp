@@ -112,7 +112,15 @@ namespace
 	}
 
 	/**
-	* A query only reports physical objects, and triggers only when asked
+	* A piece of debris rests on the world but goes through the living, and nothing ever meets it
+	*/
+	bool IsDebrisBody(const JPH::Body& p_body)
+	{
+		return !IsRagdollBody(p_body) && reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_body.GetUserData())->IsDebris();
+	}
+
+	/**
+	* A query only reports physical objects, never debris, and triggers only when asked
 	*/
 	class QueryBodyFilter final : public JPH::BodyFilter
 	{
@@ -124,7 +132,7 @@ namespace
 
 		bool ShouldCollideLocked(const JPH::Body& p_body) const override
 		{
-			return !IsRagdollBody(p_body) && (m_includeTriggers || !p_body.IsSensor());
+			return !IsRagdollBody(p_body) && !IsDebrisBody(p_body) && (m_includeTriggers || !p_body.IsSensor());
 		}
 
 	private:
@@ -264,6 +272,21 @@ public:
 	*/
 	JPH::ValidateResult OnContactValidate(const JPH::Body& p_body1, const JPH::Body& p_body2, JPH::RVec3Arg, const JPH::CollideShapeResult&) override
 	{
+		// A piece of debris rests on static and kinematic bodies only: never on a dynamic one (another piece of debris,
+		// a ragdoll among them), nor on a character
+		const bool isDebris1 = IsDebrisBody(p_body1);
+		const bool isDebris2 = IsDebrisBody(p_body2);
+
+		if (isDebris1 || isDebris2)
+		{
+			const JPH::Body& other = isDebris1 ? p_body2 : p_body1;
+
+			if ((isDebris1 && isDebris2) || other.IsDynamic() || IsCharacterBody(other))
+			{
+				return JPH::ValidateResult::RejectAllContactsForThisBodyPair;
+			}
+		}
+
 		if (m_ragdollIgnoresDynamicBodies)
 		{
 			const bool isRagdoll1 = IsRagdollBody(p_body1);
@@ -301,8 +324,8 @@ public:
 private:
 	void AddContact(const JPH::Body& p_body1, const JPH::Body& p_body2)
 	{
-		// Only physical objects raise collision events, and a ragdoll's bodies are none
-		if (p_body1.GetUserData() == 0 || p_body2.GetUserData() == 0)
+		// Only physical objects raise collision events, and a ragdoll's bodies are none; debris raises none either
+		if (p_body1.GetUserData() == 0 || p_body2.GetUserData() == 0 || IsDebrisBody(p_body1) || IsDebrisBody(p_body2))
 		{
 			return;
 		}
