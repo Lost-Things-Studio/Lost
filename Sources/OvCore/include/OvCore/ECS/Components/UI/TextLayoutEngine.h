@@ -40,6 +40,7 @@ namespace OvCore::ECS::Components::UI
 			OvRendering::Resources::Font* font = nullptr;
 			float fontSize = 1.0f;
 			OvMaths::FVector2 uiSize = OvMaths::FVector2::Zero;
+			bool sizeFromContent = true; // An axis of uiSize left to zero takes the text's own size, else stays zero
 			EHorizontalAlignment horizontalAlignment = EHorizontalAlignment::LEFT;
 			EVerticalAlignment verticalAlignment = EVerticalAlignment::TOP;
 		};
@@ -56,11 +57,23 @@ namespace OvCore::ECS::Components::UI
 			float vMax = 0.0f;
 		};
 
+		/**
+		* Where a caret stands between two characters, in the text's space (its centre at 0, Y up): its X, and the top
+		* and the bottom of its line
+		*/
+		struct Caret
+		{
+			float x = 0.0f;
+			float top = 0.0f;
+			float bottom = 0.0f;
+		};
+
 		struct Output
 		{
 			OvMaths::FVector2 size = OvMaths::FVector2::Zero;
 			OvMaths::FVector2 contentSize = OvMaths::FVector2::Zero;
 			std::vector<Glyph> glyphs;
+			std::vector<Caret> carets; // Before each character of the text, then after the last: empty without a font
 		};
 
 		static Output Layout(const Input& p_input);

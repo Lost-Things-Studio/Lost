@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <optional>
+#include <utility>
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -185,6 +188,14 @@ namespace OvCore::ECS::Components::UI
 		OvMaths::FVector2 GetContentSize() const;
 
 		/**
+		* Returns where the caret stands after p_characters characters of the text (0 before the first, the number of
+		* characters after the last, clamped between them), from the top-left corner of the text's box, X right and Y
+		* down, in the element's units: the top of its line, then the line's height. Nothing without a font.
+		* @param p_characters
+		*/
+		std::optional<std::pair<OvMaths::FVector2, float>> GetCaretPosition(int64_t p_characters) const;
+
+		/**
 		* Serialize the component
 		* @param p_doc
 		* @param p_node
@@ -233,6 +244,7 @@ namespace OvCore::ECS::Components::UI
 		mutable bool m_layoutDirty = true;
 		mutable bool m_layoutAvailable = false;
 		mutable OvMaths::FVector2 m_lastLayoutUISize = OvMaths::FVector2::Zero;
+		mutable bool m_lastLayoutSizeFromContent = true;
 		mutable OvRendering::Resources::Font* m_layoutFont = nullptr;
 		mutable uint64_t m_layoutFontRevision = 0;
 		mutable uint64_t m_layoutFontManagerRevision = 0;
