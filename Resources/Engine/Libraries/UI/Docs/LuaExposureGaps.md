@@ -12,46 +12,31 @@ would bring to the UI library. Missing engine primitives are listed in
 - **Left for the library:** `Core/Array.lua`, which reimplements insertion, removal and sorting, could
   be removed.
 
-## 2. Resolved canvas scale and size
+## 2. Resolved canvas scale and size (exposed)
 
-- **Exists:** `UIRenderingUtils::GetCanvasScale(const CCanvas&, const FVector2& renderSize)` and
-  `UIRenderingUtils::GetCanvasSize`.
-- **Proposal:** `Canvas:GetScale(renderSize)` and `Canvas:GetSize(renderSize)`, `renderSize` being
-  `Inputs.GetViewportSize()`.
-- **Why:** `Core/CanvasSpace.lua` duplicates the scaling formulas (constant pixel size, scale with
-  screen size, match / expand / shrink) and can drift from the engine.
+- **Done:** `Canvas:GetScale(renderSize)` and `Canvas:GetSize(renderSize)`. `Core/CanvasSpace.lua` reads them
+  instead of repeating the scaling formulas.
 
-## 3. Resolved element geometry
+## 3. Resolved element geometry (exposed)
 
-- **Exists:** `UIRenderingUtils::UIFrameResolver::ResolveElement`, whose `ResolvedUIElement` holds the
-  `modelMatrix` and `effectiveSize` actually used to draw an element.
-- **Proposal:** a query returning the resolved rectangle of a UI actor for a render size, or a
-  point-in-element test in canvas space.
-- **Why:** panel geometry is computed in Lua. The library handles top-left anchoring, rotation and
-  scale, but not the other anchors, stretch or `HorizontalLayout` / `VerticalLayout`. Engine-resolved
-  geometry would make hit-testing honor all of them, and remove the duplicated transform math.
+- **Done:** `Transform:GetUICorners(renderSize)`, `GetUIRect(renderSize)` and `IsUIPointInside(point, renderSize)`
+  give an element as the engine draws it, on its canvas: anchors, stretching, layouts, pivots, rotations and scales.
+- **Left for the library:** hit-testing still uses the panels' own geometry, which only knows top-left anchoring
+  (the panels the library makes). A panel placed by another anchor, or under a `HorizontalLayout` /
+  `VerticalLayout`, could test the engine's instead.
 
-## 4. Text measurement
+## 4. Text measurement (exposed)
 
-- **Exists:** `Text:GetContentSize()` (the size the lines take, since the Lua API 1.7) and
-  `TextLayoutEngine::Layout`, whose output lists the rectangle of every glyph.
-- **Proposal:** a glyph or caret position query, such as `Text:GetCaretPosition(index)`.
-- **Why:** it enables `SizeToContents` and `GetTextSize` on labels, a caret drawn as a separate panel
-  instead of a `|` inserted in the text (which shifts the following characters), placing the caret
-  under the cursor on click, and horizontal scrolling of long `DTextEntry` values.
+- **Done:** `Text:GetContentSize()` and `Text:GetCaretPosition(characters)`, the caret as the text is laid out.
+- **Done in the library:** `DLabel:GetTextSize()` and `SizeToContents()`; `DTextEntry` draws its caret as a thin
+  panel there rather than as a `|` inserted in the text, and puts it under a click.
+- **Left for the library:** horizontal scrolling of a `DTextEntry` value longer than the entry.
 
-## 5. Main camera
+## 5. Main camera (exposed)
 
-- **Exists:** `Scene::FindMainCamera()`, the first active camera of the scene, which renders it.
-- **Proposal:** `Scene:GetMainCamera()`.
-- **Why:** world panels need the camera rendering the scene, so `controller:SetCamera` must receive it
-  from the script. The controller could follow the engine choice instead.
+- **Done:** `Scene:GetMainCamera()`. A controller follows it unless `controller:SetCamera` names another.
 
-## 6. Camera matrices
+## 6. Camera matrices (exposed)
 
-- **Exists:** `OvRendering::Entities::Camera::GetViewMatrix()` and `GetProjectionMatrix()`.
-- **Proposal:** `Camera:GetViewMatrix()` and `Camera:GetProjectionMatrix()`, or a
-  `Camera:WorldToScreen(position)` query.
-- **Why:** `Core/WorldSpace.lua` rebuilds the view and projection from the camera transform, its field
-  of view and its projection mode, mirroring `FMatrix4::CreateView`, `CreatePerspective` and
-  `CreateOrthographic`. It would drift if the engine changed them.
+- **Done:** `Camera:GetViewMatrix()`, `Camera:GetProjectionMatrix(renderSize)` and `Camera:WorldToScreen(position,
+  renderSize)`. `Core/WorldSpace.lua` takes the camera's axes and projection from the engine's matrices.
