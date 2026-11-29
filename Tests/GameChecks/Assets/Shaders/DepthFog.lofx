@@ -1,0 +1,39 @@
+// A custom effect of the post process stack: the frame fogged by the distance of the scene, read from its depth
+
+#shader vertex
+#version 450 core
+
+layout(location = 0) in vec2 geo_Pos;
+layout(location = 1) in vec2 geo_TexCoords;
+
+out vec2 TexCoords;
+
+void main()
+{
+    TexCoords = geo_TexCoords;
+    gl_Position = vec4(geo_Pos, 0.0, 1.0);
+}
+
+#shader fragment
+#version 450 core
+
+#include ":Shaders/Common/Buffers/EngineUBO.lofxh"
+#include ":Shaders/Common/SceneDepth.lofxh"
+
+#if SHADER_API_VERSION_MAJOR != 1 || SHADER_API_VERSION_MINOR < 2
+#error "made for the engine's shader API 1.2"
+#endif
+
+in vec2 TexCoords;
+out vec4 FRAGMENT_COLOR;
+
+uniform sampler2D _InputTexture;
+uniform vec3 u_Color = vec3(0.55, 0.25, 0.75);
+uniform float u_Density = 0.06;
+
+void main()
+{
+    const vec3 color = texture(_InputTexture, TexCoords).rgb;
+    const float fog = 1.0 - exp(-LinearSceneDepth(TexCoords) * u_Density);
+    FRAGMENT_COLOR = vec4(mix(color, u_Color, fog), 1.0);
+}
