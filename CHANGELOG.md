@@ -22,6 +22,10 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Debris**: `PhysicalObject:SetDebris` and `IsDebris` (`is_debris` in a file, a box in the inspector), a body that
   rests on static and kinematic bodies but goes through the dynamic ones, the characters, the ragdolls and other
   debris, raises no event, and that queries never meet. The Lua API is now 1.26.
+- **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
+  force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of
+  gravity. Bodies at rest that touch keep their stay events. `PhysicalObject:IsSleeping()` and `WakeUp()`; the Lua API
+  is now 1.27. See [Docs/Physics.md](Docs/Physics.md).
 - **Height fields**: the `PhysicalHeightField` component, a static Jolt height field set from Lua with
   `SetHeights(sampleCount, spacing, heights)`; a height of `math.huge` is a hole.
 - **Mesh colliders**: the `PhysicalMesh` component, a static body shaped by triangles set from Lua
@@ -372,6 +376,15 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **A minimized game or editor no longer keeps the processor busy**: nothing drawn, no buffer swap paced the loop.
+  The game now waits the rest of a frame at 60 frames a second, going on unseen; the editor stops drawing its views
+  and panels, a game playing in it going on too.
+- **A game or an editor that cannot open its window says why and quits** with exit code 1 (no display, no OpenGL 4.5:
+  GLFW's own reason in the log). Before, the game aborted and the editor quit without a word.
+- **The editor's hierarchy stops listening as it goes**: the scene and its actors, destroyed after the editor, called
+  it after it was gone.
+- **The frame info counts the primitives of each draw's mode**: triangles, strips, fans, lines and points, and a mesh
+  without indices by its vertices. Before, every draw counted its indices by threes.
 - **Destroyed actors are freed in a built game**: `OvGame` collects them at the end of each frame, as the editor did.
 - **A game window larger than the screen is reduced**: halved until it fits the work area, as the warning says.
   Before, the warning gave the project's size and the window kept it.
