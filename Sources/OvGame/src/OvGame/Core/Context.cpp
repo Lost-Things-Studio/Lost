@@ -80,13 +80,10 @@ OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 	});
 
 	/* Settings */
-	// Only request a multisampled default framebuffer when multisampling is enabled.
-	// Otherwise the "samples" setting (4 by default) would allocate an unused MSAA back buffer.
-	const bool multisampling = projectSettings.GetOrDefault<bool>("multisampling", false);
-	const int samples = multisampling ? projectSettings.GetOrDefault<int>("samples", 0) : 0;
-
+	// The scene is drawn off screen, multisampled there when the project asks (see Game): the window's back buffer
+	// only receives the finished frame, and needs a single sample
 	OvWindowing::Settings::DeviceSettings deviceSettings;
-	deviceSettings.samples = static_cast<uint8_t>(samples);
+	deviceSettings.samples = 0;
 
 	OvWindowing::Settings::WindowSettings windowSettings;
 	projectSettings.TryGet("executable_name", windowSettings.title);
@@ -96,7 +93,7 @@ OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 	windowSettings.maximized = false;
 	projectSettings.TryGet("resizable", windowSettings.resizable);
 	projectSettings.TryGet("fullscreen", windowSettings.fullscreen);
-	windowSettings.samples = static_cast<uint32_t>(samples);
+	windowSettings.samples = 0;
 	windowSettings.visible = !p_options.hiddenWindow;
 
 	// A hidden window is never full screen (a full-screen window is always shown), and keeps the project's resolution
@@ -146,7 +143,8 @@ OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 	device->SetVsync(projectSettings.GetOrDefault<bool>("vsync", true));
 
 	OvRendering::Data::PipelineState basePSO;
-	basePSO.multisample = multisampling;
+	// Drawn into its multisampled buffer, the scene is rasterised with all its samples (see Game)
+	basePSO.multisample = projectSettings.GetOrDefault<bool>("multisampling", false);
 
 	/* Graphics context creation */
 	driver = std::make_unique<OvRendering::Context::Driver>(OvRendering::Settings::DriverSettings{
