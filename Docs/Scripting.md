@@ -158,8 +158,8 @@ binding.
     game's end;
   - the scripts reloaded while the game plays (the editor's Reload) start a new Lua state, which drops these callbacks
     uncalled, and with them a `Std.SaveFile` write still waiting.
-- A `BoneAttachment` is placed after every script, so a script reading such an actor's place during the frame sees
-  where it was the frame before.
+- A `BoneAttachment` is placed after every script, and again whenever a script reads the transform of its actor, or of
+  an actor under it: the read finds it on its bone as the bone stands then (see [Animation](Animation.md#bones)).
 - The frame step handed to the Behaviours is in [0, 0.1] seconds, times the time scale, which is never below 0. A
   project sets that ceiling with `max_frame_delta` (see [Projects](Projects.md)).
 - `Time.SetScale(scale)` scales every step handed to the Behaviours, the physics and the animations, so the whole world
