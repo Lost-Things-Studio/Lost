@@ -26,6 +26,7 @@
 #include <OvCore/Global/ServiceLocator.h>
 #include <OvCore/ResourceManagement/MaterialManager.h>
 #include <OvCore/ResourceManagement/ModelManager.h>
+#include <OvCore/SceneSystem/SceneManager.h>
 #include <OvCore/ECS/Components/CLookAt.h>
 #include <OvCore/ECS/Components/CSpringBones.h>
 #include <OvCore/ECS/Components/CCamera.h>  
@@ -61,6 +62,28 @@
 
 namespace
 {
+	/**
+	* A transform as Lua reads it: an actor that rides a bone, or hangs under one that does, is placed on its bone first,
+	* so that a script finds it where its bone stands now rather than where the last frame left it
+	*/
+	OvCore::ECS::Components::CTransform& Placed(OvCore::ECS::Components::CTransform& p_transform)
+	{
+		for (auto actor = &p_transform.owner; actor; actor = actor->GetParent())
+		{
+			if (actor->GetBoneAttachment())
+			{
+				if (auto scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene())
+				{
+					scene->PlaceBoneAttachments(p_transform.owner);
+				}
+
+				break;
+			}
+		}
+
+		return p_transform;
+	}
+
 	using OvCore::ECS::Components::CParticleSystem;
 	using OvCore::Particles::ParticleSettings;
 
@@ -403,27 +426,28 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetLocalPosition", &CTransform::SetLocalPosition,
 		"SetLocalRotation", &CTransform::SetLocalRotation,
 		"SetLocalScale", &CTransform::SetLocalScale,
-		"SetWorldPosition", &CTransform::SetWorldPosition,
-		"SetWorldRotation", &CTransform::SetWorldRotation,
-		"SetWorldScale", &CTransform::SetWorldScale,
-		"GetPosition", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldPosition(); },
-		"GetRotation", [](CTransform& p_this) -> FQuaternion { return p_this.GetWorldRotation(); },
-		"GetScale", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldScale(); },
-		"GetLocalPosition", [](CTransform& p_this) -> FVector3 { return p_this.GetLocalPosition(); },
-		"GetLocalRotation", [](CTransform& p_this) -> FQuaternion { return p_this.GetLocalRotation(); },
-		"GetLocalScale", [](CTransform& p_this) -> FVector3 { return p_this.GetLocalScale(); },
-		"GetWorldPosition", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldPosition(); },
-		"GetWorldRotation", [](CTransform& p_this) -> FQuaternion { return p_this.GetWorldRotation(); },
-		"GetWorldScale", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldScale(); },
-		"GetForward", &CTransform::GetWorldForward,
-		"GetUp", &CTransform::GetWorldUp,
-		"GetRight", &CTransform::GetWorldRight,
-		"GetLocalForward", &CTransform::GetLocalForward,
-		"GetLocalUp", &CTransform::GetLocalUp,
-		"GetLocalRight", &CTransform::GetLocalRight,
-		"GetWorldForward", &CTransform::GetWorldForward,
-		"GetWorldUp", &CTransform::GetWorldUp,
-		"GetWorldRight", &CTransform::GetWorldRight,
+		// A world value is made local through the parent's place: a parent riding a bone is placed first
+		"SetWorldPosition", [](CTransform& p_this, const FVector3& p_value) { Placed(p_this).SetWorldPosition(p_value); },
+		"SetWorldRotation", [](CTransform& p_this, const FQuaternion& p_value) { Placed(p_this).SetWorldRotation(p_value); },
+		"SetWorldScale", [](CTransform& p_this, const FVector3& p_value) { Placed(p_this).SetWorldScale(p_value); },
+		"GetPosition", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldPosition(); },
+		"GetRotation", [](CTransform& p_this) -> FQuaternion { return Placed(p_this).GetWorldRotation(); },
+		"GetScale", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldScale(); },
+		"GetLocalPosition", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalPosition(); },
+		"GetLocalRotation", [](CTransform& p_this) -> FQuaternion { return Placed(p_this).GetLocalRotation(); },
+		"GetLocalScale", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalScale(); },
+		"GetWorldPosition", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldPosition(); },
+		"GetWorldRotation", [](CTransform& p_this) -> FQuaternion { return Placed(p_this).GetWorldRotation(); },
+		"GetWorldScale", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldScale(); },
+		"GetForward", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldForward(); },
+		"GetUp", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldUp(); },
+		"GetRight", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldRight(); },
+		"GetLocalForward", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalForward(); },
+		"GetLocalUp", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalUp(); },
+		"GetLocalRight", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalRight(); },
+		"GetWorldForward", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldForward(); },
+		"GetWorldUp", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldUp(); },
+		"GetWorldRight", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldRight(); },
 		"EnableUIData", &CTransform::EnableUIData,
 		"DisableUIData", &CTransform::DisableUIData,
 		"HasUIData", &CTransform::HasUIData,

@@ -55,9 +55,13 @@ Lost's first version: Overload 1.9 and the changes below.
   drives them and scripts may turn them.
 - **Global bone transforms**: `GetBoneGlobalPosition`, `GetBoneGlobalRotation` and `GetBoneGlobalScale` in Lua.
 - **Bone attachments**: the `BoneAttachment` component (`SetBone`, `SetOffsetPosition/Rotation/Scale`, `SetTarget`,
-  `IsAttached`), an actor that rides a bone, placed after every script.
+  `IsAttached`), an actor that rides a bone, placed after every script. A script that reads the transform of an actor
+  riding a bone, or of one under it, finds it on its bone as the bone stands then, not where the last frame left it:
+  the read places it first.
 - **Rigid parts bound to bones**: at import, a mesh hung on a bone without skin weights follows its nearest bone
-  ancestor; imported normals and tangents are transformed as directions.
+  ancestor; imported normals and tangents are transformed as directions. Under a node that a clip of the file moves
+  but that is not a bone (a lid on a hinge, a blade on a pivot), the mesh follows that node: the node gets a bone of
+  its own, after the others, which a clip of another rig without it leaves at rest.
 - **2D UI**: canvases, `Image`, `Text` and layout components (Overload PR #819), screen and world space canvases, and the
   UI Lua library in `Resources/Engine/Libraries/UI` with its own documentation.
 - **Save files**: `Storage` (`Write`, `Read`, `Exists`, `Delete`, `List`) reaches the project's save folder and nothing

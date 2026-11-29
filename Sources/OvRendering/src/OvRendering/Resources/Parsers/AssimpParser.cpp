@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -1171,31 +1172,157 @@ namespace
 	}
 
 	/**
-	* A mesh without weights in a skinned model, such as a helmet parented to the head, is bound whole to the
-	* nearest bone above it. It joins no new bone, so the animation sources stay compatible, and it is baked so
-	* that this bone at rest puts it exactly where it stood. Without such a bone it stays static.
+	* The nodes that a clip of the file moves away from their rest, by a key of position, rotation or scale. A track
+	* that only holds the rest, as some exporters write one for every node, moves nothing.
 	*/
-	std::optional<OvRendering::Resources::MeshData> ProcessRigidMesh(
-		const RigidMesh& p_rigid,
-		const OvRendering::Animation::Skeleton& p_skeleton,
+	std::unordered_set<const aiNode*> CollectMovingNodes(const aiScene* p_scene)
+	{
+		std::unordered_set<const aiNode*> result;
+
+		for (uint32_t animationIndex = 0; animationIndex < p_scene->mNumAnimations; ++animationIndex)
+		{
+			const aiAnimation* animation = p_scene->mAnimations[animationIndex];
+
+			for (uint32_t channelIndex = 0; animation && channelIndex < animation->mNumChannels; ++channelIndex)
+			{
+				const aiNodeAnim* channel = animation->mChannels[channelIndex];
+				const aiNode* node = channel ? p_scene->mRootNode->FindNode(channel->mNodeName) : nullptr;
+
+				if (!node || result.contains(node))
+				{
+					continue;
+				}
+
+				aiVector3D restScale, restPosition;
+				aiQuaternion restRotation;
+				node->mTransformation.Decompose(restScale, restRotation, restPosition);
+
+				// A tenth of a millimetre for a model in metres, and as much of the rest's own length when it is longer
+				const float tolerance = 1e-4f * std::max(1.0f, restPosition.Length());
+				bool moves = false;
+
+				for (uint32_t i = 0; !moves && i < channel->mNumPositionKeys; ++i)
+				{
+					moves = (channel->mPositionKeys[i].mValue - restPosition).Length() > tolerance;
+				}
+
+				for (uint32_t i = 0; !moves && i < channel->mNumRotationKeys; ++i)
+				{
+					const aiQuaternion& key = channel->mRotationKeys[i].mValue;
+					const float dot = key.x * restRotation.x + key.y * restRotation.y + key.z * restRotation.z + key.w * restRotation.w;
+					moves = 1.0f - std::abs(dot) > 1e-6f; // About a sixth of a degree
+				}
+
+				for (uint32_t i = 0; !moves && i < channel->mNumScalingKeys; ++i)
+				{
+					moves = (channel->mScalingKeys[i].mValue - restScale).Length() > 1e-4f;
+				}
+
+				if (moves)
+				{
+					result.insert(node);
+				}
+			}
+		}
+
+		return result;
+	}
+
+	/**
+	* The bone of a node, made when it has none: placed where the node stands at rest, it moves as the node does. A new
+	* bone comes after every other, so that the bones' indices stay what they were. Nothing when the node's rest
+	* cannot be inverted.
+	*/
+	std::optional<uint32_t> EnsureBone(
+		const aiNode* p_node,
+		OvRendering::Animation::Skeleton& p_skeleton,
 		const std::unordered_map<const aiNode*, uint32_t>& p_nodeIndexByPointer
 	)
 	{
+		const auto found = p_nodeIndexByPointer.find(p_node);
+		if (found == p_nodeIndexByPointer.end() || found->second >= p_skeleton.nodes.size())
+		{
+			return std::nullopt;
+		}
+
+		auto& node = p_skeleton.nodes[found->second];
+		if (node.boneIndex >= 0 && static_cast<size_t>(node.boneIndex) < p_skeleton.bones.size())
+		{
+			return static_cast<uint32_t>(node.boneIndex);
+		}
+
+		aiMatrix4x4 offset = GetGlobalTransform(p_node);
+		if (std::abs(offset.Determinant()) <= std::numeric_limits<float>::epsilon())
+		{
+			return std::nullopt;
+		}
+
+		offset.Inverse();
+
+		const auto boneIndex = static_cast<uint32_t>(p_skeleton.bones.size());
+		const std::string name = p_node->mName.C_Str();
+
+		if (!p_skeleton.boneByName.contains(name))
+		{
+			p_skeleton.boneByName.emplace(name, boneIndex);
+		}
+
+		p_skeleton.bones.push_back({ .name = name, .nodeIndex = found->second, .offsetMatrix = ToMatrix4(offset) });
+		node.boneIndex = static_cast<int32_t>(boneIndex);
+
+		return boneIndex;
+	}
+
+	/**
+	* A mesh without weights in a skinned model, such as a helmet parented to the head, is bound whole to the
+	* nearest bone above it, and baked so that this bone at rest puts it exactly where it stood. When a node between
+	* the mesh and that bone moves in a clip of the file (a lid on a hinge, a blade on a pivot under the hand), the
+	* nearest such node gets a bone of its own and the mesh is bound to it: it follows the node, and the bone above
+	* through it. The new bone hangs under a bone, so a clip of another rig without it still plays, the node keeping
+	* its rest. Without a bone above it, the mesh stays static.
+	*/
+	std::optional<OvRendering::Resources::MeshData> ProcessRigidMesh(
+		const RigidMesh& p_rigid,
+		OvRendering::Animation::Skeleton& p_skeleton,
+		const std::unordered_map<const aiNode*, uint32_t>& p_nodeIndexByPointer,
+		const std::unordered_set<const aiNode*>& p_movingNodes
+	)
+	{
+		const aiNode* moving = nullptr;
+
 		for (const aiNode* node = p_rigid.node; node; node = node->mParent)
 		{
+			if (!moving && p_movingNodes.contains(node))
+			{
+				moving = node;
+			}
+
 			const auto found = p_nodeIndexByPointer.find(node);
 			if (found == p_nodeIndexByPointer.end())
 			{
 				continue;
 			}
 
-			const int32_t boneIndex = p_skeleton.nodes[found->second].boneIndex;
-			if (boneIndex < 0 || static_cast<size_t>(boneIndex) >= p_skeleton.bones.size())
+			const int32_t ancestorBone = p_skeleton.nodes[found->second].boneIndex;
+			if (ancestorBone < 0 || static_cast<size_t>(ancestorBone) >= p_skeleton.bones.size())
 			{
 				continue;
 			}
 
-			aiMatrix4x4 bake = GetGlobalTransform(node) * ToAiMatrix4x4(p_skeleton.bones[boneIndex].offsetMatrix);
+			// The moving node nearest the mesh, else this bone
+			const aiNode* target = node;
+			std::optional<uint32_t> boneIndex = static_cast<uint32_t>(ancestorBone);
+
+			if (moving && moving != node)
+			{
+				if (const auto movingBone = EnsureBone(moving, p_skeleton, p_nodeIndexByPointer))
+				{
+					target = moving;
+					boneIndex = movingBone;
+				}
+			}
+
+			aiMatrix4x4 bake = GetGlobalTransform(target) * ToAiMatrix4x4(p_skeleton.bones[*boneIndex].offsetMatrix);
 			if (std::abs(bake.Determinant()) <= std::numeric_limits<float>::epsilon())
 			{
 				break;
@@ -1203,7 +1330,7 @@ namespace
 
 			bake.Inverse();
 
-			return ProcessMesh(bake * p_rigid.transform, p_rigid.mesh, nullptr, nullptr, static_cast<uint32_t>(boneIndex));
+			return ProcessMesh(bake * p_rigid.transform, p_rigid.mesh, nullptr, nullptr, *boneIndex);
 		}
 
 		return ProcessMesh(p_rigid.transform, p_rigid.mesh, nullptr, nullptr);
@@ -1323,9 +1450,11 @@ bool OvRendering::Resources::Parsers::AssimpParser::Import(
 		&rigidMeshes
 	);
 
+	const auto movingNodes = rigidMeshes.empty() ? std::unordered_set<const aiNode*>{} : CollectMovingNodes(scene);
+
 	for (const auto& rigid : rigidMeshes)
 	{
-		meshes[rigid.slot] = ProcessRigidMesh(rigid, skeleton.value(), nodeIndexByPointer);
+		meshes[rigid.slot] = ProcessRigidMesh(rigid, skeleton.value(), nodeIndexByPointer, movingNodes);
 	}
 
 	for (auto& mesh : meshes)
