@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -92,9 +93,17 @@ namespace
 		};
 
 		int exitCode = EXIT_SUCCESS;
+
+		try
 		{
 			OvGame::Core::Application app(*result.options);
 			exitCode = app.Run();
+		}
+		catch (const std::exception& p_exception)
+		{
+			// The window or its OpenGL context could not be made (no display, no OpenGL 4.5): said, not a crash
+			OVLOG_ERROR(std::string("The game cannot start: ") + p_exception.what());
+			exitCode = EXIT_FAILURE;
 		}
 
 		OvDebug::Logger::LogEvent -= logListener;

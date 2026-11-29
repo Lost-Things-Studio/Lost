@@ -509,6 +509,12 @@ void OvEditor::Core::Editor::RenderViews(float p_deltaTime)
 		}
 	}
 
+	// A minimized editor shows nothing: its views are not drawn, what they show goes on (a game playing in it)
+	if (m_context.window->IsMinimized())
+	{
+		return;
+	}
+
 	if (assetView.IsOpened() && assetView.IsVisible())
 	{
 		ZoneScopedN("Asset View Rendering");
@@ -531,6 +537,12 @@ void OvEditor::Core::Editor::RenderViews(float p_deltaTime)
 void OvEditor::Core::Editor::RenderEditorUI(float p_deltaTime)
 {
 	ZoneScopedN("Editor UI Rendering");
+
+	// Nor are its panels, while it is minimized
+	if (m_context.window->IsMinimized())
+	{
+		return;
+	}
 
 	EDITOR_CONTEXT(uiManager)->Render();
 }

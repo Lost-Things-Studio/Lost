@@ -105,6 +105,17 @@ namespace OvCore::ECS::Components
 		bool IsDebris() const;
 
 		/**
+		* Returns true if the body sleeps: left at rest long enough, it is no longer simulated until something wakes it
+		* (a force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer or gravity)
+		*/
+		bool IsSleeping() const;
+
+		/**
+		* Wakes the body up if it sleeps
+		*/
+		void WakeUp();
+
+		/**
 		* Returns the collision layer of the physical object (0 to OvPhysics::Settings::PhysicsSettings::kLayerCount - 1)
 		*/
 		uint16_t GetCollisionLayer() const;
