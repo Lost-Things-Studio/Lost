@@ -28,6 +28,10 @@ function PostProcessStack:GetFXAASettings() end
 ---@return FogSettings
 function PostProcessStack:GetFogSettings() end
 
+--- Returns the world's weather and daylight values (a copy: set it back with SetWorldSettings)
+---@return WorldSettings
+function PostProcessStack:GetWorldSettings() end
+
 --- Defines the tonemapping settings
 ---@param settings TonemappingSettings
 function PostProcessStack:SetTonemappingSettings(settings) end
@@ -47,3 +51,7 @@ function PostProcessStack:SetFXAASettings(settings) end
 --- Defines the distance fog settings
 ---@param settings FogSettings
 function PostProcessStack:SetFogSettings(settings) end
+
+--- Defines the world's weather and daylight values, read by the shaders from the next frame on
+---@param settings WorldSettings
+function PostProcessStack:SetWorldSettings(settings) end
