@@ -32,7 +32,12 @@ namespace OvEditor::Panels
 			bool p_opened,
 			const OvUI::Settings::PanelWindowSettings& p_windowSettings
 		);
-		
+
+		/**
+		* Destructor: the hierarchy stops listening to the actors, the scenes and the selection, which outlive it
+		*/
+		~Hierarchy();
+
 		/**
 		* Clear hierarchy nodes
 		*/
@@ -85,6 +90,12 @@ namespace OvEditor::Panels
 
 	private:
 		std::unordered_map<OvCore::ECS::Actor*, OvUI::Widgets::Layout::TreeNode*> m_widgetActorLink;
+		OvCore::SceneSystem::SceneManager* m_sceneManager = nullptr;
+		OvTools::Eventing::ListenerID m_sceneUnloadListener = 0;
+		OvTools::Eventing::ListenerID m_actorCreatedListener = 0;
+		OvTools::Eventing::ListenerID m_actorDestroyedListener = 0;
+		OvTools::Eventing::ListenerID m_actorAttachListener = 0;
+		OvTools::Eventing::ListenerID m_actorDetachListener = 0;
 		OvUI::Internal::WidgetContainer& m_actions;
 		OvUI::Internal::WidgetContainer& m_actors;
 	};
