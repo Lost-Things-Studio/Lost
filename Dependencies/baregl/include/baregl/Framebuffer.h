@@ -137,6 +137,16 @@ namespace baregl
 		void BlitToBackBuffer(uint16_t p_backBufferWidth, uint16_t p_backBufferHeight) const;
 
 		/**
+		* Copies buffers of this framebuffer into another one of the same size, pixel for pixel: a multisampled one
+		* is resolved into a single sampled one. The formats of the buffers copied must match
+		* @param p_destination
+		* @param p_color copies the colour
+		* @param p_depth copies the depth
+		* @param p_stencil copies the stencil
+		*/
+		void BlitTo(Framebuffer& p_destination, bool p_color, bool p_depth, bool p_stencil) const;
+
+		/**
 		* Reads pixels from the framebuffer.
 		* @param p_x The x-coordinate of the lower-left corner.
 		* @param p_y The y-coordinate of the lower-left corner.

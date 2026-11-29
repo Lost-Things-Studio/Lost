@@ -4,7 +4,13 @@
 * @licence: MIT
 */
 
+#include <algorithm>
+#include <string>
+#include <string_view>
+
 #include <tracy/Tracy.hpp>
+
+#include <baregl/Renderbuffer.h>
 
 #include <OvCore/ECS/Components/CPostProcessStack.h>
 #include <OvCore/Global/ServiceLocator.h>
@@ -191,6 +197,79 @@ namespace
 		}
 	};
 
+	/**
+	* Copies the depth the opaque pass left into the scene's depth texture, which the transparent pass and the post
+	* processing read (`_SceneDepth`)
+	*/
+	class SceneDepthRenderPass : public OvRendering::Core::ARenderPass
+	{
+	public:
+		SceneDepthRenderPass(OvRendering::Core::CompositeRenderer& p_renderer) :
+			OvRendering::Core::ARenderPass(p_renderer)
+		{
+		}
+
+	protected:
+		virtual void Draw(OvRendering::Data::PipelineState p_pso) override
+		{
+			ZoneScoped;
+			TracyGpuZone("SceneDepthRenderPass");
+
+			static_cast<OvCore::Rendering::SceneRenderer&>(m_renderer).CopySceneDepth();
+		}
+	};
+
+	/**
+	* Resolves the multisampled scene into the frame's output, before the post processing reads it
+	*/
+	class MultisampleResolveRenderPass : public OvRendering::Core::ARenderPass
+	{
+	public:
+		MultisampleResolveRenderPass(OvRendering::Core::CompositeRenderer& p_renderer) :
+			OvRendering::Core::ARenderPass(p_renderer)
+		{
+		}
+
+	protected:
+		virtual void Draw(OvRendering::Data::PipelineState p_pso) override
+		{
+			ZoneScoped;
+			TracyGpuZone("MultisampleResolveRenderPass");
+
+			static_cast<OvCore::Rendering::SceneRenderer&>(m_renderer).ResolveMultisampling();
+		}
+	};
+
+	constexpr std::string_view kSceneDepthPropertyName = "_SceneDepth";
+
+	/**
+	* Gives the scene's depth to the materials that read it (`uniform sampler2D _SceneDepth`)
+	*/
+	class SceneDepthRenderFeature : public OvRendering::Features::ARenderFeature
+	{
+	public:
+		SceneDepthRenderFeature(OvRendering::Core::CompositeRenderer& p_renderer, OvRendering::Features::EFeatureExecutionPolicy p_executionPolicy) :
+			OvRendering::Features::ARenderFeature(p_renderer, p_executionPolicy)
+		{
+		}
+
+	protected:
+		virtual void OnBeforeDraw(OvRendering::Data::PipelineState& p_pso, const OvRendering::Entities::Drawable& p_drawable) override
+		{
+			auto& material = p_drawable.material.value();
+
+			if (!material.HasProperty(std::string{ kSceneDepthPropertyName }))
+			{
+				return;
+			}
+
+			if (auto depth = static_cast<OvCore::Rendering::SceneRenderer&>(m_renderer).GetSceneDepth())
+			{
+				material.SetProperty(std::string{ kSceneDepthPropertyName }, &depth.value(), true);
+			}
+		}
+	};
+
 	OvRendering::Features::LightingRenderFeature::LightSet FindActiveLights(const OvCore::SceneSystem::Scene& p_scene)
 	{
 		OvRendering::Features::LightingRenderFeature::LightSet lights;
@@ -259,11 +338,18 @@ OvCore::Rendering::SceneRenderer::SceneRenderer(OvRendering::Context::Driver& p_
 		.Include<TransparentRenderPass>()
 		.Include<UIRenderPass>();
 
+	// Only the passes after the copy read the scene's depth: during the opaque pass, it is the frame's own
+	AddFeature<SceneDepthRenderFeature, WHITELIST_ONLY>()
+		.Include<TransparentRenderPass>()
+		.Include<UIRenderPass>();
+
 	AddPass<ShadowRenderPass>("Shadows", ERenderPassOrder::Shadows);
 	AddPass<ReflectionRenderPass>("ReflectionRenderPass", ERenderPassOrder::Reflections);
 	AddPass<DepthPrePassRenderPass>("DepthPrePass", ERenderPassOrder::Opaque - 1);
 	AddPass<OpaqueRenderPass>("Opaques", ERenderPassOrder::Opaque, p_stencilWrite);
+	AddPass<SceneDepthRenderPass>("SceneDepth", ERenderPassOrder::Transparent - 1);
 	AddPass<TransparentRenderPass>("Transparents", ERenderPassOrder::Transparent, p_stencilWrite);
+	AddPass<MultisampleResolveRenderPass>("MultisampleResolve", ERenderPassOrder::PostProcessing - 1);
 	AddPass<PostProcessRenderPass>("Post-Process", ERenderPassOrder::PostProcessing);
 	AddPass<UIRenderPass>("UI", ERenderPassOrder::UI);
 }
@@ -296,7 +382,33 @@ void OvCore::Rendering::SceneRenderer::BeginFrame(const OvRendering::Data::Frame
 		sceneDescriptor.renderUIInScreenSpace
 	});
 
-	OvRendering::Core::CompositeRenderer::BeginFrame(p_frameDescriptor);
+	m_resolveTarget = nullptr;
+	m_sceneDepthValid = false;
+
+	// Multisampled, the scene is drawn into a buffer of its own until it is resolved into the output
+	if (m_samples > 1 && p_frameDescriptor.outputBuffer)
+	{
+		auto& output = p_frameDescriptor.outputBuffer.value();
+		PrepareMultisampleBuffer(output);
+
+		if (m_multisampleBuffer)
+		{
+			m_resolveTarget = &output;
+			m_resolveStencil = output.GetAttachment<baregl::Renderbuffer>(baregl::types::EFramebufferAttachment::STENCIL).has_value();
+
+			auto descriptor = p_frameDescriptor;
+			descriptor.outputBuffer = *m_multisampleBuffer;
+			OvRendering::Core::CompositeRenderer::BeginFrame(descriptor);
+		}
+		else
+		{
+			OvRendering::Core::CompositeRenderer::BeginFrame(p_frameDescriptor);
+		}
+	}
+	else
+	{
+		OvRendering::Core::CompositeRenderer::BeginFrame(p_frameDescriptor);
+	}
 
 	GetFeature<EngineBufferRenderFeature>().SetFog(FindFogSettings(sceneDescriptor.scene));
 
@@ -353,4 +465,144 @@ void OvCore::Rendering::SceneRenderer::DrawModelWithSingleMaterial(OvRendering::
 
 		DrawEntity(p_pso, element);
 	}
+}
+
+void OvCore::Rendering::SceneRenderer::SetMultisampling(uint8_t p_samples)
+{
+	// No more than the driver allows
+	const uint8_t samples = std::min(p_samples, baregl::Renderbuffer::GetMaxSamples());
+	m_samples = samples > 1 ? samples : 0;
+}
+
+uint8_t OvCore::Rendering::SceneRenderer::GetMultisampling() const
+{
+	return m_samples;
+}
+
+OvTools::Utils::OptRef<baregl::Texture> OvCore::Rendering::SceneRenderer::GetSceneDepth()
+{
+	if (m_sceneDepthValid && m_sceneDepthTexture)
+	{
+		return *m_sceneDepthTexture;
+	}
+
+	return std::nullopt;
+}
+
+void OvCore::Rendering::SceneRenderer::PrepareMultisampleBuffer(baregl::Framebuffer& p_output)
+{
+	using namespace baregl::types;
+
+	const auto color = p_output.GetAttachment<baregl::Texture>(EFramebufferAttachment::COLOR);
+
+	// An output without a colour texture is not one the scene is drawn into
+	if (!color.has_value())
+	{
+		m_multisampleBuffer.reset();
+		return;
+	}
+
+	const auto [width, height] = p_output.GetSize();
+	const auto colorFormat = color.value().get().GetDesc().internalFormat;
+
+	if (m_multisampleBuffer && (m_multisampleBufferSamples != m_samples || m_multisampleColorFormat != colorFormat))
+	{
+		m_multisampleBuffer.reset();
+	}
+
+	if (!m_multisampleBuffer)
+	{
+		m_multisampleBuffer = std::make_unique<baregl::Framebuffer>("SceneMultisample");
+
+		const auto colorBuffer = std::make_shared<baregl::Renderbuffer>();
+		colorBuffer->Allocate(width, height, colorFormat, m_samples);
+		m_multisampleBuffer->Attach(colorBuffer, EFramebufferAttachment::COLOR);
+
+		const auto depthBuffer = std::make_shared<baregl::Renderbuffer>();
+		depthBuffer->Allocate(width, height, EInternalFormat::DEPTH24_STENCIL8, m_samples);
+		m_multisampleBuffer->Attach(depthBuffer, EFramebufferAttachment::DEPTH);
+		m_multisampleBuffer->Attach(depthBuffer, EFramebufferAttachment::STENCIL);
+
+		m_multisampleBuffer->Validate();
+		m_multisampleBufferSamples = m_samples;
+		m_multisampleColorFormat = colorFormat;
+	}
+	else if (m_multisampleBuffer->GetSize() != std::pair<uint16_t, uint16_t>{ width, height })
+	{
+		m_multisampleBuffer->Resize(width, height);
+	}
+}
+
+void OvCore::Rendering::SceneRenderer::CopySceneDepth()
+{
+	using namespace baregl::types;
+
+	auto& source = m_frameDescriptor.outputBuffer.value();
+
+	// A frame drawn without a depth buffer has no depth to give
+	if (!source.GetAttachment<baregl::Renderbuffer>(EFramebufferAttachment::DEPTH).has_value())
+	{
+		return;
+	}
+
+	const auto [width, height] = source.GetSize();
+
+	if (m_sceneDepthBuffer && !m_sceneDepthBuffer->IsValid())
+	{
+		return;
+	}
+
+	if (!m_sceneDepthBuffer)
+	{
+		m_sceneDepthBuffer = std::make_unique<baregl::Framebuffer>("SceneDepth");
+		m_sceneDepthTexture = std::make_shared<baregl::Texture>(ETextureType::TEXTURE_2D, "SceneDepth/Depth");
+		m_sceneDepthTexture->Allocate(baregl::data::TextureDesc{
+			.width = width,
+			.height = height,
+			.minFilter = ETextureFilteringMode::NEAREST,
+			.magFilter = ETextureFilteringMode::NEAREST,
+			.horizontalWrap = ETextureWrapMode::CLAMP_TO_EDGE,
+			.verticalWrap = ETextureWrapMode::CLAMP_TO_EDGE,
+			.internalFormat = EInternalFormat::DEPTH24_STENCIL8,
+			.useMipMaps = false,
+			.mutableDesc = baregl::data::MutableTextureDesc{
+				.format = EFormat::DEPTH_STENCIL,
+				.type = EPixelDataType::UNSIGNED_INT_24_8
+			}
+		});
+		// A framebuffer of a depth alone: the copy writes nothing else
+		m_sceneDepthBuffer->Attach(m_sceneDepthTexture, EFramebufferAttachment::DEPTH);
+		m_sceneDepthBuffer->Validate();
+	}
+	else if (m_sceneDepthBuffer->GetSize() != std::pair<uint16_t, uint16_t>{ width, height })
+	{
+		m_sceneDepthBuffer->Resize(width, height);
+	}
+
+	// A driver that refuses a framebuffer of a depth alone gives no depth to the shaders, and logs it once
+	if (!m_sceneDepthBuffer->IsValid())
+	{
+		return;
+	}
+
+	// A multisampled depth is resolved by the copy, a sample per pixel
+	source.BlitTo(*m_sceneDepthBuffer, false, true, false);
+	m_sceneDepthValid = true;
+
+	// The copy leaves the source bound for reading only: the passes after it draw into the frame's buffer again
+	source.Bind();
+}
+
+void OvCore::Rendering::SceneRenderer::ResolveMultisampling()
+{
+	if (!m_resolveTarget)
+	{
+		return;
+	}
+
+	m_multisampleBuffer->BlitTo(*m_resolveTarget, true, true, m_resolveStencil);
+
+	// The post processing, the UI and what follows draw into the output itself
+	m_frameDescriptor.outputBuffer = *m_resolveTarget;
+	m_resolveTarget = nullptr;
 }

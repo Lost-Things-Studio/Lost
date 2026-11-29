@@ -35,9 +35,10 @@ namespace OvCore::Rendering::FramebufferUtil
 
 		if (p_useDepth || p_useStencil)
 		{
+			// Sized, so that the depth can be copied into the scene's depth texture and resolved from a multisampled
+			// buffer of the same format (see SceneRenderer)
 			const auto renderbuffer = std::make_shared<baregl::Renderbuffer>();
-			const auto internalFormat = p_useStencil ? EInternalFormat::DEPTH_STENCIL : EInternalFormat::DEPTH_COMPONENT;
-			renderbuffer->Allocate(p_textureDesc.width, p_textureDesc.height, internalFormat);
+			renderbuffer->Allocate(p_textureDesc.width, p_textureDesc.height, EInternalFormat::DEPTH24_STENCIL8);
 			if (p_useStencil)
 			{
 				p_framebuffer.Attach(renderbuffer, EFramebufferAttachment::STENCIL);
