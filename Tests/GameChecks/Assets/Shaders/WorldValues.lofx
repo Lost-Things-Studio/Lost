@@ -1,0 +1,34 @@
+// The world's values as a colour: an unlit surface tinted by what a script set on the post process stack
+// (ubo_Weather, ubo_Sky) and by the material's own values of each kind, which the World check sets from Lua
+
+#shader vertex
+#version 450 core
+
+#include ":Shaders/Common/Buffers/EngineUBO.lofxh"
+
+layout (location = 0) in vec3 geo_Pos;
+
+void main()
+{
+    gl_Position = ubo_ViewProjection * ubo_Model * vec4(geo_Pos, 1.0);
+}
+
+#shader fragment
+#version 450 core
+
+#include ":Shaders/Common/Buffers/EngineUBO.lofxh"
+
+uniform vec4 u_Tint = vec4(1.0);
+uniform vec3 u_Offset = vec3(0.0);
+uniform vec2 u_Scale = vec2(1.0);
+uniform float u_Strength = 1.0;
+
+out vec4 FRAGMENT_COLOR;
+
+void main()
+{
+    // The wind's clocks fall back on the game time below 0, as Docs/Shaders.md says a shader should read them
+    const float sway = ubo_Weather.y < 0.0 ? ubo_GameTime : ubo_Weather.y;
+    const vec3 world = vec3(ubo_Weather.x * (0.75 + 0.25 * sin(sway)), ubo_Sky.y + ubo_Weather.w, ubo_Sky.x * (1.0 - ubo_Sky.w) + ubo_Sky.z);
+    FRAGMENT_COLOR = vec4(clamp(u_Tint.rgb * world * u_Strength * u_Scale.x + u_Offset, 0.0, 1.0), u_Tint.a);
+}
