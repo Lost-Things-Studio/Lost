@@ -46,6 +46,7 @@
 #include <OvEditor/Core/EditorActions.h>
 #include <OvEditor/Core/GizmoBehaviour.h>
 #include <OvEditor/Helpers/PickerHelpers.h>
+#include <OvEditor/Panels/AnimationGraphEditor.h>
 #include <OvEditor/Panels/AssetBrowser.h>
 #include <OvEditor/Panels/AssetView.h>
 #include <OvEditor/Panels/GameView.h>
@@ -545,7 +546,7 @@ void OvEditor::Core::EditorActions::ConvertProjectToLostFormats()
 		StopPlaying();
 	}
 
-	ConfirmLeaveScene("converting the project", [this]
+	ConfirmLeaveEditor("converting the project", [this]
 	{
 		MessageBox question(
 			"Convert to the Lost formats",
@@ -1148,7 +1149,7 @@ void OvEditor::Core::EditorActions::ConfirmLeaveScene(const std::string& p_what,
 	const std::string path = m_context.sceneManager.GetCurrentSceneSourcePath();
 	const std::string sceneName = path.empty() ? "Untitled Scene" : std::filesystem::path(path).stem().string();
 
-	prompt.Ask(sceneName, p_what, [this, p_action](Panels::UnsavedChanges::EChoice p_choice)
+	prompt.Ask(std::format("The scene \"{}\"", sceneName), p_what, [this, p_action](Panels::UnsavedChanges::EChoice p_choice)
 	{
 		switch (p_choice)
 		{
@@ -1178,6 +1179,14 @@ void OvEditor::Core::EditorActions::ConfirmLeaveScene(const std::string& p_what,
 	});
 }
 
+void OvEditor::Core::EditorActions::ConfirmLeaveEditor(const std::string& p_what, std::function<void()> p_action)
+{
+	ConfirmLeaveScene(p_what, [p_what, p_action]
+	{
+		EDITOR_PANEL(Panels::AnimationGraphEditor, "Animation Graph Editor").ConfirmLeave(p_what, p_action);
+	});
+}
+
 void OvEditor::Core::EditorActions::HandleCloseRequest()
 {
 	if (m_closeConfirmed || !m_context.window->ShouldClose())
@@ -1187,7 +1196,7 @@ void OvEditor::Core::EditorActions::HandleCloseRequest()
 
 	FlushEdits(true);
 
-	if (!IsSceneDirty())
+	if (!IsSceneDirty() && !EDITOR_PANEL(Panels::AnimationGraphEditor, "Animation Graph Editor").IsDirty())
 	{
 		return;
 	}
@@ -1195,7 +1204,7 @@ void OvEditor::Core::EditorActions::HandleCloseRequest()
 	// The window stays until the user says what to do with the changes
 	m_context.window->SetShouldClose(false);
 
-	ConfirmLeaveScene("closing the editor", [this]
+	ConfirmLeaveEditor("closing the editor", [this]
 	{
 		m_closeConfirmed = true;
 		m_context.window->SetShouldClose(true);
@@ -2442,6 +2451,7 @@ void OvEditor::Core::EditorActions::PropagateFileRename(std::string p_previousNa
 				if (auto animator = actor->GetComponent<OvCore::ECS::Components::CAnimator>(); animator && animator->GetGraphPath() == p_previousName)
 					animator->SetGraphPath(p_newName);
 
+		EDITOR_PANEL(Panels::AnimationGraphEditor, "Animation Graph Editor").FollowRename(p_previousName, p_newName);
 		PropagateFileRenameThroughSavedFilesOfType(p_previousName, p_newName, OvTools::Utils::PathParser::EFileType::SCENE);
 		PropagateFileRenameThroughSavedFilesOfType(p_previousName, p_newName, OvTools::Utils::PathParser::EFileType::PREFAB);
 		break;

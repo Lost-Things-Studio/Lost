@@ -18,6 +18,7 @@
 #include <OvCore/ECS/Components/CSkinnedMeshRenderer.h>
 #include <OvCore/Global/ServiceLocator.h>
 #include <OvCore/Helpers/GUIDrawer.h>
+#include <OvCore/Helpers/GUIHelpers.h>
 #include <OvCore/Helpers/Serializer.h>
 #include <OvCore/ResourceManagement/ModelManager.h>
 #include <OvCore/SceneSystem/Scene.h>
@@ -145,6 +146,11 @@ bool OvCore::ECS::Components::CAnimator::IsLoaded()
 const std::optional<std::string>& OvCore::ECS::Components::CAnimator::GetError() const
 {
 	return m_error;
+}
+
+const OvCore::Animation::AnimationGraph* OvCore::ECS::Components::CAnimator::GetGraph() const
+{
+	return m_graph ? &*m_graph : nullptr;
 }
 
 std::optional<size_t> OvCore::ECS::Components::CAnimator::FindParameter(const std::string& p_name, Animation::EGraphParameterType p_type)
@@ -676,11 +682,23 @@ void OvCore::ECS::Components::CAnimator::BuildParameterWidgets(OvUI::Internal::W
 	}
 
 	auto& reload = p_container.CreateWidget<OvUI::Widgets::Buttons::Button>("Reload Graph");
+	reload.lineBreak = false;
 	reload.ClickedEvent += [this, &p_container]
 	{
 		Reload();
 		EnsureLoaded();
 		BuildParameterWidgets(p_container);
+	};
+
+	// In the editor, the graph editor
+	auto& edit = p_container.CreateWidget<OvUI::Widgets::Buttons::Button>("Edit Graph");
+	edit.disabled = m_graphPath.empty();
+	edit.ClickedEvent += [this]
+	{
+		if (!m_graphPath.empty())
+		{
+			OvCore::Helpers::GUIHelpers::Open(m_graphPath);
+		}
 	};
 
 	const auto* graph = EnsureLoaded();

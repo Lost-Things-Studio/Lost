@@ -46,7 +46,7 @@
 ## Animator
 
 The `Animator` component plays an animation graph on its actor's skinned mesh: a JSON file of the project
-(`.loanim`, or Overload's `.loanim`) whose layers hold states and the transitions between them, driven by parameters a script
+(`.loanim`, or Overload's `.ovanim`) whose layers hold states and the transitions between them, driven by parameters a script
 sets.
 
 - **Setting it up**: `SetGraphPath("Animations/Hero.loanim")`, and the model whose clips the graph plays
@@ -69,8 +69,9 @@ sets.
   lacks (`layers[0].states[1].clip: no clip 'Run' in 'Animations/Rig.fbx'`).
 - **The inspector** shows each layer's state and every parameter, which can be changed while the game plays.
 - **In the editor**, the Asset Browser lists the graph files: the Graph field picks one or takes one dropped on it,
-  "Open" edits it in the code editor ("Reload Graph" reads it again), and renaming one updates the animators that use it.
-  Create > Animation Graph makes a graph of one layer and one empty state, to fill in.
+  "Open" and the inspector's "Edit Graph" edit it in the [graph editor](#the-graph-editor) ("Reload Graph" reads it
+  again), and renaming one updates the animators that use it. Create > Animation Graph makes a graph of one layer and
+  one empty state, and opens it.
 
 ### The graph file
 
@@ -117,8 +118,8 @@ sets.
 ```
 
 - **Version**: `version`, a whole number, 1 today; a graph without one is version 0, and one newer than the engine
-  reads is refused (see [Asset formats](AssetFormats.md)). `editor` belongs to the graph editor, and the engine leaves
-  it alone.
+  reads is refused (see [Asset formats](AssetFormats.md)). `editor` belongs to the
+  [graph editor](#the-graph-editor), and the engine leaves it alone.
 - **Parameters**: `name`, `type` (`"float"`, `"bool"` or `"trigger"`) and `default` (none for a trigger).
 - **Layers**, in order, each over the ones before: `name`, `weight` (0 to 1, 1 by default), `mask` (a bone: the layer
   plays on it and the bones under it only), `default` (its first state otherwise), `states`, `transitions`. A layer
@@ -141,6 +142,52 @@ sets.
   - Each frame, a layer takes the first transition that holds: from any state first, then from its state, in the
     file's order. It may leave a state while still fading into it: the fade then starts from the blend it had
     reached, without a jump.
+
+### The graph editor
+
+The Animation Graph Editor panel edits a graph on a canvas: its states in boxes, its transitions in arrows, and what is
+chosen in the properties beside them.
+
+- **Opening a graph**: a double-click on a `.loanim` or an `.ovanim` in the Asset Browser, or "Open"; the Animator's
+  "Edit Graph" button; Create > Animation Graph, which opens the graph it makes. Window > Animation Graph Editor shows
+  the panel.
+- **The canvas** shows a layer: its states, the default one marked on its left, and "Any State", whose transitions are
+  tested first. Two states that go to each other have an arrow each, side by side; a state that goes to itself, a loop
+  above its box.
+  - A click chooses a state or an arrow; dragging a state moves it; Ctrl+drag from a state, or Any State, to another
+    adds a transition.
+  - The wheel zooms about the mouse; Alt+drag, the middle button or a drag on the empty canvas moves the view; F frames
+    the graph.
+  - A right-click on the empty canvas adds a state there or frames the graph; on a state, it makes it the default, adds
+    a transition to another, or deletes it; on Any State, it adds a transition; on an arrow, it deletes it. Delete
+    deletes what is chosen.
+- **The properties**:
+  - the layers, in tabs ("+" adds one): name, weight, mask, delete;
+  - the parameters: name, type, default, delete (with the conditions on it);
+  - the state chosen: name, what it plays (nothing, a clip, or a blend along a number parameter), speed, speed
+    parameter, loop, and its transitions in their order;
+  - the transition chosen: its conditions, each in the form of its parameter's type; duration; exit time (1, once
+    through, for a transition the canvas adds); its order (Move Up, Move Down), since the first that holds is taken.
+- **Names** are given once their field is let go. Renaming a state, its transitions, the default state and its box
+  follow; renaming a parameter, its conditions, blends and speeds follow. A name taken already is refused. A parameter
+  given another type gives its conditions the form of the type: `> 0` for a number, `== true` for a boolean, nothing
+  for a trigger.
+- **Clips**: "Clips from" names a model ("Pick..." chooses one); the clip fields then list its clips, and a clip the
+  model lacks says so. Without a model, a clip's name is typed.
+- **A graph that cannot play** says why under the header, with the JSON path the engine gives, as each edit is made.
+  It can still be saved, to be finished later. A file with a mistake the editor reads past, an unknown member, says so
+  as it opens.
+- **Save** writes the file, and reloads the animators of the scene that play it, in edit mode as while the game plays.
+  The editor's edits are undone on their own: see [Editor](Editor.md#undo-and-redo).
+- **While the game plays**, when the actor chosen has an Animator that plays the graph open: the state of the layer
+  shown lights up, a fade fills a bar on the state it goes to and lights the transition that started it, and each
+  parameter shows its value. The actor is looked for each frame, and stopping the game ends it.
+- **What it writes** is the layout above: a parameter, a state, a transition a line; numbers as short as they read
+  (`0.15`); the defaults left out (a weight, a speed of 1, a loop, a duration of 0.25); `version`, and the `editor`
+  member. A graph it reads and writes plays as it did.
+- **The `editor` member** keeps `model`, the model of "Clips from", and `layers`, the boxes' positions by layer name:
+  `"Base": { "*": [ 0, -110 ], "Fall": [ 220, 110 ] }`, `*` being Any State. A state without a position takes a
+  place in a grid, four a row, and Any State a place above it.
 
 ## Look at
 

@@ -15,6 +15,7 @@
 
 #include <OvCore/ECS/Actor.h>
 #include <OvCore/Global/ServiceLocator.h>
+#include <OvCore/Animation/GraphDocument.h>
 #include <OvCore/Helpers/AssetFormat.h>
 #include <OvCore/Helpers/GUIDrawer.h>
 #include <OvCore/Helpers/GUIHelpers.h>
@@ -487,23 +488,21 @@ namespace
 						return;
 					const auto finalPath = FindAvailableFilePath(filePath / (p_newName + ".loanim"));
 
-					// One layer with one empty state: a graph that reads, to fill in (see Docs/Animation.md)
+					// One layer with one empty state: a graph that reads, to fill in, written as the graph editor writes it
 					{
-						std::ofstream outfile(finalPath);
-						outfile << std::format(
-							"{{\n"
-							"\t\"version\": {},\n"
-							"\t\"parameters\": [],\n"
-							"\t\"layers\": [\n"
-							"\t\t{{ \"name\": \"Base\", \"states\": [ {{ \"name\": \"Idle\" }} ] }}\n"
-							"\t]\n"
-							"}}\n",
-							OvCore::Helpers::AssetFormat::kAnimationGraphVersion
-						);
+						OvCore::Animation::GraphDocument document;
+						document.AddLayer();
+						document.layers.front().name = "Base";
+
+						std::ofstream outfile(finalPath, std::ios::binary);
+						outfile << document.Write();
 					}
 
 					ItemAddedEvent.Invoke(finalPath);
 					Close();
+
+					// And open in the graph editor
+					OvCore::Helpers::GUIHelpers::Open(EDITOR_EXEC(GetResourcePath(finalPath.string())));
 				};
 
 				createPartialShader.EnterPressedEvent += [this](std::string newShaderName) {

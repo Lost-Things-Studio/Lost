@@ -839,7 +839,7 @@ bool OvCore::Animation::AnimationGraph::ExitTimeReached(const GraphTransition& p
 	return current.time >= (state.loop ? exitTime : std::min(exitTime, 1.0f));
 }
 
-void OvCore::Animation::AnimationGraph::StartTransition(size_t p_layer, size_t p_state, float p_duration)
+void OvCore::Animation::AnimationGraph::StartTransition(size_t p_layer, size_t p_state, float p_duration, std::optional<size_t> p_transition)
 {
 	auto& layer = m_layers[p_layer];
 
@@ -849,6 +849,7 @@ void OvCore::Animation::AnimationGraph::StartTransition(size_t p_layer, size_t p
 		layer.fadingOut.clear();
 		layer.fadeElapsed = 0.0f;
 		layer.fadeDuration = 0.0f;
+		layer.transition.reset();
 		return;
 	}
 
@@ -883,6 +884,7 @@ void OvCore::Animation::AnimationGraph::StartTransition(size_t p_layer, size_t p
 	layer.current = { p_state, 0.0f, 1.0f };
 	layer.fadeElapsed = 0.0f;
 	layer.fadeDuration = layer.fadingOut.empty() ? 0.0f : p_duration;
+	layer.transition = layer.fadeDuration > 0.0f ? p_transition : std::nullopt;
 }
 
 void OvCore::Animation::AnimationGraph::Update(float p_deltaTime)
@@ -907,6 +909,7 @@ void OvCore::Animation::AnimationGraph::Update(float p_deltaTime)
 				layer.fadingOut.clear();
 				layer.fadeElapsed = 0.0f;
 				layer.fadeDuration = 0.0f;
+				layer.transition.reset();
 			}
 		}
 
@@ -946,7 +949,7 @@ void OvCore::Animation::AnimationGraph::Update(float p_deltaTime)
 				}
 			}
 
-			StartTransition(l, taken->to, taken->duration);
+			StartTransition(l, taken->to, taken->duration, static_cast<size_t>(taken - definition.transitions.data()));
 		}
 	}
 
@@ -988,6 +991,22 @@ float OvCore::Animation::AnimationGraph::GetStateTime(size_t p_layer) const
 bool OvCore::Animation::AnimationGraph::IsInTransition(size_t p_layer) const
 {
 	return p_layer < m_layers.size() && m_layers[p_layer].fadeDuration > 0.0f;
+}
+
+std::optional<float> OvCore::Animation::AnimationGraph::GetTransitionProgress(size_t p_layer) const
+{
+	if (!IsInTransition(p_layer))
+	{
+		return std::nullopt;
+	}
+
+	const auto& layer = m_layers[p_layer];
+	return std::clamp(layer.fadeElapsed / layer.fadeDuration, 0.0f, 1.0f);
+}
+
+std::optional<size_t> OvCore::Animation::AnimationGraph::GetActiveTransition(size_t p_layer) const
+{
+	return IsInTransition(p_layer) ? m_layers[p_layer].transition : std::nullopt;
 }
 
 const std::vector<OvCore::Animation::AnimationGraph::Sample>& OvCore::Animation::AnimationGraph::GetSamples() const

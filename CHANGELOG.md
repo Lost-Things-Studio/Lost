@@ -286,8 +286,17 @@ Lost's first version: Overload 1.9 and the changes below.
   under one of Overload's names, its project file included, and changes the references to it and to the engine's
   resources; in Lua scripts, the strings that are exactly such a path, each line listed in a report
   (`LostFormatsConversion.txt`). In C++, `OvCore::Helpers::FormatConversion`.
-- **Create > Animation Graph** in the asset browser: a graph of one layer and one empty state, to fill in. A graph's
-  `editor` member is left for the graph editor.
+- **Create > Animation Graph** in the asset browser: a graph of one layer and one empty state, opened in the graph
+  editor.
+- **The animation graph editor**: a panel that edits a graph on a canvas, its states in boxes and its transitions in
+  arrows, with the layers, the parameters, the state and the transition chosen beside it. It writes the file in the
+  documented layout and keeps its boxes' positions and the model of its clip lists in the `editor` member; says, with
+  the JSON path, why a graph would not play as it is edited; has edits of its own (Ctrl+Z while it has the focus) and
+  the unsaved question before another graph or closing; reloads the animators that play the graph on Save; and, while
+  the game plays, follows the selected actor's animator: its states, its fades and its parameters. Opened from the
+  asset browser, Create > Animation Graph and the Animator's "Edit Graph". In C++, `OvCore::Animation::GraphDocument`
+  reads and writes a graph as it is edited, and `AnimationGraph::GetTransitionProgress` and `GetActiveTransition`,
+  `CAnimator::GetGraph`, show a graph as it plays. See [Docs/Animation.md](Docs/Animation.md#the-graph-editor).
 - **Packages** (`.lopak`, version 1): a project's files in one file, each compressed with deflate when that makes it
   smaller, with a manifest (the Lost version, the `project_id`, a hash of the content), a CRC-32 for the index and for
   each file, and the same bytes for the same files. Not encrypted. In C++, `OvTools::Filesystem::PackageBuilder` and

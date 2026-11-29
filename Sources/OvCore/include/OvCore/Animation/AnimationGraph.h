@@ -218,6 +218,19 @@ namespace OvCore::Animation
 		bool IsInTransition(size_t p_layer) const;
 
 		/**
+		* Returns how far a layer's fade has gone, from 0 to 1, or nothing when it does not fade
+		* @param p_layer
+		*/
+		std::optional<float> GetTransitionProgress(size_t p_layer) const;
+
+		/**
+		* Returns the transition (an index in the layer's) whose fade the layer is in, or nothing: no fade, or a fade
+		* Play started
+		* @param p_layer
+		*/
+		std::optional<size_t> GetActiveTransition(size_t p_layer) const;
+
+		/**
 		* Returns the samples the last update worked out
 		*/
 		const std::vector<Sample>& GetSamples() const;
@@ -249,13 +262,14 @@ namespace OvCore::Animation
 			std::vector<StateInstance> fadingOut;
 			float fadeElapsed = 0.0f;
 			float fadeDuration = 0.0f;
+			std::optional<size_t> transition;		// The transition that started the fade, none for Play
 		};
 
 		float StateDuration(const GraphState& p_state) const;
 		void Advance(StateInstance& p_instance, size_t p_layer, float p_deltaTime) const;
 		bool ConditionsHold(const GraphTransition& p_transition) const;
 		bool ExitTimeReached(const GraphTransition& p_transition, size_t p_layer, float p_previousTime) const;
-		void StartTransition(size_t p_layer, size_t p_state, float p_duration);
+		void StartTransition(size_t p_layer, size_t p_state, float p_duration, std::optional<size_t> p_transition = std::nullopt);
 		void AppendSamples(size_t p_layer, const StateInstance& p_instance, float p_weight);
 
 	private:

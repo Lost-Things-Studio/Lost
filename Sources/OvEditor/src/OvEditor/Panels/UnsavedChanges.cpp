@@ -14,9 +14,9 @@ namespace
 	constexpr const char* kPopupID = "Unsaved Changes###UnsavedChangesPrompt";
 }
 
-void OvEditor::Panels::UnsavedChanges::Ask(const std::string& p_sceneName, const std::string& p_what, std::function<void(EChoice)> p_answer)
+void OvEditor::Panels::UnsavedChanges::Ask(const std::string& p_subject, const std::string& p_what, std::function<void(EChoice)> p_answer)
 {
-	m_sceneName = p_sceneName;
+	m_subject = p_subject;
 	m_what = p_what;
 	m_answer = std::move(p_answer);
 	m_asking = true;
@@ -46,7 +46,7 @@ void OvEditor::Panels::UnsavedChanges::_Draw_Impl()
 
 	if (ImGui::BeginPopupModal(kPopupID, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
 	{
-		ImGui::Text("The scene \"%s\" has unsaved changes.", m_sceneName.c_str());
+		ImGui::Text("%s has unsaved changes.", m_subject.c_str());
 		ImGui::Text("Save them before %s?", m_what.c_str());
 		ImGui::Spacing();
 
@@ -92,7 +92,7 @@ void OvEditor::Panels::UnsavedChanges::Answer(EChoice p_choice)
 
 	m_asking = false;
 
-	// The action leaves the scene, which the panels being drawn still show: it runs once the frame is over
+	// The action loses what the panels being drawn still show: it runs once the frame is over
 	EDITOR_EXEC(DelayAction([answer = std::move(m_answer), p_choice] { answer(p_choice); }, 0));
 	m_answer = nullptr;
 }
