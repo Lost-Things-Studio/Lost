@@ -21,6 +21,7 @@
 #include <OvTools/Filesystem/SaveStorage.h>
 #include <OvMaths/FVector2.h>
 #include <OvMaths/FVector3.h>
+#include <OvMaths/FVector4.h>
 #include <OvTools/Time/Clock.h>
 #include <OvTools/Utils/PathParser.h>
 #include <OvTools/Utils/Random.h>
@@ -40,6 +41,7 @@
 #include "OvCore/ResourceManagement/TextureManager.h"
 #include "OvCore/ResourceManagement/MaterialManager.h"
 #include "OvCore/ResourceManagement/SoundManager.h"
+#include "OvCore/Resources/Material.h"
 #include "OvCore/Scripting/Common/ScriptPropertyValue.h"
 #include "OvCore/Scripting/ScriptEngine.h"
 
@@ -57,6 +59,27 @@
 
 namespace
 {
+	/**
+	* Sets a material's property to p_value only if it exists and already holds a value of that type
+	*/
+	template<typename T>
+	bool SetMaterialValue(OvCore::Resources::Material& p_material, const std::string& p_name, const T& p_value)
+	{
+		if (!p_material.IsValid())
+		{
+			return false;
+		}
+
+		const auto property = p_material.GetProperty(p_name);
+
+		if (!property.has_value() || !std::holds_alternative<T>(property->value))
+		{
+			return false;
+		}
+
+		return p_material.TrySetProperty(p_name, p_value);
+	}
+
 	OvCore::Input::InputActions& Actions()
 	{
 		return OVSERVICE(OvCore::Input::InputActions);
@@ -743,6 +766,67 @@ void BindLuaGlobal(sol::state& p_luaState)
 	p_luaState.create_named_table("Scenes",
 		"GetCurrentScene", []() -> Scene& { return *OVSERVICE(SceneManager).GetCurrentScene(); },
 		"Load", [](const std::string& p_path) { OVSERVICE(SceneManager).LoadAndPlayDelayed(p_path); }
+	);
+
+	// A material's values set from scripts: the material is shared, so a value set holds for every renderer drawing
+	// with it. A value is only set on an existing property of the same type (a Vector3 also fills a vec4's xyz), so
+	// that the upload never reads a type the shader does not expect
+	p_luaState.new_usertype<OvCore::Resources::Material>("MaterialData",
+		sol::no_constructor,
+		"Has", [](OvCore::Resources::Material& p_material, const std::string& p_name)
+		{
+			return p_material.IsValid() && p_material.HasProperty(p_name);
+		},
+		"SetFloat", [](OvCore::Resources::Material& p_material, const std::string& p_name, float p_value)
+		{
+			return SetMaterialValue(p_material, p_name, p_value);
+		},
+		"SetVector", [](OvCore::Resources::Material& p_material, const std::string& p_name, sol::object p_value)
+		{
+			if (p_value.is<OvMaths::FVector4>())
+			{
+				return SetMaterialValue(p_material, p_name, p_value.as<OvMaths::FVector4>());
+			}
+
+			if (p_value.is<OvMaths::FVector3>())
+			{
+				const auto value = p_value.as<OvMaths::FVector3>();
+
+				if (SetMaterialValue(p_material, p_name, value))
+				{
+					return true;
+				}
+
+				const auto property = p_material.IsValid() ? p_material.GetProperty(p_name) : OvTools::Utils::OptRef<const OvRendering::Data::MaterialProperty>{};
+
+				if (property.has_value() && std::holds_alternative<OvMaths::FVector4>(property->value))
+				{
+					const auto& current = std::get<OvMaths::FVector4>(property->value);
+
+					return SetMaterialValue(p_material, p_name, OvMaths::FVector4{ value.x, value.y, value.z, current.w });
+				}
+
+				return false;
+			}
+
+			if (p_value.is<OvMaths::FVector2>())
+			{
+				return SetMaterialValue(p_material, p_name, p_value.as<OvMaths::FVector2>());
+			}
+
+			return false;
+		},
+		"GetFloat", [](OvCore::Resources::Material& p_material, const std::string& p_name) -> std::optional<float>
+		{
+			const auto property = p_material.IsValid() ? p_material.GetProperty(p_name) : OvTools::Utils::OptRef<const OvRendering::Data::MaterialProperty>{};
+
+			if (property.has_value() && std::holds_alternative<float>(property->value))
+			{
+				return std::get<float>(property->value);
+			}
+
+			return std::nullopt;
+		}
 	);
 
 	p_luaState.create_named_table("Resources",
