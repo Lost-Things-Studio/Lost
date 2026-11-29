@@ -26,7 +26,7 @@ local Tween = {}
 
 local Owner = require(":Libraries/Std/Owner")
 
--- Runs: a tween this close to its end is over (steps added up drift by a rounding)
+-- Seconds: a tween this close to its end is over (steps added up drift by a rounding), as a timer is due
 local kEpsilon = 1e-6
 
 local running = {}
@@ -219,7 +219,7 @@ local function Step(tween, gameStep, realStep)
 
 	local runs = tween.m_duration > 0 and time / tween.m_duration or math.huge
 
-	if runs == math.huge or (tween.m_loops > 0 and runs >= tween.m_loops - kEpsilon) then
+	if runs == math.huge or (tween.m_loops > 0 and time >= tween.m_loops * tween.m_duration - kEpsilon) then
 		tween:Finish()
 		return false
 	end

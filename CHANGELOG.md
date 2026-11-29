@@ -438,6 +438,9 @@ Lost's first version: Overload 1.9 and the changes below.
   typed twice.
 - **A tween whose curve or values fail stops alone**: its ease and its interpolation run inside the protected call,
   as its `onUpdate` did. Before, such an error stopped the whole advance, and the tweens after it that frame.
+- **A tween ends on the frame a timer as long fires**: a tween counted its end within a millionth of its own length,
+  a timer within a microsecond. When the steps added up to a fraction of a microsecond short of the end, the timer
+  fired while the tween had one frame to go. Both now count it in seconds.
 - **`Std.Timers.Clear()` and `Std.Tween.Clear()` from a callback** stop every timer and tween, those being advanced
   included. Before, the ones still to be advanced that frame went on.
 - **An event's owner**: `Events.AddUpdate`, `AddLateUpdate` and `AddQuit` take an actor or a Behaviour's table (its
