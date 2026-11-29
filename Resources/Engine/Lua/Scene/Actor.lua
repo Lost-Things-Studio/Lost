@@ -50,6 +50,16 @@ function Actor:SetParent(parent) end
 --- Detaches the actor from its parent
 function Actor:DetachFromParent() end
 
+--- Returns the actor's place among its parent's children, or among the scene's actors without a parent, from 0: the
+--- order they are drawn and saved in (a later sibling is drawn over an earlier one). Nil for an actor of no scene
+---@return integer|nil
+function Actor:GetSiblingIndex() end
+
+--- Moves the actor to a place among its siblings, from 0, clamped to their range: the others keep their order, and no
+--- attach or detach event is raised
+---@param index integer
+function Actor:SetSiblingIndex(index) end
+
 --- Removes the actor from the scene
 function Actor:Destroy() end
 

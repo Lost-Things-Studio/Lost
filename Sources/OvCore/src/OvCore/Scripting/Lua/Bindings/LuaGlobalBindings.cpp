@@ -418,6 +418,7 @@ void BindLuaGlobal(sol::state& p_luaState)
 				return ActorRef{actor->GetGUID()};
 			return std::nullopt;
 		},
+		"GetMainCamera", [](Scene& s) { return s.FindMainCamera(); },
 		"FindActorByTag", [](Scene& s, const std::string& tag) -> std::optional<ActorRef> {
 			if (auto* actor = s.FindActorByTag(tag))
 				return ActorRef{actor->GetGUID()};

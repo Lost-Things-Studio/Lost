@@ -301,6 +301,61 @@ void OvCore::SceneSystem::Scene::PlaceBoneAttachments(const ECS::Actor& p_actor)
 	}
 }
 
+std::optional<size_t> OvCore::SceneSystem::Scene::GetRootIndex(const ECS::Actor& p_actor) const
+{
+	if (p_actor.HasParent())
+	{
+		return std::nullopt;
+	}
+
+	size_t index = 0;
+	for (const auto* actor : m_actors)
+	{
+		if (actor == &p_actor)
+		{
+			return index;
+		}
+
+		index += actor->HasParent() ? 0 : 1;
+	}
+
+	return std::nullopt;
+}
+
+bool OvCore::SceneSystem::Scene::SetRootIndex(ECS::Actor& p_actor, size_t p_index)
+{
+	const auto found = std::find(m_actors.begin(), m_actors.end(), &p_actor);
+	if (p_actor.HasParent() || found == m_actors.end())
+	{
+		return false;
+	}
+
+	m_actors.erase(found);
+
+	// Before the root that is to follow it, else after the last root
+	size_t roots = 0;
+	auto position = m_actors.end();
+
+	for (auto it = m_actors.begin(); it != m_actors.end(); ++it)
+	{
+		if ((*it)->HasParent())
+		{
+			continue;
+		}
+
+		if (roots == p_index)
+		{
+			position = it;
+			break;
+		}
+
+		++roots;
+	}
+
+	m_actors.insert(position, &p_actor);
+	return true;
+}
+
 OvCore::ECS::Actor& OvCore::SceneSystem::Scene::CreateActor()
 {
 	return CreateActor("New Actor");
