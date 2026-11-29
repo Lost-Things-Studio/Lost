@@ -441,6 +441,9 @@ Lost's first version: Overload 1.9 and the changes below.
 - **A tween ends on the frame a timer as long fires**: a tween counted its end within a millionth of its own length,
   a timer within a microsecond. When the steps added up to a fraction of a microsecond short of the end, the timer
   fired while the tween had one frame to go. Both now count it in seconds.
+- **A whole number property stays an integer**: every Behaviour property reached the script as a float (`32.0` for
+  `nCount = 32`), which a function taking an integer refuses in a Debug build ("not a numeric type that fits exactly
+  an integer"). A property keeps the kind of the script's own value.
 - **`Std.Timers.Clear()` and `Std.Tween.Clear()` from a callback** stop every timer and tween, those being advanced
   included. Before, the ones still to be advanced that frame went on.
 - **An event's owner**: `Events.AddUpdate`, `AddLateUpdate` and `AddQuit` take an actor or a Behaviour's table (its

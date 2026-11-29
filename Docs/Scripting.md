@@ -52,6 +52,9 @@ binding.
   Any other table stays a field of the script, out of the inspector.
 - Values set in a prefab or a scene are saved as `script_properties` and override the script defaults: the value in
   play is the prefab's or the scene's.
+- A number property keeps the kind of the script's own value: where the default is an integer (`nCount = 32`), a whole
+  value reaches the script as an integer, which a function taking an integer accepts in every build; where it is a
+  float (`nScale = 1.0`), the value stays a float.
 - In a prefab or a scene file, the property types are `bool`, `number`, `string`, `asset`, `actor`, `vector2`,
   `vector3`, `vector4`, `color` (`r g b a`), `enum` and `list` (with `itemType` and one `<item>` per item). Any other
   type is logged as an error, and a type the script no longer declares as a warning; the script's default is kept.

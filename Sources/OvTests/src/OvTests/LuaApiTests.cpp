@@ -432,12 +432,50 @@ TEST_SUITE("Lua modules")
 			const auto speed = [](OvCore::ECS::Components::Behaviour& p_behaviour)
 			{
 				auto& script = static_cast<OvCore::Scripting::LuaScript&>(p_behaviour.GetScript().value());
-				// A property reaches the script as a number of the inspector: a float
 				return (*script.GetContext().table).get<double>("nSpeed");
 			};
 
 			CHECK(speed(engineBehaviour) == doctest::Approx(90.0));
 			CHECK(speed(projectBehaviour) == doctest::Approx(10.0));
+		}
+	}
+
+	TEST_CASE("a whole number property stays an integer where the script's own value is one")
+	{
+		OvTests::TempFolder project;
+		OvTests::TempFolder engineAssets;
+		project.WriteFile("Scripts/Probe.lua", "return { nResolution = 32, nRatio = 0.5, nWhole = 2.0, nNegative = -3 }");
+
+		OvCore::Scripting::ScriptEngine engine(project.GetPath(), engineAssets.GetPath());
+		OvCore::Global::ServiceLocator::Provide(engine);
+
+		{
+			OvCore::SceneSystem::Scene scene(project.GetPath(), engineAssets.GetPath());
+			auto& behaviour = scene.CreateActor("Probe").AddBehaviour("Scripts/Probe.lua");
+			auto& script = static_cast<OvCore::Scripting::LuaScript&>(behaviour.GetScript().value());
+			sol::table table = *script.GetContext().table;
+
+			sol::state_view lua(table.lua_state());
+			lua["probe"] = table;
+			const auto type = [&](const std::string& p_name)
+			{
+				return lua.safe_script("return math.type(probe." + p_name + ")").get<std::string>();
+			};
+
+			// The script's integers stay integers, its floats floats, even a whole one
+			CHECK(type("nResolution") == "integer");
+			CHECK(type("nNegative") == "integer");
+			CHECK(type("nRatio") == "float");
+			CHECK(type("nWhole") == "float");
+
+			// A value given to it, as a scene file or the inspector gives one, keeps the script's kind when it can
+			script.SetProperty("nResolution", 64.0);
+			CHECK(type("nResolution") == "integer");
+			CHECK(table.get<int64_t>("nResolution") == 64);
+			script.SetProperty("nResolution", 12.5);
+			CHECK(type("nResolution") == "float");
+			script.SetProperty("nWhole", 3.0);
+			CHECK(type("nWhole") == "float");
 		}
 	}
 }
