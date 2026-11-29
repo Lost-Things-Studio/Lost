@@ -1244,7 +1244,20 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetAutoExposureSettings", &CPostProcessStack::SetAutoExposureSettings,
 		"SetFXAASettings", &CPostProcessStack::SetFXAASettings,
 		"GetFogSettings", &CPostProcessStack::GetFogSettings,
-		"SetFogSettings", &CPostProcessStack::SetFogSettings
+		"SetFogSettings", &CPostProcessStack::SetFogSettings,
+		// Slots from 1, as Lua counts: an index out of range reads nil and changes nothing
+		"GetCustomEffect", [](CPostProcessStack& p_this, int p_index) -> OvCore::Resources::Material*
+		{
+			return p_index >= 1 ? p_this.GetCustomEffect(static_cast<size_t>(p_index - 1)) : nullptr;
+		},
+		"SetCustomEffect", [](CPostProcessStack& p_this, int p_index, OvCore::Resources::Material* p_material)
+		{
+			if (p_index >= 1)
+			{
+				p_this.SetCustomEffect(static_cast<size_t>(p_index - 1), p_material);
+			}
+		},
+		"GetCustomEffectCount", [](CPostProcessStack&) { return static_cast<int>(CPostProcessStack::kMaxCustomEffects); }
 	);
 
 	p_luaState.new_enum<CReflectionProbe::ERefreshMode>("ReflectionProbeRefreshMode", {

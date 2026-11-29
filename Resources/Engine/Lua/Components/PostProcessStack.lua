@@ -47,3 +47,19 @@ function PostProcessStack:SetFXAASettings(settings) end
 --- Defines the distance fog settings
 ---@param settings FogSettings
 function PostProcessStack:SetFogSettings(settings) end
+
+--- Returns the material in a custom effect slot (1 to GetCustomEffectCount()), or nil
+---@param index integer
+---@return Material?
+function PostProcessStack:GetCustomEffect(index) end
+
+--- Puts a material in a custom effect slot (1 to GetCustomEffectCount()), or empties it with nil. The custom effects
+--- are drawn over the whole frame, slot after slot, before the built-in effects: a custom effect's shader reads the
+--- frame from `_InputTexture` and the scene's depth from `_SceneDepth` (see Docs/Shaders.md)
+---@param index integer
+---@param material Material?
+function PostProcessStack:SetCustomEffect(index, material) end
+
+--- Returns the number of custom effect slots
+---@return integer
+function PostProcessStack:GetCustomEffectCount() end

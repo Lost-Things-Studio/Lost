@@ -4,7 +4,11 @@
 * @licence: MIT
 */
 
+#include <string>
+
 #include <OvCore/ECS/Components/CPostProcessStack.h>
+#include <OvCore/Helpers/GUIDrawer.h>
+#include <OvCore/Helpers/Serializer.h>
 #include <OvUI/Widgets/Visual/Separator.h>
 #include <OvUI/Widgets/Layout/Spacing.h>
 #include <OvUI/Widgets/Selection/ComboBox.h>
@@ -62,6 +66,14 @@ void OvCore::ECS::Components::CPostProcessStack::OnSerialize(tinyxml2::XMLDocume
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "fog_start", m_fog.start);
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "fog_density", m_fog.density);
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "fog_max_opacity", m_fog.maxOpacity);
+
+	for (size_t i = 0; i < kMaxCustomEffects; ++i)
+	{
+		if (m_customEffects[i])
+		{
+			Helpers::Serializer::SerializeMaterial(p_doc, p_node, "custom_effect_" + std::to_string(i), m_customEffects[i]);
+		}
+	}
 }
 
 void OvCore::ECS::Components::CPostProcessStack::OnDeserialize(tinyxml2::XMLDocument& p_doc, tinyxml2::XMLNode* p_node)
@@ -103,6 +115,12 @@ void OvCore::ECS::Components::CPostProcessStack::OnDeserialize(tinyxml2::XMLDocu
 	Helpers::Serializer::DeserializeFloat(p_doc, p_node, "fog_start", m_fog.start);
 	Helpers::Serializer::DeserializeFloat(p_doc, p_node, "fog_density", m_fog.density);
 	Helpers::Serializer::DeserializeFloat(p_doc, p_node, "fog_max_opacity", m_fog.maxOpacity);
+
+	// A slot left out of the file stays empty
+	for (size_t i = 0; i < kMaxCustomEffects; ++i)
+	{
+		m_customEffects[i] = Helpers::Serializer::DeserializeMaterial(p_doc, p_node, "custom_effect_" + std::to_string(i));
+	}
 }
 
 void OvCore::ECS::Components::CPostProcessStack::OnInspector(OvUI::Internal::WidgetContainer& p_root)
@@ -172,6 +190,11 @@ void OvCore::ECS::Components::CPostProcessStack::OnInspector(OvUI::Internal::Wid
 	OvCore::Helpers::GUIDrawer::DrawScalar<float>(p_root, "Fog Start", m_fog.start, 0.5f, 0.0f, OvCore::Helpers::GUIDrawer::_MAX_FLOAT);
 	OvCore::Helpers::GUIDrawer::DrawScalar<float>(p_root, "Fog Density", m_fog.density, 0.001f, 0.0f, OvCore::Helpers::GUIDrawer::_MAX_FLOAT);
 	OvCore::Helpers::GUIDrawer::DrawScalar<float>(p_root, "Fog Max Opacity", m_fog.maxOpacity, 0.01f, 0.0f, 1.0f);
+
+	for (size_t i = 0; i < kMaxCustomEffects; ++i)
+	{
+		OvCore::Helpers::GUIDrawer::DrawMaterial(p_root, "Custom Effect " + std::to_string(i + 1), m_customEffects[i]);
+	}
 }
 
 const OvCore::Rendering::PostProcess::PostProcessStack& OvCore::ECS::Components::CPostProcessStack::GetStack()
@@ -227,4 +250,17 @@ const OvCore::Rendering::FogSettings& OvCore::ECS::Components::CPostProcessStack
 void OvCore::ECS::Components::CPostProcessStack::SetFogSettings(const OvCore::Rendering::FogSettings& p_settings)
 {
 	m_fog = p_settings;
+}
+
+OvCore::Resources::Material* OvCore::ECS::Components::CPostProcessStack::GetCustomEffect(size_t p_index) const
+{
+	return p_index < kMaxCustomEffects ? m_customEffects[p_index] : nullptr;
+}
+
+void OvCore::ECS::Components::CPostProcessStack::SetCustomEffect(size_t p_index, OvCore::Resources::Material* p_material)
+{
+	if (p_index < kMaxCustomEffects)
+	{
+		m_customEffects[p_index] = p_material;
+	}
 }
