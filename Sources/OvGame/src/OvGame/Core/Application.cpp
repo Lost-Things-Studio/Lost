@@ -4,6 +4,8 @@
 * @licence: MIT
 */
 
+#include <chrono>
+#include <thread>
 #include <vector>
 
 #include <tracy/Tracy.hpp>
@@ -29,6 +31,12 @@ OvGame::Core::Application::~Application()
 	OvCore::Global::QuitRequest::RequestedEvent -= m_quitListener;
 }
 
+namespace
+{
+	// The time a frame takes when nothing is drawn: 60 frames a second
+	constexpr std::chrono::microseconds kUndrawnFrameTime{ 16667 };
+}
+
 int OvGame::Core::Application::Run()
 {
 	auto& clock = m_context.clock;
@@ -39,6 +47,8 @@ int OvGame::Core::Application::Run()
 
 	while (IsRunning())
 	{
+		const auto frameStart = std::chrono::steady_clock::now();
+
 		m_game.PreUpdate();
 		m_game.Update(clock.GetDeltaTime());
 
@@ -61,6 +71,14 @@ int OvGame::Core::Application::Run()
 		}
 
 		m_game.PostUpdate();
+
+		// Nothing drawn (a minimized window): no buffer swap paces the loop, which would keep a core busy. It waits the
+		// rest of a frame at 60 frames a second instead, the game going on, unseen
+		if (!m_game.IsFrameDrawn() && IsRunning())
+		{
+			std::this_thread::sleep_until(frameStart + kUndrawnFrameTime);
+		}
+
 		clock.Update();
 		FrameMark;
 	}

@@ -15,6 +15,7 @@
 #include <GLFW/glfw3.h>
 
 #include <stdexcept>
+#include <string>
 
 std::unordered_map<GLFWwindow*, OvWindowing::Window*> OvWindowing::Window::__WINDOWS_MAP;
 
@@ -371,7 +372,10 @@ void OvWindowing::Window::CreateGlfwWindow(const Settings::WindowSettings& p_win
 
 	if (!m_glfwWindow)
 	{
-		throw std::runtime_error("Failed to create GLFW window"); // TODO: Replace with OvDebug assertion
+		// Most often no OpenGL 4.5 context: GLFW's own reason says so, and the caller reports it and quits
+		const char* description = nullptr;
+		glfwGetError(&description);
+		throw std::runtime_error(std::string("The window cannot be created") + (description ? std::string(": ") + description : std::string()));
 	}
 	else
 	{
