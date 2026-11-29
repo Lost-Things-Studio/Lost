@@ -5,6 +5,7 @@
 */
 
 #include <charconv>
+#include <cmath>
 #include <optional>
 #include <string>
 
@@ -42,6 +43,18 @@ namespace
 		if (p_value.is<EnumValue>()) return p_value.as<EnumValue>();
 		if (p_value.is<ListValue>()) return p_value.as<ListValue>();
 		return std::nullopt;
+	}
+
+	/**
+	* Whether a Lua value is an integer, not a float that happens to be whole
+	*/
+	bool IsInteger(const sol::object& p_value)
+	{
+		lua_State* state = p_value.lua_state();
+		p_value.push();
+		const bool integer = lua_isinteger(state, -1) != 0;
+		lua_pop(state, 1);
+		return integer;
 	}
 }
 
@@ -158,6 +171,18 @@ void OvCore::Scripting::LuaScriptBase::SetProperty(const std::string& p_key, con
 				else
 					(*m_context.table)[p_key] = sol::nil;
 			}
+		}
+		else if constexpr (std::is_same_v<T, double>)
+		{
+			// A property is kept as a double: a whole one stays an integer where the script's own value is one, so that a
+			// binding taking an integer accepts it, as it does the script's default
+			const sol::object current = (*m_context.table)[p_key];
+			constexpr double kIntegerRange = 9.2e18;
+
+			if (current.get_type() == sol::type::number && IsInteger(current) && std::isfinite(v) && std::trunc(v) == v && std::abs(v) < kIntegerRange)
+				(*m_context.table)[p_key] = static_cast<lua_Integer>(v);
+			else
+				(*m_context.table)[p_key] = v;
 		}
 		else if constexpr (std::is_same_v<T, ColorValue>)
 		{
