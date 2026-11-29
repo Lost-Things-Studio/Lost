@@ -316,6 +316,15 @@ Lost's first version: Overload 1.9 and the changes below.
   again; its file is left out. **Packages** in Project Settings > Build (`build_packages`) turns them off, for folders
   as before. `OvEditor --build <project> <folder> [--type <type>]` builds a game without a window, and
   `Tests/run_game_checks.sh --built` runs the checks in a game the editor builds. See `Docs/Building.md`.
+- **World values for every shader**: `PostProcessStack:GetWorldSettings` and `SetWorldSettings` hold the world's
+  weather and daylight (`WorldSettings`: `WindStrength`, `WindSway`, `WindTravel`, `Wetness`, `Daylight`, `Snow`,
+  `Flash`, `Night`), which the engine buffer carries to every shader as `ubo_Weather` and `ubo_Sky`. They are not
+  saved with the scene: a script sets them. Without a stack, the defaults (a light breeze, dry, by day, no snow). The
+  shader API is now 1.2. See [Docs/Shaders.md](Docs/Shaders.md#the-world).
+- **A material's values from Lua**: `Resources.GetMaterial` returns a `MaterialData`, whose `SetFloat` and `SetVector`
+  change a value for every renderer drawing with the material, and `GetFloat` and `Has` read it. A value is only set on
+  a property the material has, of the same type (a `Vector3` also fills a `vec4`'s xyz); `false` otherwise. The Lua
+  API is now 1.27, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
 
 ### Changed
 
@@ -372,6 +381,9 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **A low sun's shadows reach all round the camera**: a directional light whose shadows follow the camera now draws
+  them in a box centred on the camera, standing back from it along the light. The box stood above the camera, so the
+  lower the sun, the more the shadows on its side were cut short.
 - **Destroyed actors are freed in a built game**: `OvGame` collects them at the end of each frame, as the editor did.
 - **A game window larger than the screen is reduced**: halved until it fits the work area, as the warning says.
   Before, the warning gave the project's size and the window kept it.
