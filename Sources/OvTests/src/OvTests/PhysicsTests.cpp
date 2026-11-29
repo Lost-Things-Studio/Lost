@@ -308,6 +308,76 @@ TEST_SUITE("Physics queries")
 	}
 }
 
+TEST_SUITE("Physics debris")
+{
+	TEST_CASE("debris rests on static and kinematic bodies, and goes through dynamic bodies and other debris")
+	{
+		World world;
+		world.AddBox({ 0.0f, 0.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		auto& crate = world.AddBox({ 0.0f, 1.0f, 0.0f }, { 0.5f, 0.5f, 0.5f }, 0, false);
+		auto& first = world.AddBox({ 0.0f, 3.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+		auto& second = world.AddBox({ 0.0f, 4.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+		auto& platform = world.AddBox({ 3.0f, 2.0f, 0.0f }, { 0.5f, 0.25f, 0.5f }, 0, false);
+		auto& onPlatform = world.AddBox({ 3.0f, 3.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+		platform.SetKinematic(true);
+		first.SetDebris(true);
+		second.SetDebris(true);
+		onPlatform.SetDebris(true);
+
+		CHECK(first.IsDebris());
+		CHECK_FALSE(crate.IsDebris());
+
+		world.Step(3.0f);
+
+		// The crate stays where it was, untouched; both pieces fall through it and through each other to the floor
+		CHECK(crate.GetTransform().GetWorldPosition().y == doctest::Approx(1.0f).epsilon(0.05));
+		CHECK(first.GetTransform().GetWorldPosition().y == doctest::Approx(0.75f).epsilon(0.05));
+		CHECK(second.GetTransform().GetWorldPosition().y == doctest::Approx(0.75f).epsilon(0.05));
+		CHECK(onPlatform.GetTransform().GetWorldPosition().y == doctest::Approx(2.5f).epsilon(0.05));
+	}
+
+	TEST_CASE("debris raises no event and no query meets it, until it is an ordinary body again")
+	{
+		World world;
+		auto& floor = world.AddBox({ 0.0f, 0.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		auto& trigger = world.AddBox({ 2.0f, 1.5f, 0.0f }, { 0.5f, 1.0f, 0.5f }, 0, true, true);
+		auto& piece = world.AddBox({ 0.0f, 2.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+		auto& through = world.AddBox({ 2.0f, 4.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 0, false);
+		piece.SetDebris(true);
+		through.SetDebris(true);
+
+		int events = 0;
+		for (PhysicalObject* object : { static_cast<PhysicalObject*>(&floor), static_cast<PhysicalObject*>(&piece), static_cast<PhysicalObject*>(&through) })
+		{
+			object->CollisionStartEvent += [&](PhysicalObject&) { ++events; };
+			object->CollisionStayEvent += [&](PhysicalObject&) { ++events; };
+		}
+		trigger.TriggerStartEvent += [&](PhysicalObject&) { ++events; };
+
+		world.Step(2.0f);
+
+		CHECK(piece.GetTransform().GetWorldPosition().y == doctest::Approx(0.75f).epsilon(0.05));
+		CHECK(through.GetTransform().GetWorldPosition().y == doctest::Approx(0.75f).epsilon(0.05));
+		CHECK(events == 0);
+
+		// A ray straight down meets the floor under the piece, and an overlap around it finds the floor alone
+		const auto hits = world.engine.CastRay({ 0.0f, 5.0f, 0.0f }, kDown, 10.0f);
+		REQUIRE(hits.size() == 1);
+		CHECK(hits[0].object == &floor);
+		const auto overlaps = world.engine.OverlapSphere({ 0.0f, 0.75f, 0.0f }, 0.5f);
+		CHECK(std::find(overlaps.begin(), overlaps.end(), &piece) == overlaps.end());
+
+		// No longer debris, it is met again, and raises events again
+		piece.SetDebris(false);
+		CHECK_FALSE(piece.IsDebris());
+		world.Step(0.5f);
+		const auto again = world.engine.CastRay({ 0.0f, 5.0f, 0.0f }, kDown, 10.0f);
+		REQUIRE(again.size() == 2);
+		CHECK(again[0].object == &piece);
+		CHECK(events > 0);
+	}
+}
+
 TEST_SUITE("Physics engine")
 {
 	TEST_CASE("an engine created after another is gone gets the new bodies")

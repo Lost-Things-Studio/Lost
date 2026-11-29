@@ -99,6 +99,12 @@ namespace OvCore::ECS::Components
 		bool IsStatic() const;
 
 		/**
+		* Returns true if the physical object is debris: it rests on the world but goes through the living and other debris,
+		* raises no event, and no query meets it
+		*/
+		bool IsDebris() const;
+
+		/**
 		* Returns the collision layer of the physical object (0 to OvPhysics::Settings::PhysicsSettings::kLayerCount - 1)
 		*/
 		uint16_t GetCollisionLayer() const;
@@ -173,6 +179,12 @@ namespace OvCore::ECS::Components
 		* @param p_static
 		*/
 		void SetStatic(bool p_static);
+
+		/**
+		* Defines if the physical object is debris (see IsDebris). Its body is created again: set it once
+		* @param p_debris
+		*/
+		void SetDebris(bool p_debris);
 
 		/**
 		* Puts the physical object on a collision layer: which layers collide is set by the project's physics settings.

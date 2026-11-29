@@ -15,6 +15,13 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
   free is simulated as kinematic.
 - A static body (`SetStatic(true)`, `static` in a file) never moves by itself and only follows its transform when the
   transform changes; it ignores the kinematic setting. Level geometry and props stand on static bodies.
+- Debris (`SetDebris(true)`, `is_debris` in a file, the inspector's Debris box) is for the pieces an effect scatters,
+  which must never get in the way:
+  - it rests on static and kinematic bodies, on the layers it collides with, and goes through the dynamic bodies, the
+    characters, the ragdolls and the other debris;
+  - it raises no collision nor trigger event, and no query meets it;
+  - its body is made again when the setting changes, so set it once, as the body is created. A character is never
+    debris.
 - A height field (`Actor:AddPhysicalHeightField`, then `SetHeights(sampleCount, spacing, heights)`) is static. The heights
   are row-major, along +X first, then +Z: the sample (x, z) is at index `z * sampleCount + x + 1`, at
   `(x * spacing, height, z * spacing)` from the actor, each cell cut along its (x, z)–(x + 1, z + 1) diagonal. It
@@ -132,7 +139,7 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
   indices. The collision matrix plays no part in queries. Triggers are left out unless `includeTriggers` is `true`.
   A mask that is not an integer, or an `includeTriggers` that is not a boolean, is logged and the default used. A query
   given a point that is not finite returns an empty table.
-- Queries never return a ragdoll's bodies.
+- Queries never return a ragdoll's bodies, nor debris.
 - `Physics.Raycast(origin, direction, distance)`, the older query, returns `nil` or a `RaycastHit` with
   `FirstResultObject` and `ResultObjects`: every object crossed, triggers included, in no particular order and without
   distances. It does not normalize its direction: it reaches the direction's length times `distance`.

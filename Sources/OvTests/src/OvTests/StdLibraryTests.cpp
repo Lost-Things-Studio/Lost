@@ -489,6 +489,27 @@ TEST_SUITE("Standard library")
 		CHECK_FALSE(Call<bool>(c, "last", "IsRunning"));
 	}
 
+	TEST_CASE_FIXTURE(StdFixture, "Tween: it ends on the frame a timer as long fires, though its steps add up a rounding short")
+	{
+		const sol::table r = Load(R"(
+			local Timers = require(":Libraries/Std/Timers")
+			local Tween = require(":Libraries/Std/Tween")
+			local r = { value = 0 }
+			Timers.After(0.05, function() r.fired = true end)
+			r.tween = Tween.Run({ duration = 0.05, onUpdate = function(value) r.value = value end })
+			return r
+		)");
+
+		// The steps come to 0.75 microsecond short of the end: within a timer's tolerance, which is in seconds
+		Frame(0.02f);
+		Frame(0.02f);
+		Frame(0.00999925f);
+
+		REQUIRE(r.get_or("fired", false));
+		CHECK(r.get<double>("value") == 1.0);
+		CHECK_FALSE(Call<bool>(r, "tween", "IsRunning"));
+	}
+
 	TEST_CASE_FIXTURE(StdFixture, "Tween: values over time, eased, delayed, looped, chained, cancelled and finished")
 	{
 		OvTests::LogCapture logs;

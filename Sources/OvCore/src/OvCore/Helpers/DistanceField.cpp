@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <thread>
 #include <unordered_set>
 #include <utility>
 
@@ -993,4 +995,46 @@ std::optional<OvCore::Helpers::MeshData> OvCore::Helpers::DistanceField::Mesh(in
 	}
 
 	return mesh;
+}
+
+std::vector<std::optional<OvCore::Helpers::MeshData>> OvCore::Helpers::DistanceField::MeshBlocks(const std::vector<std::array<int32_t, 3>>& p_blocks, uint32_t p_cells, float p_voxel) const
+{
+	std::vector<std::optional<MeshData>> meshes(p_blocks.size());
+
+	if (p_blocks.empty())
+	{
+		return meshes;
+	}
+
+	// The grid built here, once: the workers only read the field
+	BuildGrid();
+
+	const size_t workers = std::clamp<size_t>(std::thread::hardware_concurrency(), 1, p_blocks.size());
+	std::atomic<size_t> next = 0;
+
+	const auto work = [&]()
+	{
+		for (size_t index = next++; index < p_blocks.size(); index = next++)
+		{
+			const auto& block = p_blocks[index];
+			meshes[index] = Mesh(block[0], block[1], block[2], p_cells, p_voxel);
+		}
+	};
+
+	std::vector<std::thread> threads;
+	threads.reserve(workers - 1);
+
+	for (size_t worker = 1; worker < workers; ++worker)
+	{
+		threads.emplace_back(work);
+	}
+
+	work();
+
+	for (auto& thread : threads)
+	{
+		thread.join();
+	}
+
+	return meshes;
 }

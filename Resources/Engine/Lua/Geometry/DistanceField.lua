@@ -125,3 +125,14 @@ function DistanceField:GetGroundHeight(x, z) end
 ---@return MeshData|nil
 ---@return number[]|nil
 function DistanceField:Mesh(x, y, z, cells, voxel, sampleSpacing) end
+
+--- Makes the surface of each block of a list ({ x, y, z } each, its first voxel, whole numbers) as Mesh does, without
+--- samples, on as many threads as the machine has cores (never more than the blocks): the same meshes, in the same
+--- order. Returns an array holding, for each block, its mesh data or false when no surface crosses it; or nil and why
+--- when a block is not { x, y, z } of whole numbers
+---@param blocks table[]
+---@param cells integer
+---@param voxel number
+---@return (MeshData|false)[]|nil
+---@return string|nil
+function DistanceField:MeshBlocks(blocks, cells, voxel) end

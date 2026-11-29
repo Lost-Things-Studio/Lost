@@ -332,6 +332,25 @@ TEST_SUITE("Character controller")
 		}
 	}
 
+	TEST_CASE("it walks through debris, as through nothing, and debris never becomes debris on it")
+	{
+		World world;
+		world.AddFloor();
+		auto& debris = world.AddBox({ 2.0f, 2.0f, 0.0f }, { 0.5f, 2.0f, 10.0f });
+		debris.SetDebris(true);
+		auto& character = world.AddCharacter({ 0.0f, kStandingHeight, 0.0f });
+
+		// A character is never debris
+		character.SetDebris(true);
+		CHECK_FALSE(character.IsDebris());
+
+		character.SetLinearVelocity({ 3.0f, 0.0f, 0.0f });
+		world.Step(1.5f);
+
+		CHECK(PositionOf(character).x == doctest::Approx(4.5f).epsilon(0.02));
+		CHECK(character.IsGrounded());
+	}
+
 	TEST_CASE("queries meet it, and it raises trigger and collision events")
 	{
 		World world;

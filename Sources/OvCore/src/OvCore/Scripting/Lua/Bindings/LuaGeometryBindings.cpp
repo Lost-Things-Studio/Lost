@@ -4,6 +4,7 @@
 * @licence: MIT
 */
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -111,6 +112,75 @@ namespace
 
 		return { sol::make_object(p_state, std::make_shared<MeshData>(std::move(*mesh))), sol::make_object(p_state, points) };
 	}
+
+	// An array of mesh data, false where no surface crosses a block, in the order of the blocks ({ x, y, z } each, whole
+	// numbers); or nil and why
+	std::tuple<sol::object, sol::object> MeshBlocks(
+		sol::this_state p_state,
+		const DistanceField& p_field,
+		const sol::object& p_blocks,
+		uint32_t p_cells,
+		float p_voxel
+	)
+	{
+		const auto fail = [p_state](std::string p_why) {
+			return std::tuple<sol::object, sol::object>{ sol::make_object(p_state, sol::lua_nil), sol::make_object(p_state, std::move(p_why)) };
+		};
+
+		if (p_blocks.get_type() != sol::type::table)
+		{
+			return fail("the blocks must be an array of { x, y, z }");
+		}
+
+		const sol::table table = p_blocks.as<sol::table>();
+		std::vector<std::array<int32_t, 3>> blocks;
+		blocks.reserve(table.size());
+
+		for (size_t index = 1; index <= table.size(); ++index)
+		{
+			const auto block = table.raw_get<sol::optional<sol::table>>(index);
+
+			if (!block)
+			{
+				return fail(std::format("the block {} is not a table", index));
+			}
+
+			std::array<int32_t, 3> corner{};
+			const char* axes[3] = { "x", "y", "z" };
+
+			for (size_t axis = 0; axis < 3; ++axis)
+			{
+				const auto value = block->raw_get<sol::optional<double>>(axes[axis]);
+
+				if (!value || *value != std::floor(*value) || std::abs(*value) > 1.0e9)
+				{
+					return fail(std::format("the block {} has no whole number {}", index, axes[axis]));
+				}
+
+				corner[axis] = static_cast<int32_t>(*value);
+			}
+
+			blocks.push_back(corner);
+		}
+
+		auto meshes = p_field.MeshBlocks(blocks, p_cells, p_voxel);
+		sol::state_view lua(p_state);
+		sol::table result = lua.create_table(static_cast<int>(meshes.size()), 0);
+
+		for (size_t index = 0; index < meshes.size(); ++index)
+		{
+			if (meshes[index])
+			{
+				result.raw_set(index + 1, std::make_shared<MeshData>(std::move(*meshes[index])));
+			}
+			else
+			{
+				result.raw_set(index + 1, false);
+			}
+		}
+
+		return { sol::make_object(p_state, result), sol::make_object(p_state, sol::lua_nil) };
+	}
 }
 
 void BindLuaGeometry(sol::state& p_luaState)
@@ -153,6 +223,7 @@ void BindLuaGeometry(sol::state& p_luaState)
 			const auto height = p_field.GetGroundHeight(p_x, p_z);
 			return height ? sol::optional<float>(*height) : sol::nullopt;
 		},
-		"Mesh", &Mesh
+		"Mesh", &Mesh,
+		"MeshBlocks", &MeshBlocks
 	);
 }

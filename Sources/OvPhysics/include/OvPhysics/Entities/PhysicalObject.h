@@ -139,6 +139,13 @@ namespace OvPhysics::Entities
 		virtual bool IsCharacter() const;
 
 		/**
+		* Returns true if the physical object is debris: it rests on the world but goes through the dynamic bodies, the
+		* characters, the ragdolls and other debris, raises no collision nor trigger event, and no query ever meets it.
+		* Its collision layer still applies to what it rests on
+		*/
+		bool IsDebris() const;
+
+		/**
 		* Defines if the transform of the physical object is interpolated between its last two physics steps, so that
 		* it moves smoothly at any frame rate. Only a body the physics moves (a dynamic body, a character controller)
 		* is interpolated
@@ -221,6 +228,13 @@ namespace OvPhysics::Entities
 		* @param p_static
 		*/
 		void SetStatic(bool p_static);
+
+		/**
+		* Defines if the physical object is debris (see IsDebris). Its body is created again: set it once. A character is
+		* never debris
+		* @param p_debris
+		*/
+		void SetDebris(bool p_debris);
 
 		/**
 		* Puts the physical object on a collision layer (0 to PhysicsSettings::kLayerCount - 1): which layers collide
@@ -335,6 +349,7 @@ namespace OvPhysics::Entities
 		float					m_mass = 1.f;
 		bool					m_kinematic = false;
 		bool					m_static = false;
+		bool					m_debris = false;
 		uint16_t				m_layer = 0;
 		bool					m_trigger = false;
 		bool					m_enabled = true;

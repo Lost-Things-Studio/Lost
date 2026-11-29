@@ -19,13 +19,17 @@ Lost's first version: Overload 1.9 and the changes below.
   swing-twist constraints, from its current pose; `StopRagdoll`, `IsRagdoll`, `AddRagdollImpulse`.
 - **Static bodies**: `PhysicalObject:SetStatic` and `IsStatic` (`static` in a file), a body that never moves by itself
   and only follows its transform when the transform changes.
+- **Debris**: `PhysicalObject:SetDebris` and `IsDebris` (`is_debris` in a file, a box in the inspector), a body that
+  rests on static and kinematic bodies but goes through the dynamic ones, the characters, the ragdolls and other
+  debris, raises no event, and that queries never meet. The Lua API is now 1.26.
 - **Height fields**: the `PhysicalHeightField` component, a static Jolt height field set from Lua with
   `SetHeights(sampleCount, spacing, heights)`; a height of `math.huge` is a hole.
 - **Mesh colliders**: the `PhysicalMesh` component, a static body shaped by triangles set from Lua
   (`SetTriangles(positions, indices)`, or `SetMesh` from a `MeshData`), each colliding from its front side.
 - **Distance fields**: `DistanceField`, a signed distance field of empty spaces (tubes, ellipsoids, boxes) carved in
   solid ground, roughened by noise, and meshed natively by blocks (`Mesh`) into a `MeshData` that
-  `Resources.CreateModel` and `PhysicalMesh:SetMesh` take as they are.
+  `Resources.CreateModel` and `PhysicalMesh:SetMesh` take as they are. `MeshBlocks` meshes a list of blocks on as many
+  threads as the machine has cores, the same meshes in the same order.
 - **Animation layers**: several clips at once on a skinned mesh, each with its own source, speed, loop and weight; the
   clip sources resolved by path inside the component (`SetAnimationSourceModel`).
 - **Layer masks**: `SetLayerMask(rootName, layer)` and `GetLayerMask(layer)`, a layer that only drives a node and its
@@ -434,6 +438,9 @@ Lost's first version: Overload 1.9 and the changes below.
   typed twice.
 - **A tween whose curve or values fail stops alone**: its ease and its interpolation run inside the protected call,
   as its `onUpdate` did. Before, such an error stopped the whole advance, and the tweens after it that frame.
+- **A tween ends on the frame a timer as long fires**: a tween counted its end within a millionth of its own length,
+  a timer within a microsecond. When the steps added up to a fraction of a microsecond short of the end, the timer
+  fired while the tween had one frame to go. Both now count it in seconds.
 - **`Std.Timers.Clear()` and `Std.Tween.Clear()` from a callback** stop every timer and tween, those being advanced
   included. Before, the ones still to be advanced that frame went on.
 - **An event's owner**: `Events.AddUpdate`, `AddLateUpdate` and `AddQuit` take an actor or a Behaviour's table (its

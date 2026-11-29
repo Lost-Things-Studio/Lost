@@ -166,6 +166,16 @@ void OvCore::ECS::Components::CPhysicalObject::SetStatic(bool p_static)
 	m_physicalObject->SetStatic(p_static);
 }
 
+bool OvCore::ECS::Components::CPhysicalObject::IsDebris() const
+{
+	return m_physicalObject->IsDebris();
+}
+
+void OvCore::ECS::Components::CPhysicalObject::SetDebris(bool p_debris)
+{
+	m_physicalObject->SetDebris(p_debris);
+}
+
 void OvCore::ECS::Components::CPhysicalObject::SetCollisionLayer(uint16_t p_layer)
 {
 	m_physicalObject->SetLayer(p_layer);
@@ -176,6 +186,7 @@ void OvCore::ECS::Components::CPhysicalObject::OnSerialize(tinyxml2::XMLDocument
 	Helpers::Serializer::SerializeBoolean(p_doc, p_node, "is_trigger", IsTrigger());
 	Helpers::Serializer::SerializeBoolean(p_doc, p_node, "is_kinematic", IsKinematic());
 	Helpers::Serializer::SerializeBoolean(p_doc, p_node, "is_static", IsStatic());
+	Helpers::Serializer::SerializeBoolean(p_doc, p_node, "is_debris", IsDebris());
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "bounciness", GetBounciness());
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "mass", GetMass());
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "friction", GetFriction());
@@ -202,6 +213,11 @@ void OvCore::ECS::Components::CPhysicalObject::OnDeserialize(tinyxml2::XMLDocume
 	const int layer = Helpers::Serializer::DeserializeInt(p_doc, p_node, "collision_layer");
 	SetCollisionLayer(static_cast<uint16_t>(std::clamp(layer, 0, OvPhysics::Settings::PhysicsSettings::kLayerCount - 1)));
 
+	// A file written before debris leaves the object as it was
+	bool debris = false;
+	Helpers::Serializer::DeserializeBoolean(p_doc, p_node, "is_debris", debris);
+	SetDebris(debris);
+
 	// A file written before interpolation leaves it off
 	bool interpolated = false;
 	Helpers::Serializer::DeserializeBoolean(p_doc, p_node, "interpolated", interpolated);
@@ -213,6 +229,7 @@ void OvCore::ECS::Components::CPhysicalObject::OnInspector(OvUI::Internal::Widge
 	Helpers::GUIDrawer::DrawBoolean(p_root, "Trigger", std::bind(&CPhysicalObject::IsTrigger, this), std::bind(&CPhysicalObject::SetTrigger, this, std::placeholders::_1));
 	Helpers::GUIDrawer::DrawBoolean(p_root, "Kinematic", std::bind(&CPhysicalObject::IsKinematic, this), std::bind(&CPhysicalObject::SetKinematic, this, std::placeholders::_1));
 	Helpers::GUIDrawer::DrawBoolean(p_root, "Static", std::bind(&CPhysicalObject::IsStatic, this), std::bind(&CPhysicalObject::SetStatic, this, std::placeholders::_1));
+	Helpers::GUIDrawer::DrawBoolean(p_root, "Debris", std::bind(&CPhysicalObject::IsDebris, this), std::bind(&CPhysicalObject::SetDebris, this, std::placeholders::_1));
 	Helpers::GUIDrawer::DrawBoolean(p_root, "Interpolated", std::bind(&CPhysicalObject::IsInterpolated, this), std::bind(&CPhysicalObject::SetInterpolated, this, std::placeholders::_1));
 	Helpers::GUIDrawer::DrawScalar<float>(p_root, "Mass", std::bind(&CPhysicalObject::GetMass, this), std::bind(&CPhysicalObject::SetMass, this, std::placeholders::_1), 0.1f, 0.f, 10000.f);
 	Helpers::GUIDrawer::DrawScalar<float>(p_root, "Bounciness", std::bind(&CPhysicalObject::GetBounciness, this), std::bind(&CPhysicalObject::SetBounciness, this, std::placeholders::_1), 0.1f, 0.f, 1.f);
