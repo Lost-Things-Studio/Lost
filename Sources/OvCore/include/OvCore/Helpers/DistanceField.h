@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
@@ -150,6 +151,12 @@ namespace OvCore::Helpers
 		* surface every p_sampleSpacing metres
 		*/
 		std::optional<MeshData> Mesh(int32_t p_x, int32_t p_y, int32_t p_z, uint32_t p_cells, float p_voxel, std::vector<Sample>* p_samples = nullptr, float p_sampleSpacing = 2.0f) const;
+
+		/**
+		* Makes the surface of each block of p_blocks (its first voxel's x, y and z) as Mesh does, without samples, on
+		* as many threads as the machine has cores (never more than the blocks): the same meshes, in the same order
+		*/
+		std::vector<std::optional<MeshData>> MeshBlocks(const std::vector<std::array<int32_t, 3>>& p_blocks, uint32_t p_cells, float p_voxel) const;
 
 	private:
 		struct Primitive
