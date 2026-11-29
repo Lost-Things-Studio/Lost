@@ -12,8 +12,10 @@
 
 #include <OvCore/ECS/Actor.h>
 #include <OvCore/ECS/Components/CBoneAttachment.h>
+#include <OvCore/ECS/Components/CPhysicalBox.h>
 #include <OvCore/ECS/Components/CSkinnedMeshRenderer.h>
 #include <OvCore/SceneSystem/Scene.h>
+#include <OvPhysics/Core/PhysicsEngine.h>
 
 using OvCore::SceneSystem::Scene;
 
@@ -71,6 +73,29 @@ TEST_SUITE("Component files")
 
 		target.transform.OnDeserialize(data.doc, data.node);
 		CHECK_FALSE(target.transform.HasUIData());
+	}
+
+	TEST_CASE("a physical object's debris setting is saved and read back, and off in a file written before it")
+	{
+		// Colliders need a physics engine to make their shapes, freed after them
+		OvPhysics::Core::PhysicsEngine engine{ {} };
+		Scene scene("", "");
+
+		auto& piece = scene.CreateActor("Piece").AddComponent<OvCore::ECS::Components::CPhysicalBox>();
+		piece.SetDebris(true);
+
+		DataNode data;
+		piece.OnSerialize(data.doc, data.node);
+		REQUIRE(data.node->FirstChildElement("is_debris"));
+
+		auto& read = scene.CreateActor("Read").AddComponent<OvCore::ECS::Components::CPhysicalBox>();
+		read.OnDeserialize(data.doc, data.node);
+		CHECK(read.IsDebris());
+
+		data.RemoveStartingWith("is_debris");
+		auto& former = scene.CreateActor("Former").AddComponent<OvCore::ECS::Components::CPhysicalBox>();
+		former.OnDeserialize(data.doc, data.node);
+		CHECK_FALSE(former.IsDebris());
 	}
 
 	TEST_CASE("a bone attachment's target is saved and read back")
