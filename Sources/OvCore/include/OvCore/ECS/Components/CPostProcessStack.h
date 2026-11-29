@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
+
 #include "AComponent.h"
 
 #include <OvCore/Rendering/PostProcess/PostProcessStack.h>
@@ -17,6 +20,7 @@
 #include <OvCore/Rendering/WorldSettings.h>
 
 namespace OvCore::ECS { class Actor; }
+namespace OvCore::Resources { class Material; }
 
 namespace OvCore::ECS::Components
 {
@@ -133,10 +137,29 @@ namespace OvCore::ECS::Components
 		*/
 		void SetWorldSettings(const OvCore::Rendering::WorldSettings& p_settings);
 
+		/**
+		* Returns the material of a custom effect slot (0 to kMaxCustomEffects - 1), or nothing
+		* @param p_index
+		*/
+		OvCore::Resources::Material* GetCustomEffect(size_t p_index) const;
+
+		/**
+		* Puts a material in a custom effect slot (0 to kMaxCustomEffects - 1), or empties it with nullptr. Each custom
+		* effect is drawn over the whole frame, slot after slot, before the built-in effects: its shader reads the frame
+		* (`_InputTexture`) and the scene's depth (`_SceneDepth`). Out of range, nothing changes
+		* @param p_index
+		* @param p_material
+		*/
+		void SetCustomEffect(size_t p_index, OvCore::Resources::Material* p_material);
+
+	public:
+		static constexpr size_t kMaxCustomEffects = 4;
+
 	private:
 		OvCore::Rendering::PostProcess::PostProcessStack m_settings;
 		OvCore::Rendering::FogSettings m_fog;
 		OvCore::Rendering::WorldSettings m_world;
+		std::array<OvCore::Resources::Material*, kMaxCustomEffects> m_customEffects{};
 	};
 
 	template<>

@@ -4,6 +4,8 @@
 * @licence: MIT
 */
 
+#include <algorithm>
+
 #include <OvCore/Helpers/InputHelpers.h>
 #include <OvCore/Input/GameInput.h>
 #include <tracy/Tracy.hpp>
@@ -27,6 +29,11 @@ OvGame::Core::Game::Game(Context & p_context) :
 	m_frameInfo(*m_context.window)
 	#endif
 {
+	// The project's multisampling draws the scene with its samples per pixel, resolved before the post processing
+	const bool multisampling = m_context.projectSettings.GetOrDefault<bool>("multisampling", false);
+	const int samples = std::clamp(m_context.projectSettings.GetOrDefault<int>("samples", 4), 0, 255);
+	m_sceneRenderer.SetMultisampling(multisampling ? static_cast<uint8_t>(samples) : 0);
+
 	m_context.uiManager->SetCanvas(m_canvas);
 	m_canvas.AddPanel(m_fpsCounter);
 	#ifdef _DEBUG

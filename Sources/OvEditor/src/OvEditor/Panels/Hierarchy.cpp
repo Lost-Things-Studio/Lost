@@ -404,14 +404,26 @@ OvEditor::Panels::Hierarchy::Hierarchy
 
 	AddPlugin<ActorContextualMenu>(nullptr, nullptr);
 
-	// TODO: This code is unsafe, if the hierarchy gets deleted before the last actor gets deleted, this might crash
+	// The events outlive the hierarchy: it stops listening to them as it goes (see the destructor)
 	EDITOR_EVENT(ActorUnselectedEvent) += std::bind(&Hierarchy::UnselectActorsWidgets, this);
-	EDITOR_CONTEXT(sceneManager).SceneUnloadEvent += std::bind(&Hierarchy::Clear, this);
-	OvCore::ECS::Actor::CreatedEvent += std::bind(&Hierarchy::AddActorByInstance, this, std::placeholders::_1);
-	OvCore::ECS::Actor::DestroyedEvent += std::bind(&Hierarchy::DeleteActorByInstance, this, std::placeholders::_1);
+	m_sceneManager = &EDITOR_CONTEXT(sceneManager);
+	m_sceneUnloadListener = m_sceneManager->SceneUnloadEvent += std::bind(&Hierarchy::Clear, this);
+	m_actorCreatedListener = OvCore::ECS::Actor::CreatedEvent += std::bind(&Hierarchy::AddActorByInstance, this, std::placeholders::_1);
+	m_actorDestroyedListener = OvCore::ECS::Actor::DestroyedEvent += std::bind(&Hierarchy::DeleteActorByInstance, this, std::placeholders::_1);
 	EDITOR_EVENT(ActorSelectedEvent) += std::bind(&Hierarchy::SelectActorByInstance, this, std::placeholders::_1);
-	OvCore::ECS::Actor::AttachEvent += std::bind(&Hierarchy::AttachActorToParent, this, std::placeholders::_1);
-	OvCore::ECS::Actor::DettachEvent += std::bind(&Hierarchy::DetachFromParent, this, std::placeholders::_1);
+	m_actorAttachListener = OvCore::ECS::Actor::AttachEvent += std::bind(&Hierarchy::AttachActorToParent, this, std::placeholders::_1);
+	m_actorDetachListener = OvCore::ECS::Actor::DettachEvent += std::bind(&Hierarchy::DetachFromParent, this, std::placeholders::_1);
+}
+
+OvEditor::Panels::Hierarchy::~Hierarchy()
+{
+	// The scene and its actors go after the editor: their events would call a hierarchy no longer there. The editor's
+	// actions go before its panels, their selection events with them
+	OvCore::ECS::Actor::CreatedEvent -= m_actorCreatedListener;
+	OvCore::ECS::Actor::DestroyedEvent -= m_actorDestroyedListener;
+	OvCore::ECS::Actor::AttachEvent -= m_actorAttachListener;
+	OvCore::ECS::Actor::DettachEvent -= m_actorDetachListener;
+	m_sceneManager->SceneUnloadEvent -= m_sceneUnloadListener;
 }
 
 void OvEditor::Panels::Hierarchy::Clear()

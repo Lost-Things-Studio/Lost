@@ -22,6 +22,21 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Debris**: `PhysicalObject:SetDebris` and `IsDebris` (`is_debris` in a file, a box in the inspector), a body that
   rests on static and kinematic bodies but goes through the dynamic ones, the characters, the ragdolls and other
   debris, raises no event, and that queries never meet. The Lua API is now 1.26.
+- **Multisample anti-aliasing that works**: with the project's `multisampling`, the scene is drawn with `samples`
+  samples per pixel into a buffer of its own, resolved before the post processing, in the game and in the editor's
+  views. Before, the setting only multisampled the window's back buffer, which received a frame drawn with one sample,
+  and changed nothing. See [Docs/Rendering.md](Docs/Rendering.md).
+- **The scene's depth for shaders**: copied after the opaque pass, it is bound as `_SceneDepth` to the materials of the
+  transparent and UI passes and to the post process stack's custom effects. `Common/SceneDepth.lofxh` reads it
+  (`SceneDepth`, `LinearSceneDepth`, `SceneViewPosition`, `SceneWorldPosition`); the shader API is now 1.2. See
+  [Docs/Shaders.md](Docs/Shaders.md).
+- **Custom post process effects**: four slots of a post process stack take materials of the project's own, drawn over
+  the frame before the built-in effects (`custom_effect_0` to `custom_effect_3`, `PostProcessStack:SetCustomEffect`
+  and `GetCustomEffect`), for screen space fog, ambient occlusion or depth of field. The Lua API is now 1.28.
+- **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
+  force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of
+  gravity. Bodies at rest that touch keep their stay events. `PhysicalObject:IsSleeping()` and `WakeUp()`; the Lua API
+  is now 1.27. See [Docs/Physics.md](Docs/Physics.md).
 - **Height fields**: the `PhysicalHeightField` component, a static Jolt height field set from Lua with
   `SetHeights(sampleCount, spacing, heights)`; a height of `math.huge` is a hole.
 - **Mesh colliders**: the `PhysicalMesh` component, a static body shaped by triangles set from Lua
@@ -320,11 +335,11 @@ Lost's first version: Overload 1.9 and the changes below.
   weather and daylight (`WorldSettings`: `WindStrength`, `WindSway`, `WindTravel`, `Wetness`, `Daylight`, `Snow`,
   `Flash`, `Night`), which the engine buffer carries to every shader as `ubo_Weather` and `ubo_Sky`. They are not
   saved with the scene: a script sets them. Without a stack, the defaults (a light breeze, dry, by day, no snow). The
-  shader API is now 1.2. See [Docs/Shaders.md](Docs/Shaders.md#the-world).
+  shader API is now 1.3. See [Docs/Shaders.md](Docs/Shaders.md#the-world).
 - **A material's values from Lua**: `Resources.GetMaterial` returns a `MaterialData`, whose `SetFloat` and `SetVector`
   change a value for every renderer drawing with the material, and `GetFloat` and `Has` read it. A value is only set on
   a property the material has, of the same type (a `Vector3` also fills a `vec4`'s xyz); `false` otherwise. The Lua
-  API is now 1.27, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
+  API is now 1.29, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
 
 ### Changed
 
@@ -381,6 +396,15 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **A minimized game or editor no longer keeps the processor busy**: nothing drawn, no buffer swap paced the loop.
+  The game now waits the rest of a frame at 60 frames a second, going on unseen; the editor stops drawing its views
+  and panels, a game playing in it going on too.
+- **A game or an editor that cannot open its window says why and quits** with exit code 1 (no display, no OpenGL 4.5:
+  GLFW's own reason in the log). Before, the game aborted and the editor quit without a word.
+- **The editor's hierarchy stops listening as it goes**: the scene and its actors, destroyed after the editor, called
+  it after it was gone.
+- **The frame info counts the primitives of each draw's mode**: triangles, strips, fans, lines and points, and a mesh
+  without indices by its vertices. Before, every draw counted its indices by threes.
 - **A low sun's shadows reach all round the camera**: a directional light whose shadows follow the camera now draws
   them in a box centred on the camera, standing back from it along the light. The box stood above the camera, so the
   lower the sun, the more the shadows on its side were cut short.

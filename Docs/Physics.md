@@ -74,6 +74,22 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
 - A kinematic body follows its transform by jumping to it at each step, at no speed: it pushes what is in its way but
   does not carry what stands on it. A moving platform carries its riders in script, or moves them as it moves.
 
+## Sleep
+
+- A dynamic or kinematic body left at rest for half a second sleeps: it is no longer simulated, and costs nothing, until
+  something wakes it. `PhysicalObject:IsSleeping()` says so, and `WakeUp()` wakes it. A static body and a character
+  never sleep.
+- What wakes a body:
+  - a force, an impulse, or a velocity that is not zero, given to it;
+  - its transform moved by a script;
+  - a body moved, added, removed or switched off where it rests or touches, a static or kinematic one included: a crate
+    falls when the floor under it goes;
+  - a change of layer, of a layer pair (`Physics.SetLayersCollide`) or of the trigger flag, its own or a neighbour's;
+  - a change of gravity, which wakes every body.
+- A body asleep keeps its contacts: two bodies at rest that touch, a crate on the floor or in a trigger, keep raising
+  `OnCollisionStay` and `OnTriggerStay` at each physics step, and no stop until one of them moves away.
+- Debris and ragdolls sleep too, under the same rules.
+
 ## Interpolation
 
 - `SetInterpolated(true)` (`interpolated` in a file, a box in the inspector; off by default) draws a body the physics

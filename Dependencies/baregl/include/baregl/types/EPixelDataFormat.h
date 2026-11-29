@@ -28,5 +28,6 @@ namespace baregl::types
 		BGRA,
 		LUMINANCE,
 		LUMINANCE_ALPHA,
+		DEPTH_STENCIL,
 	};
 }

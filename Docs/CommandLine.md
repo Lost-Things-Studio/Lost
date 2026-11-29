@@ -41,7 +41,7 @@ OvGame --project ../MyGame --engine ../lost/Resources/Engine --scene Scenes/Leve
 | Code | Meaning |
 | --- | --- |
 | 0 | The run went well |
-| 1 | An option is wrong, the project file is of a newer version than this engine reads, a package next to an asset folder cannot be read (the game does not start), or the start scene cannot be loaded (the game then runs an empty scene until it quits) |
+| 1 | An option is wrong, the project file is of a newer version than this engine reads, a package next to an asset folder cannot be read, or the window cannot be opened, for want of a display or of OpenGL 4.5 (the game does not start, and logs why), or the start scene cannot be loaded (the game then runs an empty scene until it quits) |
 | 2 | With `--fail-on-error`: an error was logged, from the start scene's loading to the game's shutdown |
 | 3 | The screenshot was not written: it cannot be, the window was minimized on the last frame, or the game quit before it |
 

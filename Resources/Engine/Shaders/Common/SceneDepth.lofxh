@@ -1,0 +1,33 @@
+// The scene's depth, as the opaque pass left it, for the materials of the transparent pass (soft particles, the depth of
+// water) and the post process stack's custom effects (screen space fog, ambient occlusion, depth of field). The engine
+// binds it to a shader that declares it; include Buffers/EngineUBO.lofxh before this file. A coordinate on the screen
+// runs from (0, 0) at the bottom left to (1, 1) at the top right: gl_FragCoord.xy / the render size, or a post process
+// effect's texture coordinates.
+
+uniform sampler2D _SceneDepth;
+
+// The depth buffer's value there: 0 at the near plane, 1 at the far plane and where nothing was drawn
+float SceneDepth(vec2 screenCoord)
+{
+    return texture(_SceneDepth, screenCoord).r;
+}
+
+// The point of the scene there, in the view's space (the camera looks down -Z)
+vec3 SceneViewPosition(vec2 screenCoord)
+{
+    const vec4 clip = vec4(screenCoord * 2.0 - 1.0, SceneDepth(screenCoord) * 2.0 - 1.0, 1.0);
+    const vec4 view = inverse(ubo_Projection) * clip;
+    return view.xyz / view.w;
+}
+
+// How far in front of the camera the scene is there, along its view, in world units
+float LinearSceneDepth(vec2 screenCoord)
+{
+    return -SceneViewPosition(screenCoord).z;
+}
+
+// The point of the scene there, in the world
+vec3 SceneWorldPosition(vec2 screenCoord)
+{
+    return (inverse(ubo_View) * vec4(SceneViewPosition(screenCoord), 1.0)).xyz;
+}

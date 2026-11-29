@@ -113,6 +113,15 @@ function PhysicalObject:IsDebris() end
 ---@param debris boolean
 function PhysicalObject:SetDebris(debris) end
 
+--- Returns true if the body sleeps: a dynamic or kinematic body left at rest long enough is no longer simulated until
+--- something wakes it (a force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of
+--- layer or gravity). Two bodies asleep that touch keep their collision and trigger events
+---@return boolean
+function PhysicalObject:IsSleeping() end
+
+--- Wakes the body up if it sleeps
+function PhysicalObject:WakeUp() end
+
 --- Returns true if the actor's transform is interpolated between the last two physics steps
 ---@return boolean
 function PhysicalObject:IsInterpolated() end

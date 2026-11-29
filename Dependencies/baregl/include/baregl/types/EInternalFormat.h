@@ -113,6 +113,11 @@ namespace baregl::types
 		COMPRESSED_R11_EAC,
 		COMPRESSED_SIGNED_R11_EAC,
 		COMPRESSED_RG11_EAC,
-		COMPRESSED_SIGNED_RG11_EAC
+		COMPRESSED_SIGNED_RG11_EAC,
+
+		// Sized depth and stencil formats (last, so that the values above keep their order)
+		DEPTH_COMPONENT24,
+		DEPTH_COMPONENT32F,
+		DEPTH24_STENCIL8
 	};
 }

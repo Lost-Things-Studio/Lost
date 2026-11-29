@@ -10,6 +10,7 @@
 #include <mutex>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include <Jolt/Jolt.h>
 
@@ -668,6 +669,24 @@ std::vector<OvPhysics::Entities::PhysicalObject*> OvPhysics::Core::PhysicsEngine
 void OvPhysics::Core::PhysicsEngine::SetGravity(const OvMaths::FVector3 & p_gravity)
 {
 	m_physicsSystem->SetGravity(Conversion::ToJoltVector3(p_gravity));
+
+	// A sleeping body would stay put under a gravity that now pulls it elsewhere: every body in the simulation wakes,
+	// a ragdoll's included
+	JPH::BodyIDVector bodies;
+	m_physicsSystem->GetBodies(bodies);
+
+	JPH::BodyInterface& bodyInterface = m_physicsSystem->GetBodyInterface();
+	std::vector<JPH::BodyID> added;
+
+	for (const JPH::BodyID& body : bodies)
+	{
+		if (bodyInterface.IsAdded(body))
+		{
+			added.push_back(body);
+		}
+	}
+
+	bodyInterface.ActivateBodies(added.data(), static_cast<int>(added.size()));
 }
 
 OvMaths::FVector3 OvPhysics::Core::PhysicsEngine::GetGravity() const
@@ -834,11 +853,45 @@ void OvPhysics::Core::PhysicsEngine::CheckCollisionStopEvents()
 {
 	std::vector<std::pair<PhysicalObject*, PhysicalObject*>> stoppedPairs;
 
+	std::vector<std::pair<PhysicalObject*, PhysicalObject*>> restingPairs;
+
 	for (const auto& [pair, touched] : m_collisionEvents)
 	{
 		if (!touched)
 		{
-			stoppedPairs.push_back(pair);
+			// Two bodies at rest (asleep, or static) are no longer reported by the simulation, yet still touch: nothing
+			// moved them apart, or they would have woken up
+			if (pair.first->IsAtRest() && pair.second->IsAtRest())
+			{
+				restingPairs.push_back(pair);
+			}
+			else
+			{
+				stoppedPairs.push_back(pair);
+			}
+		}
+	}
+
+	// They stay as they were, a contact every update, and the pair is flagged before its events as a new contact is
+	for (const auto& pair : restingPairs)
+	{
+		const auto [object1, object2] = pair;
+
+		if (!m_collisionEvents.contains(pair))
+		{
+			continue;
+		}
+
+		m_collisionEvents[pair] = true;
+
+		if (m_collisionEvents.contains(pair))
+		{
+			InvokeContactEvent(*object1, *object2, &PhysicalObject::TriggerStayEvent, &PhysicalObject::CollisionStayEvent);
+		}
+
+		if (m_collisionEvents.contains(pair))
+		{
+			InvokeContactEvent(*object2, *object1, &PhysicalObject::TriggerStayEvent, &PhysicalObject::CollisionStayEvent);
 		}
 	}
 

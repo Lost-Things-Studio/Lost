@@ -4,6 +4,9 @@
 * @licence: MIT
 */
 
+#include <chrono>
+#include <thread>
+
 #include <tracy/Tracy.hpp>
 
 #include <OvEditor/Core/Application.h>
@@ -24,9 +27,19 @@ void OvEditor::Core::Application::Run()
 
 	while (IsRunning())
 	{
+		const auto frameStart = std::chrono::steady_clock::now();
+
 		m_editor.PreUpdate();
 		m_editor.Update(clock.GetDeltaTime());
 		m_editor.PostUpdate();
+
+		// A minimized editor shows nothing, and no buffer swap paces its loop: it waits the rest of a frame at 60
+		// frames a second rather than keep a core busy
+		if (m_context.window->IsMinimized() && IsRunning())
+		{
+			std::this_thread::sleep_until(frameStart + std::chrono::microseconds(16667));
+		}
+
 		clock.Update();
 		FrameMark;
 	}

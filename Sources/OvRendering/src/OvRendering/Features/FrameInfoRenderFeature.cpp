@@ -5,6 +5,7 @@
 */
 
 #include <OvRendering/Features/FrameInfoRenderFeature.h>
+#include <OvRendering/Utils/PrimitiveCount.h>
 #include <OvRendering/Core/CompositeRenderer.h>
 #include <OvTools/Eventing/Event.h>
 
@@ -46,16 +47,17 @@ void OvRendering::Features::FrameInfoRenderFeature::OnEndFrame()
 
 void OvRendering::Features::FrameInfoRenderFeature::OnAfterDraw(const OvRendering::Entities::Drawable& p_drawable)
 {
-	// TODO: Calculate vertex count from the primitive mode
-	constexpr uint32_t kVertexCountPerPolygon = 3;
-
 	const int instances = static_cast<int>(p_drawable.gpuInstancesOverride.value_or(p_drawable.material.value().GetGPUInstances()));
 
 	if (instances > 0)
 	{
+		// A mesh without indices is drawn from its vertices, in order
+		const auto& mesh = p_drawable.mesh.value();
+		const uint32_t elements = mesh.GetIndexCount() > 0 ? mesh.GetIndexCount() : mesh.GetVertexCount();
+
 		++m_frameInfo.batchCount;
 		m_frameInfo.instanceCount += instances;
-		m_frameInfo.polyCount += (p_drawable.mesh.value().GetIndexCount() / kVertexCountPerPolygon) * instances;
-		m_frameInfo.vertexCount += p_drawable.mesh.value().GetVertexCount() * instances;
+		m_frameInfo.polyCount += Utils::GetPrimitiveCount(p_drawable.primitiveMode, elements) * instances;
+		m_frameInfo.vertexCount += mesh.GetVertexCount() * instances;
 	}
 }

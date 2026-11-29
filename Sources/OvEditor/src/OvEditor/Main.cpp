@@ -8,6 +8,8 @@
 #include <format>
 #include <iostream>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 
 #include <OvCore/Helpers/AssetFormat.h>
@@ -67,13 +69,19 @@ namespace
 
 		std::unique_ptr<OvEditor::Core::Application> app;
 
+		const auto listenerId = OvWindowing::Context::Device::ErrorEvent += errorEvent;
+
 		try
 		{
-			auto listenerId = OvWindowing::Context::Device::ErrorEvent += errorEvent;
 			app = std::make_unique<OvEditor::Core::Application>(projectPath);
-			OvWindowing::Context::Device::ErrorEvent -= listenerId;
 		}
-		catch (...) {}
+		catch (const std::exception& p_exception)
+		{
+			// The window or its OpenGL context could not be made (no display, no OpenGL 4.5): said, not silent
+			OVLOG_ERROR(std::string("The editor cannot start: ") + p_exception.what());
+		}
+
+		OvWindowing::Context::Device::ErrorEvent -= listenerId;
 
 		if (app)
 		{
@@ -208,11 +216,20 @@ int main(int argc, char** argv)
 	if (argc < 2)
 	{
 		// No project file given as argument ==> Open the ProjectHub
-		OvEditor::Core::ProjectHub hub;
-
-		if (auto result = hub.Run())
+		try
 		{
-			projectPath = result->projectPath;
+			OvEditor::Core::ProjectHub hub;
+
+			if (auto result = hub.Run())
+			{
+				projectPath = result->projectPath;
+			}
+		}
+		catch (const std::exception& p_exception)
+		{
+			// Its window could not be made (no display, no OpenGL 4.5): said, not a crash
+			OVLOG_ERROR(std::string("The editor cannot start: ") + p_exception.what());
+			return EXIT_FAILURE;
 		}
 	}
 	else

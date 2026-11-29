@@ -4,6 +4,8 @@
 * @licence: MIT
 */
 
+#include <algorithm>
+
 #include <tracy/Tracy.hpp>
 
 #include <OvCore/Rendering/FramebufferUtil.h>
@@ -71,6 +73,12 @@ void OvEditor::Panels::AView::Render()
 		frameDescriptor.renderHeight = winHeight;
 		frameDescriptor.camera = camera;
 		frameDescriptor.outputBuffer = m_framebuffer;
+
+		// The project's multisampling, as the game draws it
+		auto& projectSettings = EDITOR_CONTEXT(projectSettings);
+		const bool multisampling = projectSettings.GetOrDefault<bool>("multisampling", false);
+		const int samples = std::clamp(projectSettings.GetOrDefault<int>("samples", 4), 0, 255);
+		m_renderer->SetMultisampling(multisampling ? static_cast<uint8_t>(samples) : 0);
 
 		m_renderer->BeginFrame(frameDescriptor);
 		DrawFrame();

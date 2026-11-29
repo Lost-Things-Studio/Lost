@@ -17,29 +17,10 @@
 #include <OvRendering/Resources/Parsers/EmbeddedAssetPath.h>
 
 #include <OvUI/Widgets/InputFields/AssetField.h>
+#include <OvUI/Widgets/Layout/FrameHook.h>
 #include <OvUI/Widgets/Texts/Text.h>
 #include <OvUI/Widgets/Visual/Separator.h>
 
-#include <imgui.h>
-
-namespace
-{
-	// FIXME: Very dirty, but hey, it works!
-	// This widget essentially allow us to inject some code (callback)
-	// in the middle of the UI drawing. In this case, it is used to keep
-	// the material list up-to-date with the model.
-	class ModelWatcher final : public OvUI::Widgets::AWidget
-	{
-	public:
-		std::function<void()> callback;
-
-	protected:
-		void _Draw_Impl() override
-		{
-			callback();
-		}
-	};
-}
 
 OvCore::ECS::Components::CMaterialRenderer::CMaterialRenderer(ECS::Actor & p_owner) : AComponent(p_owner)
 {
@@ -206,8 +187,7 @@ void OvCore::ECS::Components::CMaterialRenderer::OnInspector(OvUI::Internal::Wid
 		m_materialFields[i][1]->enabled = false;
 	}
 
-	// Invisible zero-height widget that syncs material field visibility each frame.
-	// Running the sync here (inside Draw) guarantees widgets are always alive when accessed.
+	// The fields follow the model's materials each frame, from within the drawing, where they are sure to be alive
 	auto syncFields = [this]()
 	{
 		const auto* modelRenderer = owner.GetComponent<CModelRenderer>();
@@ -231,8 +211,7 @@ void OvCore::ECS::Components::CMaterialRenderer::OnInspector(OvUI::Internal::Wid
 		}
 	};
 
-	auto& watcher = p_root.CreateWidget<ModelWatcher>();
-	watcher.callback = syncFields;
+	p_root.CreateWidget<OvUI::Widgets::Layout::FrameHook>(syncFields);
 
 	syncFields(); // initial population
 }

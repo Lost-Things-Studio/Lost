@@ -171,6 +171,16 @@ bool OvCore::ECS::Components::CPhysicalObject::IsDebris() const
 	return m_physicalObject->IsDebris();
 }
 
+bool OvCore::ECS::Components::CPhysicalObject::IsSleeping() const
+{
+	return m_physicalObject->IsSleeping();
+}
+
+void OvCore::ECS::Components::CPhysicalObject::WakeUp()
+{
+	m_physicalObject->WakeUp();
+}
+
 void OvCore::ECS::Components::CPhysicalObject::SetDebris(bool p_debris)
 {
 	m_physicalObject->SetDebris(p_debris);
