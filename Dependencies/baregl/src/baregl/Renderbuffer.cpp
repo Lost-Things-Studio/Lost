@@ -35,15 +35,35 @@ namespace baregl
 		glBindRenderbuffer(GL_RENDERBUFFER, 0);
 	}
 
-	void Renderbuffer::Allocate(uint16_t p_width, uint16_t p_height, types::EInternalFormat p_format)
+	void Renderbuffer::Allocate(uint16_t p_width, uint16_t p_height, types::EInternalFormat p_format, uint8_t p_samples)
 	{
 		m_width = p_width;
 		m_height = p_height;
 		m_format = p_format;
+		m_samples = p_samples > 1 ? p_samples : 0;
 
-		glNamedRenderbufferStorage(m_id, utils::EnumToValue<GLenum>(m_format), m_width, m_height);
+		if (m_samples > 0)
+		{
+			glNamedRenderbufferStorageMultisample(m_id, m_samples, utils::EnumToValue<GLenum>(m_format), m_width, m_height);
+		}
+		else
+		{
+			glNamedRenderbufferStorage(m_id, utils::EnumToValue<GLenum>(m_format), m_width, m_height);
+		}
 
 		m_allocated = true;
+	}
+
+	uint8_t Renderbuffer::GetSamples() const
+	{
+		return m_samples;
+	}
+
+	uint8_t Renderbuffer::GetMaxSamples()
+	{
+		GLint samples = 0;
+		glGetIntegerv(GL_MAX_SAMPLES, &samples);
+		return static_cast<uint8_t>(samples > 255 ? 255 : (samples < 0 ? 0 : samples));
 	}
 
 	bool Renderbuffer::IsValid() const
@@ -60,7 +80,7 @@ namespace baregl
 			return;
 		}
 
-		Allocate(p_width, p_height, m_format);
+		Allocate(p_width, p_height, m_format, m_samples);
 	}
 
 

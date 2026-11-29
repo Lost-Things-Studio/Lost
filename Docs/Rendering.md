@@ -81,6 +81,24 @@ Particle systems, drawn by the GPU in one draw each, have a page of their own: [
   on a property the material has, of the same type (a `Vector3` also fills a `vec4`'s xyz, keeping its w); `false`
   otherwise, the material unchanged. `GetFloat` and `Has` read it.
 
+- **Custom effects**: a post process stack has four slots for materials of the project's own (`custom_effect_0` to
+  `custom_effect_3` in a file, "Custom Effect 1" to 4 in the inspector, `PostProcessStack:SetCustomEffect(index,
+  material)` and `GetCustomEffect(index)` from Lua, from 1). Each is drawn over the whole frame, slot after slot,
+  before the built-in effects (auto exposure, bloom, tonemapping, FXAA), so on the frame's linear colours: screen space
+  fog, ambient occlusion, depth of field. Its shader reads the frame from `_InputTexture` and the scene's depth from
+  `_SceneDepth` (see [Shaders](Shaders.md)). A slot whose material has no valid shader is skipped.
+
+## Multisampling and the scene's depth
+
+- **Multisample anti-aliasing**: with the project's `multisampling`, the scene is drawn into a buffer of `samples`
+  samples per pixel (no more than the driver allows), then resolved into the frame before the post processing, which
+  sees a smoothed frame. The editor's views draw as the game does. FXAA, a post process effect, can be added to it or
+  used alone. Off, the scene is drawn into the frame directly, as before.
+- **The scene's depth** is copied once the opaque pass is drawn into a texture of the render size, resolved when the
+  scene is multisampled. The engine binds it as `_SceneDepth` to a material of the transparent pass and of the UI pass
+  that declares it (soft particles, the depth of water), and to the post process stack's custom effects. The opaque
+  pass does not see it: it is the depth being written. See [Shaders](Shaders.md) for the functions that read it.
+
 ## Custom shaders
 
 The shader API, its version, the public includes, `Standard`'s extension points, the fog's material option and the

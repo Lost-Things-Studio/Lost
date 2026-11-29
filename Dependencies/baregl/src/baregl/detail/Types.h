@@ -315,7 +315,8 @@ struct baregl::utils::MappingFor<baregl::types::EPixelDataFormat, GLenum>
 		EnumValuePair<EnumType::RGB, GL_RGB>,
 		EnumValuePair<EnumType::BGR, GL_BGR>,
 		EnumValuePair<EnumType::RGBA, GL_RGBA>,
-		EnumValuePair<EnumType::BGRA, GL_BGRA>
+		EnumValuePair<EnumType::BGRA, GL_BGRA>,
+		EnumValuePair<EnumType::DEPTH_STENCIL, GL_DEPTH_STENCIL>
 	>;
 };
 
@@ -342,7 +343,8 @@ struct baregl::utils::MappingFor<baregl::types::EPixelDataType, GLenum>
 		EnumValuePair<EnumType::UNSIGNED_INT_8_8_8_8, GL_UNSIGNED_INT_8_8_8_8>,
 		EnumValuePair<EnumType::UNSIGNED_INT_8_8_8_8_REV, GL_UNSIGNED_INT_8_8_8_8_REV>,
 		EnumValuePair<EnumType::UNSIGNED_INT_10_10_10_2, GL_UNSIGNED_INT_10_10_10_2>,
-		EnumValuePair<EnumType::UNSIGNED_INT_2_10_10_10_REV, GL_UNSIGNED_INT_2_10_10_10_REV>
+		EnumValuePair<EnumType::UNSIGNED_INT_2_10_10_10_REV, GL_UNSIGNED_INT_2_10_10_10_REV>,
+		EnumValuePair<EnumType::UNSIGNED_INT_24_8, GL_UNSIGNED_INT_24_8>
 	>;
 };
 
@@ -507,7 +509,10 @@ struct baregl::utils::MappingFor<baregl::types::EInternalFormat, GLenum>
 		EnumValuePair<EnumType::COMPRESSED_R11_EAC, GL_COMPRESSED_R11_EAC>,
 		EnumValuePair<EnumType::COMPRESSED_SIGNED_R11_EAC, GL_COMPRESSED_SIGNED_R11_EAC>,
 		EnumValuePair<EnumType::COMPRESSED_RG11_EAC, GL_COMPRESSED_RG11_EAC>,
-		EnumValuePair<EnumType::COMPRESSED_SIGNED_RG11_EAC, GL_COMPRESSED_SIGNED_RG11_EAC>
+		EnumValuePair<EnumType::COMPRESSED_SIGNED_RG11_EAC, GL_COMPRESSED_SIGNED_RG11_EAC>,
+		EnumValuePair<EnumType::DEPTH_COMPONENT24, GL_DEPTH_COMPONENT24>,
+		EnumValuePair<EnumType::DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT32F>,
+		EnumValuePair<EnumType::DEPTH24_STENCIL8, GL_DEPTH24_STENCIL8>
 	>;
 };
 

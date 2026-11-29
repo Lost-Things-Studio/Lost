@@ -6,9 +6,9 @@ the `Standard` shader's stages and extension points. Together they make the shad
 
 ## Version
 
-`Common/ShaderApi.lofxh` defines `SHADER_API_VERSION_MAJOR` and `SHADER_API_VERSION_MINOR`, now 1.2: 1.1 added
-`Common/Particles.lofxh`, 1.2 the engine buffer's `ubo_Weather` and `ubo_Sky`. The engine buffer includes it, so every
-shader can test them:
+`Common/ShaderApi.lofxh` defines `SHADER_API_VERSION_MAJOR` and `SHADER_API_VERSION_MINOR`, now 1.3: 1.1 added
+`Common/Particles.lofxh`, 1.2 `Common/SceneDepth.lofxh`, 1.3 the engine buffer's `ubo_Weather` and `ubo_Sky`. The engine
+buffer includes it, so every shader can test them:
 
 ```glsl
 #if SHADER_API_VERSION_MAJOR != 1 || SHADER_API_VERSION_MINOR < 2
@@ -40,6 +40,7 @@ this table against the files: a name added to a public include must be listed he
 | `Common/Instancing.lofxh` | `InstanceModelMatrix(instance)`, `InstanceNormalMatrix(instance)`, `InstanceUserMatrix(instance)` | |
 | `Common/Skinning.lofxh` | `ComputeSkinningMatrix(boneIDs, boneWeights)` | |
 | `Common/Particles.lofxh` | `Particle`, `ParticleAt(instance)`, `ParticleModelMatrix(particle)` | |
+| `Common/SceneDepth.lofxh` | `_SceneDepth`, `SceneDepth(screenCoord)`, `SceneViewPosition(screenCoord)`, `LinearSceneDepth(screenCoord)`, `SceneWorldPosition(screenCoord)` | |
 | `Common/Physics.lofxh` | `IsPointInAABB(point, center, halfSize)`, `IsPointInSphere(point, center, radius)` | |
 | `Lighting/PBR.lofxh` | `PBRLightingModel(albedo, metallic, roughness, ao, normal, viewPos, fragPos, shadowMap, lightSpaceMatrix, environmentMap, transmission, refractionIndex)` | `DistributionGGX`, `GeometrySchlickGGX`, `FresnelSchlick`, `GeometrySmith`, `CalculateBRDF` |
 | `Standard/StandardVertex.lofxh` | `StandardVertex` (extension point) | |
@@ -103,6 +104,24 @@ vec3 StandardLighting(vec3 color, StandardSurfaceData surface, vec3 fragPos)
 
 The stages' varyings are `Standard`'s: a shader that needs its own (a colour per vertex, a value per instance) writes
 its own stages with the public includes. `Tests/GameChecks/Assets/Shaders/Hooked.lofx` uses all four extension points.
+
+## The scene's depth
+
+`Common/SceneDepth.lofxh` reads the depth of the scene as the opaque pass left it (see [Rendering](Rendering.md)). It
+declares `uniform sampler2D _SceneDepth`, which the engine binds to a material of the transparent or the UI pass and to
+a custom effect of the post process stack; include the engine buffer before it. A screen coordinate runs from (0, 0)
+at the bottom left to (1, 1) at the top right: a post process effect's texture coordinates, or `gl_FragCoord.xy`
+divided by `textureSize(_SceneDepth, 0)`.
+
+- `SceneDepth(screenCoord)`: the depth buffer's value, 0 at the near plane and 1 at the far plane or where nothing
+  was drawn;
+- `SceneViewPosition(screenCoord)` and `SceneWorldPosition(screenCoord)`: the point of the scene there, in the view's
+  space (the camera looks down -Z) or in the world;
+- `LinearSceneDepth(screenCoord)`: how far in front of the camera the scene is there, in world units.
+
+A custom effect is a shader of two stages like `PostProcess/Blit.lofx`: its vertex stage passes `geo_TexCoords` on,
+its fragment stage reads `_InputTexture` and writes the frame's colour. `Tests/GameChecks/Assets/Shaders/DepthFog.lofx`
+fogs the frame by distance, and `SoftEdge.lofx` fades a transparent surface where it meets the scene.
 
 ## The fog
 

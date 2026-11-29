@@ -7,6 +7,7 @@
 #include "OvWindowing/Context/Device.h"
 
 #include <stdexcept>
+#include <string>
 
 #include <GLFW/glfw3.h>
 
@@ -20,8 +21,11 @@ OvWindowing::Context::Device::Device(const Settings::DeviceSettings& p_deviceSet
 
 	if (initializationCode == GLFW_FALSE)
 	{
-		throw std::runtime_error("Failed to Init GLFW"); // TODO: Replace with OvDebug assertion
+		// GLFW's own reason says what is missing (no display, most often): the caller reports it and quits
+		const char* description = nullptr;
+		glfwGetError(&description);
 		glfwTerminate();
+		throw std::runtime_error(std::string("The windowing system cannot be initialized") + (description ? std::string(": ") + description : std::string()));
 	}
 	else
 	{

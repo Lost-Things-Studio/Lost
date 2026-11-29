@@ -724,6 +724,8 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetStatic", &CPhysicalObject::SetStatic,
 		"IsDebris", &CPhysicalObject::IsDebris,
 		"SetDebris", &CPhysicalObject::SetDebris,
+		"IsSleeping", &CPhysicalObject::IsSleeping,
+		"WakeUp", &CPhysicalObject::WakeUp,
 		"IsInterpolated", &CPhysicalObject::IsInterpolated,
 		"SetInterpolated", &CPhysicalObject::SetInterpolated,
 		"GetCollisionLayer", [](CPhysicalObject& p_this) { return static_cast<int>(p_this.GetCollisionLayer()); },
@@ -1255,7 +1257,20 @@ void BindLuaComponents(sol::state& p_luaState)
 		"GetFogSettings", &CPostProcessStack::GetFogSettings,
 		"SetFogSettings", &CPostProcessStack::SetFogSettings,
 		"GetWorldSettings", &CPostProcessStack::GetWorldSettings,
-		"SetWorldSettings", &CPostProcessStack::SetWorldSettings
+		"SetWorldSettings", &CPostProcessStack::SetWorldSettings,
+		// Slots from 1, as Lua counts: an index out of range reads nil and changes nothing
+		"GetCustomEffect", [](CPostProcessStack& p_this, int p_index) -> OvCore::Resources::Material*
+		{
+			return p_index >= 1 ? p_this.GetCustomEffect(static_cast<size_t>(p_index - 1)) : nullptr;
+		},
+		"SetCustomEffect", [](CPostProcessStack& p_this, int p_index, OvCore::Resources::Material* p_material)
+		{
+			if (p_index >= 1)
+			{
+				p_this.SetCustomEffect(static_cast<size_t>(p_index - 1), p_material);
+			}
+		},
+		"GetCustomEffectCount", [](CPostProcessStack&) { return static_cast<int>(CPostProcessStack::kMaxCustomEffects); }
 	);
 
 	p_luaState.new_enum<CReflectionProbe::ERefreshMode>("ReflectionProbeRefreshMode", {

@@ -1,0 +1,36 @@
+// A transparent surface that fades where it meets the scene behind it, from the scene's depth
+
+#shader vertex
+#version 450 core
+
+#include ":Shaders/Common/Buffers/EngineUBO.lofxh"
+
+layout(location = 0) in vec3 geo_Pos;
+
+out vec3 FragPos;
+
+void main()
+{
+    FragPos = vec3(ubo_Model * vec4(geo_Pos, 1.0));
+    gl_Position = ubo_ViewProjection * vec4(FragPos, 1.0);
+}
+
+#shader fragment
+#version 450 core
+
+#include ":Shaders/Common/Buffers/EngineUBO.lofxh"
+#include ":Shaders/Common/SceneDepth.lofxh"
+
+in vec3 FragPos;
+out vec4 FRAGMENT_COLOR;
+
+uniform vec4 u_Color = vec4(0.2, 0.6, 1.0, 0.7);
+uniform float u_Softness = 0.5;
+
+void main()
+{
+    const vec2 screenCoord = gl_FragCoord.xy / vec2(textureSize(_SceneDepth, 0));
+    const float own = -(ubo_View * vec4(FragPos, 1.0)).z;
+    const float behind = LinearSceneDepth(screenCoord);
+    FRAGMENT_COLOR = vec4(u_Color.rgb, u_Color.a * clamp((behind - own) / u_Softness, 0.0, 1.0));
+}

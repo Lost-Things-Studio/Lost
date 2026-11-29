@@ -21,7 +21,7 @@ the editor and the built game read. An Overload project's `<name>.ovproject` is 
 | `fullscreen` | `false` | A full-screen window |
 | `resizable` | `false` | Whether the player may resize the window |
 | `vsync` | `true` | Vertical synchronisation |
-| `multisampling`, `samples` | `false`, 4 | Multisample anti-aliasing |
+| `multisampling`, `samples` | `false`, 4 | Multisample anti-aliasing: the scene is drawn with that many samples per pixel (no more than the graphics driver allows), in the game and in the editor's views (see [Rendering](Rendering.md)) |
 | `gravity` | -9.81 | The physics' gravity along Y |
 | `window_icon` | empty | The window's icon, relative to `Assets` (the engine's icon when empty) |
 | `input_actions` | empty | The project's input actions, a JSON file relative to `Assets` (see [Input](Input.md)); none when empty |

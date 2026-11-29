@@ -12,6 +12,8 @@
 #include <Jolt/Physics/Body/Body.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
+#include <Jolt/Physics/Collision/ObjectLayer.h>
 
 #include <OvDebug/Assertion.h>
 #include <OvDebug/Logger.h>
@@ -25,9 +27,15 @@ using namespace OvPhysics::Settings;
 OvTools::Eventing::Event<OvPhysics::Entities::PhysicalObject&>	OvPhysics::Entities::PhysicalObject::CreatedEvent;
 OvTools::Eventing::Event<OvPhysics::Entities::PhysicalObject&>	OvPhysics::Entities::PhysicalObject::DestroyedEvent;
 
+
 namespace
 {
 	constexpr float kMinimumMass = 0.0000001f;
+
+	bool IsZero(const OvMaths::FVector3& p_vector)
+	{
+		return p_vector.x == 0.0f && p_vector.y == 0.0f && p_vector.z == 0.0f;
+	}
 
 	JPH::EMotionQuality ToMotionQuality(OvPhysics::Entities::PhysicalObject::ECollisionDetectionMode p_mode)
 	{
@@ -122,6 +130,12 @@ void OvPhysics::Entities::PhysicalObject::AddForce(const OvMaths::FVector3& p_fo
 	if (m_body->IsDynamic())
 	{
 		m_body->AddForce(Conversion::ToJoltVector3(p_force));
+
+		// A sleeping body would keep the force without moving
+		if (!IsZero(p_force))
+		{
+			WakeUp();
+		}
 	}
 }
 
@@ -130,6 +144,11 @@ void OvPhysics::Entities::PhysicalObject::AddImpulse(const OvMaths::FVector3& p_
 	if (m_body->IsDynamic())
 	{
 		m_body->AddImpulse(Conversion::ToJoltVector3(p_impulse));
+
+		if (!IsZero(p_impulse))
+		{
+			WakeUp();
+		}
 	}
 }
 
@@ -285,6 +304,11 @@ void OvPhysics::Entities::PhysicalObject::SetLinearVelocity(const OvMaths::FVect
 	if (m_body->IsDynamic())
 	{
 		m_body->SetLinearVelocityClamped(Conversion::ToJoltVector3(p_linearVelocity));
+
+		if (!IsZero(p_linearVelocity))
+		{
+			WakeUp();
+		}
 	}
 }
 
@@ -293,6 +317,11 @@ void OvPhysics::Entities::PhysicalObject::SetAngularVelocity(const OvMaths::FVec
 	if (m_body->IsDynamic())
 	{
 		m_body->SetAngularVelocityClamped(Conversion::ToJoltVector3(p_angularVelocity));
+
+		if (!IsZero(p_angularVelocity))
+		{
+			WakeUp();
+		}
 	}
 }
 
@@ -311,8 +340,16 @@ void OvPhysics::Entities::PhysicalObject::SetAngularFactor(const OvMaths::FVecto
 void OvPhysics::Entities::PhysicalObject::SetTrigger(bool p_trigger)
 {
 	// A character controller is never a trigger
-	m_trigger = p_trigger && !IsCharacter();
-	m_body->SetIsSensor(m_trigger);
+	const bool trigger = p_trigger && !IsCharacter();
+
+	if (trigger != m_trigger)
+	{
+		m_trigger = trigger;
+		m_body->SetIsSensor(m_trigger);
+
+		// What rests on it would stay there once it is a trigger, and what is inside it would stay inside once it is not
+		WakeNeighbours();
+	}
 }
 
 void OvPhysics::Entities::PhysicalObject::SetKinematic(bool p_kinematic)
@@ -363,8 +400,8 @@ void OvPhysics::Entities::PhysicalObject::SetLayer(uint16_t p_layer)
 	{
 		m_bodyInterface->SetObjectLayer(m_body->GetID(), m_layer);
 
-		// A sleeping body would keep resting on what it now goes through
-		WakeUp();
+		// A sleeping body would keep resting on what it now goes through, and what rests on it as well
+		WakeNeighbours();
 	}
 }
 
@@ -379,6 +416,32 @@ void OvPhysics::Entities::PhysicalObject::WakeUp()
 	{
 		m_bodyInterface->ActivateBody(m_body->GetID());
 	}
+}
+
+bool OvPhysics::Entities::PhysicalObject::IsSleeping() const
+{
+	return m_body && !m_body->IsStatic() && !IsCharacter() && m_bodyInterface->IsAdded(m_body->GetID()) &&
+		!m_bodyInterface->IsActive(m_body->GetID());
+}
+
+bool OvPhysics::Entities::PhysicalObject::IsAtRest() const
+{
+	return m_body && m_bodyInterface->IsAdded(m_body->GetID()) && !m_bodyInterface->IsActive(m_body->GetID());
+}
+
+void OvPhysics::Entities::PhysicalObject::WakeNeighbours()
+{
+	if (!m_body || !m_bodyInterface->IsAdded(m_body->GetID()))
+	{
+		return;
+	}
+
+	// A margin covers the bodies resting on it, whose shapes stop a contact distance short of its own
+	constexpr float kMargin = 0.05f;
+
+	JPH::AABox bounds = m_body->GetWorldSpaceBounds();
+	bounds.ExpandBy(JPH::Vec3::sReplicate(kMargin));
+	m_bodyInterface->ActivateBodiesInAABox(bounds, JPH::BroadPhaseLayerFilter(), JPH::ObjectLayerFilter());
 }
 
 void OvPhysics::Entities::PhysicalObject::SetEnabled(bool p_enabled)
@@ -410,12 +473,17 @@ void OvPhysics::Entities::PhysicalObject::UpdateBodyTransform()
 		// Moved elsewhere, an interpolated body starts again from there rather than sliding to it
 		ResetPhysicsPose(position, rotation);
 
+		// What rested on it where it was, and what it now meets where it is, wake up, and so does the body itself
+		WakeNeighbours();
+
 		m_bodyInterface->SetPositionAndRotation(
 			m_body->GetID(),
 			Conversion::ToJoltVector3(position),
 			Conversion::ToJoltQuaternion(rotation),
 			JPH::EActivation::DontActivate
 		);
+
+		WakeNeighbours();
 	}
 
 	if (OvMaths::FVector3::Distance(m_transform->GetWorldScale(), m_previousScale) >= 0.01f)
@@ -512,6 +580,9 @@ void OvPhysics::Entities::PhysicalObject::Consider()
 	{
 		m_considered = true;
 		m_bodyInterface->AddBody(m_body->GetID(), m_body->IsStatic() ? JPH::EActivation::DontActivate : JPH::EActivation::Activate);
+
+		// A sleeping body would not see a body appear where it rests, a static one above all
+		WakeNeighbours();
 	}
 }
 
@@ -519,6 +590,9 @@ void OvPhysics::Entities::PhysicalObject::Unconsider()
 {
 	if (m_considered)
 	{
+		// What rests on it would stay up, asleep, once it is gone
+		WakeNeighbours();
+
 		m_considered = false;
 		m_bodyInterface->RemoveBody(m_body->GetID());
 	}
@@ -560,7 +634,8 @@ void OvPhysics::Entities::PhysicalObject::CreateBody(const Settings::BodySetting
 
 	bodyCreationSettings.mIsSensor = p_bodySettings.isTrigger && !IsCharacter();
 	bodyCreationSettings.mMotionQuality = ToMotionQuality(m_collisionMode);
-	bodyCreationSettings.mAllowSleeping = false; // TODO: Avoid using always active
+	// A body at rest sleeps until something wakes it (see IsSleeping); a character's body follows its controller
+	bodyCreationSettings.mAllowSleeping = !IsCharacter();
 	bodyCreationSettings.mFriction = p_bodySettings.friction;
 	bodyCreationSettings.mRestitution = p_bodySettings.restitution;
 	bodyCreationSettings.mLinearDamping = 0.0f;

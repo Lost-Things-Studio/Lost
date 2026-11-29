@@ -236,6 +236,33 @@ namespace baregl
 		);
 	}
 
+	void Framebuffer::BlitTo(Framebuffer& p_destination, bool p_color, bool p_depth, bool p_stencil) const
+	{
+		BAREGL_ASSERT(IsValid(), "Cannot blit an invalid framebuffer");
+		BAREGL_ASSERT(p_destination.IsValid(), "Cannot blit into an invalid framebuffer");
+
+		const auto [width, height] = GetSize();
+		const auto [destinationWidth, destinationHeight] = p_destination.GetSize();
+
+		const GLbitfield mask =
+			(p_color ? GL_COLOR_BUFFER_BIT : 0) |
+			(p_depth ? GL_DEPTH_BUFFER_BIT : 0) |
+			(p_stencil ? GL_STENCIL_BUFFER_BIT : 0);
+
+		if (mask == 0)
+		{
+			return;
+		}
+
+		// Depth and stencil are only ever copied with the nearest sample
+		glBlitNamedFramebuffer(
+			m_id, p_destination.GetID(),
+			0, 0, width, height,
+			0, 0, destinationWidth, destinationHeight,
+			mask, GL_NEAREST
+		);
+	}
+
 	void Framebuffer::ReadPixels(
 		uint32_t p_x,
 		uint32_t p_y,
