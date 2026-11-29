@@ -22,6 +22,17 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Debris**: `PhysicalObject:SetDebris` and `IsDebris` (`is_debris` in a file, a box in the inspector), a body that
   rests on static and kinematic bodies but goes through the dynamic ones, the characters, the ragdolls and other
   debris, raises no event, and that queries never meet. The Lua API is now 1.26.
+- **Multisample anti-aliasing that works**: with the project's `multisampling`, the scene is drawn with `samples`
+  samples per pixel into a buffer of its own, resolved before the post processing, in the game and in the editor's
+  views. Before, the setting only multisampled the window's back buffer, which received a frame drawn with one sample,
+  and changed nothing. See [Docs/Rendering.md](Docs/Rendering.md).
+- **The scene's depth for shaders**: copied after the opaque pass, it is bound as `_SceneDepth` to the materials of the
+  transparent and UI passes and to the post process stack's custom effects. `Common/SceneDepth.lofxh` reads it
+  (`SceneDepth`, `LinearSceneDepth`, `SceneViewPosition`, `SceneWorldPosition`); the shader API is now 1.2. See
+  [Docs/Shaders.md](Docs/Shaders.md).
+- **Custom post process effects**: four slots of a post process stack take materials of the project's own, drawn over
+  the frame before the built-in effects (`custom_effect_0` to `custom_effect_3`, `PostProcessStack:SetCustomEffect`
+  and `GetCustomEffect`), for screen space fog, ambient occlusion or depth of field. The Lua API is now 1.28.
 - **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
   force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of
   gravity. Bodies at rest that touch keep their stay events. `PhysicalObject:IsSleeping()` and `WakeUp()`; the Lua API

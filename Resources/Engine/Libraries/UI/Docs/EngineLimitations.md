@@ -29,16 +29,16 @@ not just its Lua binding. Features that only need a binding are listed in
 - **Impact:** changing the Z position re-attaches every sibling in order, which fires Attach and Detach
   events and costs O(n) per change.
 
-## 4. World space canvases are drawn after the scene
+## 4. World space canvases and the lit scene
 
 - **Feature:** world space canvases, and panels in the 3D world (`DWorldPanel`, `DWorldPath`,
   `DWorldArc`, see [WorldSpace.md](WorldSpace.md)).
-- **Missing primitive:** UI drawn among the lit geometry. Every canvas is drawn by the UI pass, after
-  post-processing. A world space canvas is placed in the scene and depth-tested against it, but it never
-  writes depth and isn't lit.
+- **What the engine does:** an element of a world space canvas that asks to be lit (`Text:SetLit(true)`,
+  `Image:SetLit(true)`, see the engine's Docs/Rendering.md, "Lit UI in the world") is drawn among the transparent
+  surfaces, lit, shadowed, fogged and tonemapped. The others are drawn by the UI pass, after post-processing, depth
+  tested against the scene but never writing depth.
 - **Impact:**
-  - a world space canvas keeps its exact colours: it isn't lit, shadowed, fogged or tonemapped. 3D
-    content carried with `DModelPanel` is, like the rest of the scene;
+  - an unlit element keeps its exact colours, and is drawn over every lit one;
   - two world space canvases overlapping on screen are drawn in the order of the scene, not from the
     farthest to the nearest;
   - world panels on a screen space canvas are still projected on it every frame: a flat panel can't
