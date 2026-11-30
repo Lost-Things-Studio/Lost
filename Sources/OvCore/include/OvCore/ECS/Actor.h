@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <optional>
 #include <unordered_map>
 #include <memory>
 
@@ -16,6 +17,11 @@
 #include "OvCore/ECS/Components/CTransform.h"
 #include "OvCore/ECS/Components/Behaviour.h"
 #include "OvCore/API/ISerializable.h"
+
+namespace OvCore::ECS::Components
+{
+	class CBoneAttachment;
+}
 
 namespace OvCore::ECS
 {
@@ -169,6 +175,31 @@ namespace OvCore::ECS
 		* Returns the ID of the parent of this actor
 		*/
 		int64_t GetParentID() const;
+
+		/**
+		* Returns the actor's place among its parent's children, from 0: the order they are drawn and saved in. Nothing
+		* for an actor without a parent: its place among the scene's roots is the scene's (Scene::GetRootIndex)
+		*/
+		std::optional<size_t> GetSiblingIndex() const;
+
+		/**
+		* Moves the actor to a place among its parent's children, clamped to their range, the others keeping their order.
+		* Returns false for an actor without a parent (Scene::SetRootIndex)
+		* @param p_index
+		*/
+		bool SetSiblingIndex(size_t p_index);
+
+		/**
+		* Returns the actor's bone attachment, or nullptr: kept by the actor's scene, so that a read of a transform finds
+		* without searching the components whether it rides a bone
+		*/
+		Components::CBoneAttachment* GetBoneAttachment() const;
+
+		/**
+		* Sets the actor's bone attachment. Called by the scene as the component is added or removed
+		* @param p_attachment
+		*/
+		void SetBoneAttachment(Components::CBoneAttachment* p_attachment);
 
 		/**
 		* Returns the children of this actor
@@ -446,6 +477,9 @@ namespace OvCore::ECS
 		bool	m_awaked = false;
 		bool	m_started = false;
 		bool	m_wasActive = false;
+
+		/* The bone attachment among the components, kept by the scene */
+		Components::CBoneAttachment* m_boneAttachment = nullptr;
 
 		/* Parenting system stuff */
 		int64_t					m_parentID = 0;

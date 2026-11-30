@@ -5,6 +5,7 @@
 */
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <optional>
 #include <string>
@@ -277,6 +278,82 @@ void OvCore::SceneSystem::Scene::UpdateBoneAttachments()
 			attachment->Apply(*this);
 		}
 	}
+}
+
+void OvCore::SceneSystem::Scene::PlaceBoneAttachments(const ECS::Actor& p_actor)
+{
+	// The attachments of the actor and of its ancestors, the actor's first: deeper than that, none is placed
+	std::array<ECS::Components::CBoneAttachment*, 16> chain{};
+	size_t count = 0;
+
+	for (auto actor = &p_actor; actor && count < chain.size(); actor = actor->GetParent())
+	{
+		if (const auto attachment = actor->GetBoneAttachment(); attachment && actor->IsActive())
+		{
+			chain[count++] = attachment;
+		}
+	}
+
+	// From the top down: an attachment under another is placed once the one above it is
+	while (count > 0)
+	{
+		chain[--count]->Apply(*this);
+	}
+}
+
+std::optional<size_t> OvCore::SceneSystem::Scene::GetRootIndex(const ECS::Actor& p_actor) const
+{
+	if (p_actor.HasParent())
+	{
+		return std::nullopt;
+	}
+
+	size_t index = 0;
+	for (const auto* actor : m_actors)
+	{
+		if (actor == &p_actor)
+		{
+			return index;
+		}
+
+		index += actor->HasParent() ? 0 : 1;
+	}
+
+	return std::nullopt;
+}
+
+bool OvCore::SceneSystem::Scene::SetRootIndex(ECS::Actor& p_actor, size_t p_index)
+{
+	const auto found = std::find(m_actors.begin(), m_actors.end(), &p_actor);
+	if (p_actor.HasParent() || found == m_actors.end())
+	{
+		return false;
+	}
+
+	m_actors.erase(found);
+
+	// Before the root that is to follow it, else after the last root
+	size_t roots = 0;
+	auto position = m_actors.end();
+
+	for (auto it = m_actors.begin(); it != m_actors.end(); ++it)
+	{
+		if ((*it)->HasParent())
+		{
+			continue;
+		}
+
+		if (roots == p_index)
+		{
+			position = it;
+			break;
+		}
+
+		++roots;
+	}
+
+	m_actors.insert(position, &p_actor);
+	return true;
 }
 
 OvCore::ECS::Actor& OvCore::SceneSystem::Scene::CreateActor()
@@ -639,7 +716,10 @@ void OvCore::SceneSystem::Scene::OnComponentAdded(ECS::Components::AComponent& p
 		m_fastAccessComponents.reflectionProbes.push_back(result);
 
 	if (auto result = dynamic_cast<ECS::Components::CBoneAttachment*>(&p_compononent))
+	{
 		m_fastAccessComponents.boneAttachments.push_back(result);
+		result->owner.SetBoneAttachment(result);
+	}
 
 	if (auto result = dynamic_cast<ECS::Components::CParticleSystem*>(&p_compononent))
 		m_fastAccessComponents.particleSystems.push_back(result);
@@ -681,7 +761,14 @@ void OvCore::SceneSystem::Scene::OnComponentRemoved(ECS::Components::AComponent&
 		m_fastAccessComponents.reflectionProbes.erase(std::remove(m_fastAccessComponents.reflectionProbes.begin(), m_fastAccessComponents.reflectionProbes.end(), result), m_fastAccessComponents.reflectionProbes.end());
 
 	if (auto result = dynamic_cast<ECS::Components::CBoneAttachment*>(&p_compononent))
+	{
 		m_fastAccessComponents.boneAttachments.erase(std::remove(m_fastAccessComponents.boneAttachments.begin(), m_fastAccessComponents.boneAttachments.end(), result), m_fastAccessComponents.boneAttachments.end());
+
+		if (result->owner.GetBoneAttachment() == result)
+		{
+			result->owner.SetBoneAttachment(nullptr);
+		}
+	}
 
 	if (auto result = dynamic_cast<ECS::Components::CParticleSystem*>(&p_compononent))
 		m_fastAccessComponents.particleSystems.erase(std::remove(m_fastAccessComponents.particleSystems.begin(), m_fastAccessComponents.particleSystems.end(), result), m_fastAccessComponents.particleSystems.end());

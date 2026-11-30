@@ -4,6 +4,7 @@
 * @licence: MIT
 */
 
+#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -11,6 +12,8 @@
 #include <OvCore/Scripting/Lua/LuaComponentRef.h>
 
 #include <OvCore/ECS/Actor.h>
+#include <OvCore/Global/ServiceLocator.h>
+#include <OvCore/SceneSystem/SceneManager.h>
 #include <OvCore/ECS/Components/CAmbientBoxLight.h>
 #include <OvCore/ECS/Components/CAmbientSphereLight.h>
 #include <OvCore/ECS/Components/CAudioListener.h>
@@ -135,6 +138,29 @@ void BindLuaActor(sol::state& p_luaState)
 		},
 		"SetParent", [](ActorRef& r, ActorRef& p_parent) { r.Resolve().SetParent(p_parent.Resolve()); },
 		"DetachFromParent", [](ActorRef& r) { r.Resolve().DetachFromParent(); },
+		// The place among the parent's children, or among the scene's roots for an actor without a parent, from 0
+		"GetSiblingIndex", [](ActorRef& r) -> std::optional<size_t> {
+			auto& actor = r.Resolve();
+			if (actor.HasParent())
+			{
+				return actor.GetSiblingIndex();
+			}
+
+			const auto scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene();
+			return scene ? scene->GetRootIndex(actor) : std::nullopt;
+		},
+		"SetSiblingIndex", [](ActorRef& r, int64_t p_index) {
+			auto& actor = r.Resolve();
+			const auto index = static_cast<size_t>(std::max<int64_t>(p_index, 0));
+			if (actor.HasParent())
+			{
+				actor.SetSiblingIndex(index);
+			}
+			else if (const auto scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene())
+			{
+				scene->SetRootIndex(actor, index);
+			}
+		},
 		"Destroy", [](ActorRef& r) { r.Resolve().MarkAsDestroy(); },
 		"IsSelfActive", [](ActorRef& r) { return r.Resolve().IsSelfActive(); },
 		"IsActive", [](ActorRef& r) { return r.Resolve().IsActive(); },

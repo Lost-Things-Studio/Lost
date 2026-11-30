@@ -19,11 +19,11 @@ namespace
 
 	constexpr CodePoint kReplacementCodePoint = 0xFFFD;
 
-	OvMaths::FVector2 ResolveTextSize(const OvMaths::FVector2& p_contentSize, const OvMaths::FVector2& p_uiSize)
+	OvMaths::FVector2 ResolveTextSize(const OvMaths::FVector2& p_contentSize, const OvMaths::FVector2& p_uiSize, bool p_fromContent)
 	{
 		return {
-			p_uiSize.x > 0.0f ? p_uiSize.x : p_contentSize.x,
-			p_uiSize.y > 0.0f ? p_uiSize.y : p_contentSize.y
+			p_uiSize.x > 0.0f || !p_fromContent ? std::max(p_uiSize.x, 0.0f) : p_contentSize.x,
+			p_uiSize.y > 0.0f || !p_fromContent ? std::max(p_uiSize.y, 0.0f) : p_contentSize.y
 		};
 	}
 
@@ -133,8 +133,16 @@ namespace
 		return width;
 	}
 
+	// A character of the wrapped text, with the index of the source character it comes from (-1 for a line break the
+	// wrapping inserted)
+	struct WrappedCodePoint
+	{
+		CodePoint codePoint = 0;
+		int64_t source = -1;
+	};
+
 	void AppendWrappedRun(
-		std::vector<CodePoint>& p_output,
+		std::vector<WrappedCodePoint>& p_output,
 		const OvRendering::Resources::Font& p_font,
 		const OvRendering::Resources::Font::Glyph* p_fallbackGlyph,
 		float p_fontSize,
@@ -150,7 +158,10 @@ namespace
 	{
 		if (p_width <= p_maxWidth)
 		{
-			p_output.insert(p_output.end(), p_text.begin() + p_begin, p_text.begin() + p_end);
+			for (size_t index = p_begin; index < p_end; ++index)
+			{
+				p_output.push_back({ p_text[index], static_cast<int64_t>(index) });
+			}
 			p_lineWidth += p_width;
 			p_lineHasContent = p_end > p_begin;
 			return;
@@ -161,18 +172,18 @@ namespace
 			const float characterWidth = GetGlyphAdvance(p_font, p_fallbackGlyph, p_fontSize, p_scale, p_text[index]);
 			if (p_lineHasContent && p_lineWidth + characterWidth > p_maxWidth)
 			{
-				p_output.push_back('\n');
+				p_output.push_back({ '\n', -1 });
 				p_lineWidth = 0.0f;
 				p_lineHasContent = false;
 			}
 
-			p_output.push_back(p_text[index]);
+			p_output.push_back({ p_text[index], static_cast<int64_t>(index) });
 			p_lineWidth += characterWidth;
 			p_lineHasContent = true;
 		}
 	}
 
-	std::vector<CodePoint> WrapTextToWidth(
+	std::vector<WrappedCodePoint> WrapTextToWidth(
 		const std::vector<CodePoint>& p_text,
 		const OvRendering::Resources::Font& p_font,
 		const OvRendering::Resources::Font::Glyph* p_fallbackGlyph,
@@ -181,17 +192,22 @@ namespace
 		float p_maxWidth
 	)
 	{
+		std::vector<WrappedCodePoint> output;
+		output.reserve(p_text.size());
+
 		if (p_maxWidth <= 0.0f)
 		{
-			return p_text;
-		}
+			for (size_t index = 0; index < p_text.size(); ++index)
+			{
+				output.push_back({ p_text[index], static_cast<int64_t>(index) });
+			}
 
-		std::vector<CodePoint> output;
-		output.reserve(p_text.size());
+			return output;
+		}
 
 		float lineWidth = 0.0f;
 		float pendingWhitespaceWidth = 0.0f;
-		std::vector<CodePoint> pendingWhitespace;
+		std::vector<WrappedCodePoint> pendingWhitespace;
 		bool lineHasContent = false;
 
 		for (size_t index = 0; index < p_text.size();)
@@ -205,7 +221,7 @@ namespace
 
 			if (codePoint == '\n')
 			{
-				output.push_back('\n');
+				output.push_back({ '\n', static_cast<int64_t>(index) });
 				lineWidth = 0.0f;
 				pendingWhitespaceWidth = 0.0f;
 				pendingWhitespace.clear();
@@ -224,11 +240,11 @@ namespace
 
 				if (lineHasContent)
 				{
-					pendingWhitespace.insert(
-						pendingWhitespace.end(),
-						p_text.begin() + whitespaceBegin,
-						p_text.begin() + index
-					);
+					for (size_t pending = whitespaceBegin; pending < index; ++pending)
+					{
+						pendingWhitespace.push_back({ p_text[pending], static_cast<int64_t>(pending) });
+					}
+
 					pendingWhitespaceWidth += MeasureAdvance(
 						p_font,
 						p_fallbackGlyph,
@@ -265,7 +281,7 @@ namespace
 
 			if (lineHasContent && lineWidth + pendingWhitespaceWidth + wordWidth > p_maxWidth)
 			{
-				output.push_back('\n');
+				output.push_back({ '\n', -1 });
 				lineWidth = 0.0f;
 				lineHasContent = false;
 			}
@@ -341,9 +357,9 @@ namespace
 OvCore::ECS::Components::UI::TextLayoutEngine::Output OvCore::ECS::Components::UI::TextLayoutEngine::Layout(const Input& p_input)
 {
 	Output output;
-	output.size = ResolveTextSize(OvMaths::FVector2::Zero, p_input.uiSize);
+	output.size = ResolveTextSize(OvMaths::FVector2::Zero, p_input.uiSize, p_input.sizeFromContent);
 
-	if (!p_input.font || p_input.text.empty() || !p_input.font->EnsurePixelSize(p_input.fontSize))
+	if (!p_input.font || !p_input.font->EnsurePixelSize(p_input.fontSize))
 	{
 		return output;
 	}
@@ -358,6 +374,19 @@ OvCore::ECS::Components::UI::TextLayoutEngine::Output OvCore::ECS::Components::U
 	const float lineAdvance = p_input.font->GetLineHeight(p_input.fontSize) * scale;
 	const float ascender = p_input.font->GetAscender(p_input.fontSize) * scale;
 	const float descender = p_input.font->GetDescender(p_input.fontSize) * scale;
+
+	// An empty text has no size of its own, and one caret, on an empty line placed as a line of text would be
+	if (p_input.text.empty())
+	{
+		const float lineCenterY = GetAlignedCenterY(output.size.y, ascender - descender, p_input.verticalAlignment);
+		const float baseline = lineCenterY - (ascender + descender) * 0.5f;
+		output.carets.push_back({
+			.x = GetAlignedCenterX(output.size.x, 0.0f, p_input.horizontalAlignment),
+			.top = baseline + ascender,
+			.bottom = baseline + descender
+		});
+		return output;
+	}
 
 	struct LineInfo
 	{
@@ -396,8 +425,24 @@ OvCore::ECS::Components::UI::TextLayoutEngine::Output OvCore::ECS::Components::U
 
 	output.glyphs.reserve(wrappedText.size());
 
-	for (const auto codePoint : wrappedText)
+	// Where the caret stands before each source character, on which line, before the lines are aligned; the end of the
+	// text after them. A character the wrapping dropped takes the next one's.
+	struct RawCaret
 	{
+		float x = 0.0f;
+		size_t line = 0;
+		bool placed = false;
+	};
+
+	std::vector<RawCaret> rawCarets(codePoints.size() + 1);
+
+	for (const auto [codePoint, source] : wrappedText)
+	{
+		if (source >= 0 && static_cast<size_t>(source) < codePoints.size())
+		{
+			rawCarets[static_cast<size_t>(source)] = { cursorX, lines.size() - 1, true };
+		}
+
 		if (codePoint == '\r')
 		{
 			continue;
@@ -459,6 +504,15 @@ OvCore::ECS::Components::UI::TextLayoutEngine::Output OvCore::ECS::Components::U
 
 	lines.back().lastGlyph = output.glyphs.size();
 	lines.back().advance = cursorX;
+	rawCarets.back() = { cursorX, lines.size() - 1, true };
+
+	for (size_t index = rawCarets.size() - 1; index-- > 0;)
+	{
+		if (!rawCarets[index].placed)
+		{
+			rawCarets[index] = rawCarets[index + 1];
+		}
+	}
 
 	float contentWidth = 0.0f;
 	for (const auto& line : lines)
@@ -476,21 +530,26 @@ OvCore::ECS::Components::UI::TextLayoutEngine::Output OvCore::ECS::Components::U
 		contentWidth,
 		std::max(contentTop - contentBottom, 0.0f)
 	};
-	output.size = ResolveTextSize(output.contentSize, p_input.uiSize);
+	output.size = ResolveTextSize(output.contentSize, p_input.uiSize, p_input.sizeFromContent);
 
-	for (const auto& line : lines)
+	std::vector<float> lineOffsets(lines.size(), 0.0f);
+
+	for (size_t lineIndex = 0; lineIndex < lines.size(); ++lineIndex)
 	{
-		if (!line.hasGeometry || line.lastGlyph <= line.firstGlyph)
-		{
-			continue;
-		}
-
-		const float lineMinX = std::min(line.minX, 0.0f);
-		const float lineMaxX = std::max(line.maxX, line.advance);
+		const auto& line = lines[lineIndex];
+		const bool withGlyphs = line.hasGeometry && line.lastGlyph > line.firstGlyph;
+		const float lineMinX = withGlyphs ? std::min(line.minX, 0.0f) : 0.0f;
+		const float lineMaxX = withGlyphs ? std::max(line.maxX, line.advance) : line.advance;
 		const float lineWidth = std::max(lineMaxX - lineMinX, 0.0f);
 		const float lineCenterX = lineMinX + lineWidth * 0.5f;
 		const float alignedLineCenterX = GetAlignedCenterX(output.size.x, lineWidth, p_input.horizontalAlignment);
 		const float lineOffsetX = alignedLineCenterX - lineCenterX;
+		lineOffsets[lineIndex] = lineOffsetX;
+
+		if (!withGlyphs)
+		{
+			continue;
+		}
 
 		for (size_t glyphIndex = line.firstGlyph; glyphIndex < line.lastGlyph; ++glyphIndex)
 		{
@@ -507,6 +566,17 @@ OvCore::ECS::Components::UI::TextLayoutEngine::Output OvCore::ECS::Components::U
 	{
 		glyph.bottom += globalOffsetY;
 		glyph.top += globalOffsetY;
+	}
+
+	output.carets.reserve(rawCarets.size());
+	for (const auto& caret : rawCarets)
+	{
+		const float baseline = -static_cast<float>(caret.line) * lineAdvance + globalOffsetY;
+		output.carets.push_back({
+			.x = caret.x + lineOffsets[caret.line],
+			.top = baseline + ascender,
+			.bottom = baseline + descender
+		});
 	}
 
 	return output;

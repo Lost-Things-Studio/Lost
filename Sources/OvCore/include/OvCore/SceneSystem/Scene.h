@@ -170,6 +170,29 @@ namespace OvCore::SceneSystem
 		void UpdateBoneAttachments();
 
 		/**
+		* Places the bone attachments of an actor and of its ancestors on their bones as the bones stand now, from the
+		* top down, so that what reads the actor's transform during the frame finds it on its bone rather than where the
+		* last frame left it. Lua's transform reads call it for an actor that rides a bone or hangs under one that does.
+		* @param p_actor
+		*/
+		void PlaceBoneAttachments(const ECS::Actor& p_actor);
+
+		/**
+		* Returns the place of an actor without a parent among the scene's actors without one, from 0: the order they are
+		* drawn and saved in. Nothing for an actor with a parent (Actor::GetSiblingIndex) or of another scene
+		* @param p_actor
+		*/
+		std::optional<size_t> GetRootIndex(const ECS::Actor& p_actor) const;
+
+		/**
+		* Moves an actor without a parent to a place among the scene's actors without one, clamped to their range, the
+		* others keeping their order. Returns false for an actor with a parent or of another scene
+		* @param p_actor
+		* @param p_index
+		*/
+		bool SetRootIndex(ECS::Actor& p_actor, size_t p_index);
+
+		/**
 		* Moves every particle system's clock on, once the actors are where the frame leaves them
 		* @param p_deltaTime
 		*/

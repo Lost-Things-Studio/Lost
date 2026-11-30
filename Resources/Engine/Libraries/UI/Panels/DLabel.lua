@@ -148,6 +148,21 @@ function DLabel:SetContentAlignment(alignment)
 	self.m_TextComponent:SetVerticalAlignment(TextVerticalAlignment[kVerticalAlignments[alignment]])
 end
 
+--- Returns the size the label's text takes, in canvas units: its lines as the engine lays them out, wrapped
+--- at the label's width when it has one
+---@return number, number
+function DLabel:GetTextSize()
+	local size = self.m_TextComponent:GetContentSize()
+	return size.x, size.y
+end
+
+--- Sizes the label to its text, unwrapped
+function DLabel:SizeToContents()
+	local _, height = self:GetSize()
+	self:SetSize(0, height)
+	self:SetSize(self:GetTextSize())
+end
+
 ---@return integer
 function DLabel:GetContentAlignment()
 	return self.m_ContentAlignment

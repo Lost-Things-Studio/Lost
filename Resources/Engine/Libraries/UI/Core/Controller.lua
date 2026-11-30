@@ -195,9 +195,21 @@ local function GetViewport(self)
 	return reference.x, reference.y
 end
 
+-- The camera given to SetCamera, else the one the engine draws the scene with
+local function GetViewCamera(self)
+	if self.m_Camera then
+		return self.m_Camera
+	end
+
+	local camera = Scenes.GetCurrentScene():GetMainCamera()
+	return camera and camera:GetOwner() or nil
+end
+
 local function CreateWorldView(self)
-	if self.m_Camera and self.m_ViewportWidth then
-		return WorldSpace.CreateView(self.m_Camera, self.m_ViewportWidth, self.m_ViewportHeight)
+	local camera = GetViewCamera(self)
+
+	if camera and self.m_ViewportWidth then
+		return WorldSpace.CreateView(camera, self.m_ViewportWidth, self.m_ViewportHeight)
 	end
 
 	return nil
@@ -210,8 +222,8 @@ local function UpdateWorld(self, panel, view, deltaTime)
 	end
 
 	if panel.UpdateWorld then
-		if not view and not self.m_Camera and not self.m_CameraWarningLogged then
-			Debug.LogWarning("UI: panels placed in the world stay hidden until controller:SetCamera is called")
+		if not view and not GetViewCamera(self) and not self.m_CameraWarningLogged then
+			Debug.LogWarning("UI: panels placed in the world stay hidden while the scene has no active camera")
 			self.m_CameraWarningLogged = true
 		end
 
@@ -391,7 +403,7 @@ local function UpdateMouse(self)
 	end
 
 	if CanvasSpace.IsWorldSpace(self.m_Canvas) and not self.m_WorldView and not self.m_CameraWarningLogged then
-		Debug.LogWarning("UI: a world space canvas can't be hovered until controller:SetCamera is called")
+		Debug.LogWarning("UI: a world space canvas can't be hovered while the scene has no active camera")
 		self.m_CameraWarningLogged = true
 	end
 
@@ -683,8 +695,8 @@ function Controller:Update(deltaTime)
 	end
 end
 
---- Defines the camera used to place panels in the 3D world, usually the camera rendering the scene.
---- The engine picks the first active camera of the scene, which Lua can't query.
+--- Defines the camera used to place panels in the 3D world and to hover a world space canvas. Without
+--- one (nil), the controller follows the camera the engine draws the scene with (Scene:GetMainCamera).
 ---@param cameraActor Actor|nil
 function Controller:SetCamera(cameraActor)
 	assert(cameraActor == nil or cameraActor:GetCamera(), "UI: the actor given to SetCamera must hold a Camera")
@@ -693,9 +705,11 @@ function Controller:SetCamera(cameraActor)
 	self.m_WorldView = nil
 end
 
+--- Returns the camera the controller places the world panels with: the one given to SetCamera, else the
+--- scene's main camera
 ---@return Actor|nil
 function Controller:GetCamera()
-	return self.m_Camera
+	return GetViewCamera(self)
 end
 
 --- Returns the camera state used to place the world panels this frame, or nil without a camera
@@ -740,12 +754,14 @@ end
 function Controller:GetCameraOnCanvas()
 	local frame = self:GetCanvasFrame()
 
-	if not frame or not self.m_Camera or not self.m_Camera:IsAlive() then
+	local camera = GetViewCamera(self)
+
+	if not frame or not camera or not camera:IsAlive() then
 		return nil
 	end
 
 	if not frame.cameraX then
-		local position = self.m_Camera:GetTransform():GetWorldPosition()
+		local position = camera:GetTransform():GetWorldPosition()
 		local dx, dy, dz = position.x - frame.x, position.y - frame.y, position.z - frame.z
 
 		frame.cameraX = dx * frame.rightX + dy * frame.rightY + dz * frame.rightZ

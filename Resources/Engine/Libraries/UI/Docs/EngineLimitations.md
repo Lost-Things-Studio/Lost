@@ -13,21 +13,15 @@ not just its Lua binding. Features that only need a binding are listed in
   configures the components of the panel. Custom shapes such as borders, rounded corners or gradients
   can only be obtained through textures.
 
-## 2. A zero size axis means "intrinsic size"
+## 2. A zero size axis means "intrinsic size" (solved)
 
-- **Feature:** panels with a zero width or height.
-- **Missing primitive:** `CTransform::SetUISize` reserves 0 for the intrinsic size of the element
-  (texture size, text size).
-- **Impact:** the library sends 0.001 instead of 0, so an empty panel doesn't grow to the size of its
-  image or text.
+- **Done:** `Transform:SetUISizeFromContent(false)` makes a zero size axis mean zero. Every panel sets it, so an
+  empty panel is no longer sent 0.001 to keep it from growing to its image or its text.
 
-## 3. No sibling index API
+## 3. Sibling index (solved)
 
-- **Feature:** `SetZPos`.
-- **Missing primitive:** moving an actor to a given index among its siblings (#384). Actors are drawn in
-  the order of their parent children list, and `Actor::SetParent` always appends.
-- **Impact:** changing the Z position re-attaches every sibling in order, which fires Attach and Detach
-  events and costs O(n) per change.
+- **Done:** `Actor:SetSiblingIndex(index)` and `GetSiblingIndex()`. `SetZPos` moves each child to its place without
+  re-attaching it: no Attach or Detach event, and the actors that are not panels stay where they were.
 
 ## 4. World space canvases and the lit scene
 

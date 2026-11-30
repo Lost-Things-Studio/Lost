@@ -86,3 +86,15 @@ function Canvas:GetWorldScale() end
 --- wide and tall as its reference resolution, whatever the scaler mode
 ---@param worldScale number
 function Canvas:SetWorldScale(worldScale) end
+
+--- Returns the number of view pixels one canvas unit covers, as the engine draws it for a view of the given size
+--- (the game's view, Inputs.GetViewportSize(), by default): 1 for a world space canvas
+---@param renderSize? Vector2
+---@return number
+function Canvas:GetScale(renderSize) end
+
+--- Returns the size the canvas covers, in canvas units, as the engine draws it for a view of the given size (the
+--- game's view by default): a world space canvas, or one of constant pixel size, covers its reference resolution
+---@param renderSize? Vector2
+---@return Vector2
+function Canvas:GetSize(renderSize) end

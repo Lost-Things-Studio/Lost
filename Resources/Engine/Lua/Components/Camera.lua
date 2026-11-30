@@ -80,3 +80,19 @@ function Camera:SetDepthPrePass(enabled) end
 --- Defines the projection mode the camera should be using (Orthographic or Perspective)
 ---@param mode ProjectionMode
 function Camera:SetProjectionMode(mode) end
+
+--- Returns the view matrix, from the camera's transform as it stands now (the engine's, used to draw)
+---@return Matrix4
+function Camera:GetViewMatrix() end
+
+--- Returns the projection matrix for a view of the given size (the game's view, Inputs.GetViewportSize(), by default)
+---@param renderSize? Vector2
+---@return Matrix4
+function Camera:GetProjectionMatrix(renderSize) end
+
+--- Returns where a world position falls on a view of the given size (the game's view by default), in pixels from its
+--- top-left corner, then its depth in front of the camera; nil for a position on or behind the camera's plane
+---@param position Vector3
+---@param renderSize? Vector2
+---@return Vector2|nil, number|nil
+function Camera:WorldToScreen(position, renderSize) end

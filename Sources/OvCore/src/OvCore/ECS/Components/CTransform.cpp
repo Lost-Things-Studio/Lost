@@ -342,6 +342,35 @@ bool OvCore::ECS::Components::CTransform::GetUIClipChildren() const
 	return GetUIDataOrDefault().clipChildren;
 }
 
+void OvCore::ECS::Components::CTransform::SetUISizeFromContent(bool p_fromContent)
+{
+	GetOrCreateUIData().sizeFromContent = p_fromContent;
+}
+
+bool OvCore::ECS::Components::CTransform::IsUISizeFromContent() const
+{
+	return GetUIDataOrDefault().sizeFromContent;
+}
+
+OvMaths::FVector2 OvCore::ECS::Components::CTransform::ResolveUISize(const OvMaths::FVector2& p_contentSize) const
+{
+	const auto& size = GetUISize();
+	const bool fromContent = IsUISizeFromContent();
+	const auto axis = [fromContent](float p_size, float p_content)
+	{
+		const float content = std::isfinite(p_content) ? std::max(p_content, 0.0f) : 0.0f;
+
+		if (!std::isfinite(p_size))
+		{
+			return fromContent ? content : 0.0f;
+		}
+
+		return p_size > 0.0f || !fromContent ? std::max(p_size, 0.0f) : content;
+	};
+
+	return { axis(size.x, p_contentSize.x), axis(size.y, p_contentSize.y) };
+}
+
 bool OvCore::ECS::Components::CTransform::IsHorizontalUIPositionEditable() const
 {
 	return
@@ -374,6 +403,11 @@ void OvCore::ECS::Components::CTransform::OnSerialize(tinyxml2::XMLDocument& p_d
 		if (GetUIClipChildren())
 		{
 			OvCore::Helpers::Serializer::SerializeBoolean(p_doc, p_node, "ui_clip_children", true);
+		}
+
+		if (!IsUISizeFromContent())
+		{
+			OvCore::Helpers::Serializer::SerializeBoolean(p_doc, p_node, "ui_size_from_content", false);
 		}
 	}
 }
@@ -454,6 +488,15 @@ void OvCore::ECS::Components::CTransform::OnDeserialize(tinyxml2::XMLDocument & 
 		}
 
 		SetUIClipChildren(clipChildren);
+
+		bool sizeFromContent = true;
+
+		if (p_node->FirstChildElement("ui_size_from_content"))
+		{
+			OvCore::Helpers::Serializer::DeserializeBoolean(p_doc, p_node, "ui_size_from_content", sizeFromContent);
+		}
+
+		SetUISizeFromContent(sizeFromContent);
 	}
 }
 
@@ -608,6 +651,13 @@ void OvCore::ECS::Components::CTransform::OnInspector(OvUI::Internal::WidgetCont
 			"Clip Children",
 			[this]() { return GetUIClipChildren(); },
 			[this](bool p_value) { SetUIClipChildren(p_value); }
+		);
+
+		OvCore::Helpers::GUIDrawer::DrawBoolean(
+			p_root,
+			"Size From Content",
+			[this]() { return IsUISizeFromContent(); },
+			[this](bool p_value) { SetUISizeFromContent(p_value); }
 		);
 	}
 	else

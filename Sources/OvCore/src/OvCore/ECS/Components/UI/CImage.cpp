@@ -101,13 +101,7 @@ void OvCore::ECS::Components::UI::CImage::SetSize(const OvMaths::FVector2& p_siz
 
 OvMaths::FVector2 OvCore::ECS::Components::UI::CImage::GetSize() const
 {
-	const auto& transformSize = owner.transform.GetUISize();
-	const auto intrinsicSize = GetIntrinsicSize();
-
-	return {
-		transformSize.x > 0.0f ? transformSize.x : intrinsicSize.x,
-		transformSize.y > 0.0f ? transformSize.y : intrinsicSize.y
-	};
+	return owner.transform.ResolveUISize(GetIntrinsicSize());
 }
 
 OvMaths::FVector2 OvCore::ECS::Components::UI::CImage::GetIntrinsicSize() const

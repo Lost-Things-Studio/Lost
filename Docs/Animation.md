@@ -7,11 +7,29 @@
 - Writing a bone (`SetBoneLocalPosition/Rotation/Scale`) only marks the skeleton: a thousand writes in a frame work it
   out once (see [When the pose is worked out](#when-the-pose-is-worked-out)).
 - A mesh hung on a bone without skin weights (a helmet, a hood) follows that bone: the importer binds it to its nearest
-  bone ancestor. Under an animated node that is not a bone, it only follows that ancestor.
+  bone ancestor.
+  - Under a node that a clip of the same file moves but that is not a bone (a lid on a hinge, a blade on a pivot), the
+    mesh follows that node: the importer gives the node a bone of its own, after the model's other bones, so their
+    indices stay the same. A node whose track only holds its rest is not counted as moving.
+  - That bone hangs under a bone of the rig, so a clip of another rig without the node still plays: the node keeps its
+    rest.
+  - A mesh with no bone above it stays static, even under a moving node.
+  - A prepared model (`.lomodel`) written before keeps the old binding until it is written again.
 - A `BoneAttachment` makes an actor ride a bone, placed by the engine after every script.
+- **A read places it**: a script that reads the transform of an actor riding a bone, or of one under it, from
+  `GetWorldPosition` to `GetLocalForward`, finds it on its bone as the bone stands at that moment. The read places the
+  attachments of the actor and of its ancestors first, from the top down; writing a world position, rotation or scale
+  does too.
+  - In `OnUpdate`, the bone stands where the last frame's pose left it, on the body as it stands now: a body moved
+    earlier in the frame carries its riders with it.
+  - In `OnLateUpdate`, the bone stands where the frame's clips put it, before the look-at and spring bone constraints.
+  - The engine places every attachment again after the scripts, from the frame's final pose, before drawing.
+  - A model `WHEN_VISIBLE` out of sight keeps its riders where its last drawn pose put them: reading them works no pose
+    out.
 - `SetTarget(actor)` makes it ride a bone of another actor than its nearest parent with a skinned mesh; the target is
   saved with the scene and the prefab. Attachments are placed parents first: one that rides an actor placed by another
-  attachment, without being its child, may trail it by a frame.
+  attachment, without being its child, may be drawn a frame behind it, and a read of it does not place that other
+  attachment first.
 
 ## Layers
 

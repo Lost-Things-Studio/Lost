@@ -4,6 +4,10 @@
 ---@class Scene
 Scene = {}
 
+--- Returns the camera that draws the scene in the game: its first active camera, or nil
+---@return Camera|nil
+function Scene:GetMainCamera() end
+
 --- Returns the first actor identified by the given name, or nil on failure
 ---@param name string
 ---@return Actor|nil

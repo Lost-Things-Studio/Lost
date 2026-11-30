@@ -114,6 +114,8 @@ rules of a custom shader are in [Shaders](Shaders.md).
 - `Resources.CreateModel(path, geometry, materialName)` builds a model of one mesh from flat arrays (`Positions`,
   `Indices` from 0 and counter-clockwise, and optional `Normals`, `TexCoords`, `Tangents`, `Bitangents`), registered
   under a path that needs no file. Built again at the same path, it is replaced in place under every renderer using it.
+- The arrays are read through Lua's C API, about twice as fast as through sol: a mesh of 50 000 vertices with normals
+  and texture coordinates takes 7 ms instead of 15 ms, uploading included.
 
 ## UI text
 
@@ -128,6 +130,28 @@ rules of a custom shader are in [Shaders](Shaders.md).
     them.
 - `Text:GetContentSize()` gives the size the lines take, in canvas pixels, wrapped at the element's width when it has
   one: what a label sizes itself to.
+- `Text:GetCaretPosition(characters)` gives where a caret stands after that many characters, as the text is laid out
+  (wrapped, aligned): the top of its line from the text box's top-left corner, X right and Y down, and the line's
+  height. A text entry draws its caret there, and puts it under a click.
+
+## UI geometry from Lua
+
+- **Size**: an axis of `Transform:SetUISize` left to zero takes the element's own size (its image's, its text's).
+  `Transform:SetUISizeFromContent(false)` ("Size From Content" in the inspector) makes zero mean zero: an empty panel
+  stays empty. A layout group without a size still takes its content's.
+- **Canvas**: `Canvas:GetScale(renderSize)` and `GetSize(renderSize)` give the scale and the size the engine draws a
+  canvas with for a view of that size, the game's view (`Inputs.GetViewportSize()`) by default.
+- **Elements**: `Transform:GetUICorners(renderSize)` gives the four corners of an element as it is drawn, on its
+  canvas, from the canvas's top-left corner, Y down, in canvas units: anchors, stretching, layouts, pivots, rotations
+  and scales applied. `GetUIRect` gives the upright rectangle holding them, and `IsUIPointInside(point)` whether a point
+  of the canvas lies on the element, turned as it is.
+- **Order**: `Actor:SetSiblingIndex(index)` moves an actor among its siblings, from 0, and `GetSiblingIndex()` reads its
+  place: a later sibling is drawn over an earlier one. An actor without a parent is placed among the scene's roots. The
+  order is saved with the scene; no attach or detach event is raised.
+- **Camera**: `Scene:GetMainCamera()` gives the camera the game draws the scene with (its first active one).
+  `Camera:GetViewMatrix()` and `GetProjectionMatrix(renderSize)` are the engine's own, from the camera as it stands now,
+  and `Camera:WorldToScreen(position, renderSize)` gives where a world position falls on the view, in pixels from its
+  top-left corner, and its depth.
 - **A custom text shader** samples `u_FontAtlas` at the texture coordinates divided by
   `textureSize(u_FontAtlas, 0)`. They are in atlas pixels, which stay put when the atlas grows.
 

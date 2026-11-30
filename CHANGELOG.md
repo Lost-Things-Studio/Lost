@@ -33,6 +33,15 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Custom post process effects**: four slots of a post process stack take materials of the project's own, drawn over
   the frame before the built-in effects (`custom_effect_0` to `custom_effect_3`, `PostProcessStack:SetCustomEffect`
   and `GetCustomEffect`), for screen space fog, ambient occlusion or depth of field. The Lua API is now 1.28.
+- **UI geometry from Lua**: what the engine draws a UI with, read from scripts rather than worked out again:
+  `Canvas:GetScale` and `GetSize` for a view's size; `Transform:GetUICorners`, `GetUIRect` and `IsUIPointInside`, an
+  element as it is drawn on its canvas; `Text:GetCaretPosition`, a caret as the text is laid out; `Scene:GetMainCamera`;
+  `Camera:GetViewMatrix`, `GetProjectionMatrix` and `WorldToScreen`; `Actor:SetSiblingIndex` and `GetSiblingIndex`,
+  the drawing order among siblings; `Transform:SetUISizeFromContent(false)`, a size of zero that stays zero. The UI
+  library uses them: its canvas and camera arithmetic is the engine's, a controller follows the main camera, `SetZPos`
+  re-attaches nothing, `DLabel:GetTextSize` and `SizeToContents`, and a `DTextEntry` caret drawn between the
+  characters and put under a click. The Lua API is now 1.29. See [Docs/Rendering.md](Docs/Rendering.md).
+- **Faster `Resources.CreateModel`**: its arrays are read through Lua's C API, twice as fast for a large mesh.
 - **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
   force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of
   gravity. Bodies at rest that touch keep their stay events. `PhysicalObject:IsSleeping()` and `WakeUp()`; the Lua API
@@ -55,9 +64,13 @@ Lost's first version: Overload 1.9 and the changes below.
   drives them and scripts may turn them.
 - **Global bone transforms**: `GetBoneGlobalPosition`, `GetBoneGlobalRotation` and `GetBoneGlobalScale` in Lua.
 - **Bone attachments**: the `BoneAttachment` component (`SetBone`, `SetOffsetPosition/Rotation/Scale`, `SetTarget`,
-  `IsAttached`), an actor that rides a bone, placed after every script.
+  `IsAttached`), an actor that rides a bone, placed after every script. A script that reads the transform of an actor
+  riding a bone, or of one under it, finds it on its bone as the bone stands then, not where the last frame left it:
+  the read places it first.
 - **Rigid parts bound to bones**: at import, a mesh hung on a bone without skin weights follows its nearest bone
-  ancestor; imported normals and tangents are transformed as directions.
+  ancestor; imported normals and tangents are transformed as directions. Under a node that a clip of the file moves
+  but that is not a bone (a lid on a hinge, a blade on a pivot), the mesh follows that node: the node gets a bone of
+  its own, after the others, which a clip of another rig without it leaves at rest.
 - **2D UI**: canvases, `Image`, `Text` and layout components (Overload PR #819), screen and world space canvases, and the
   UI Lua library in `Resources/Engine/Libraries/UI` with its own documentation.
 - **Save files**: `Storage` (`Write`, `Read`, `Exists`, `Delete`, `List`) reaches the project's save folder and nothing
@@ -339,7 +352,7 @@ Lost's first version: Overload 1.9 and the changes below.
 - **A material's values from Lua**: `Resources.GetMaterial` returns a `MaterialData`, whose `SetFloat` and `SetVector`
   change a value for every renderer drawing with the material, and `GetFloat` and `Has` read it. A value is only set on
   a property the material has, of the same type (a `Vector3` also fills a `vec4`'s xyz); `false` otherwise. The Lua
-  API is now 1.29, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
+  API is now 1.30, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
 
 ### Changed
 

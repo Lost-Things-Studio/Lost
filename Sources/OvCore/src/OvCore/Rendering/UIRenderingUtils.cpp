@@ -375,8 +375,8 @@ bool OvCore::Rendering::UIRenderingUtils::UIFrameResolver::ResolveElementUncache
 	p_outElement.layoutOffset = layoutData.offset;
 	p_outElement.elementSize = p_elementSize;
 	p_outElement.effectiveSize = OvCore::ECS::Components::UI::UITransformResolver::GetEffectiveSize(transform, p_elementSize);
-	p_outElement.widthDriven = transform.GetUISize().x > 0.0f;
-	p_outElement.heightDriven = transform.GetUISize().y > 0.0f;
+	p_outElement.widthDriven = transform.GetUISize().x > 0.0f || !transform.IsUISizeFromContent();
+	p_outElement.heightDriven = transform.GetUISize().y > 0.0f || !transform.IsUISizeFromContent();
 	if (layoutData.hasDirectWidth)
 	{
 		p_outElement.effectiveSize.x = layoutData.directSize.x;

@@ -291,6 +291,25 @@ OvMaths::FVector2 OvCore::ECS::Components::UI::CText::GetContentSize() const
 	return m_layout.contentSize;
 }
 
+std::optional<std::pair<OvMaths::FVector2, float>> OvCore::ECS::Components::UI::CText::GetCaretPosition(int64_t p_characters) const
+{
+	RebuildLayout();
+
+	if (m_layout.carets.empty())
+	{
+		return std::nullopt;
+	}
+
+	const auto index = static_cast<size_t>(std::clamp<int64_t>(p_characters, 0, static_cast<int64_t>(m_layout.carets.size() - 1)));
+	const auto& caret = m_layout.carets[index];
+
+	// From the box's centre, Y up, to its top-left corner, Y down
+	return std::pair{
+		OvMaths::FVector2{ caret.x + m_layout.size.x * 0.5f, m_layout.size.y * 0.5f - caret.top },
+		caret.top - caret.bottom
+	};
+}
+
 void OvCore::ECS::Components::UI::CText::OnSerialize(tinyxml2::XMLDocument& p_doc, tinyxml2::XMLNode* p_node)
 {
 	Helpers::Serializer::SerializeString(p_doc, p_node, "text", GetText());
@@ -542,7 +561,9 @@ void OvCore::ECS::Components::UI::CText::RebuildLayout(const OvMaths::FVector2& 
 		fontRevision != m_layoutFontRevision ||
 		fontManagerRevision != m_layoutFontManagerRevision;
 
-	if (!m_layoutDirty && !fontChanged && IsSameSize(m_lastLayoutUISize, p_uiSize))
+	const bool sizeFromContent = owner.transform.IsUISizeFromContent();
+
+	if (!m_layoutDirty && !fontChanged && IsSameSize(m_lastLayoutUISize, p_uiSize) && m_lastLayoutSizeFromContent == sizeFromContent)
 	{
 		return;
 	}
@@ -566,12 +587,14 @@ void OvCore::ECS::Components::UI::CText::RebuildLayout(const OvMaths::FVector2& 
 	m_layoutDirty = false;
 	m_layoutAvailable = true;
 	m_lastLayoutUISize = p_uiSize;
+	m_lastLayoutSizeFromContent = sizeFromContent;
 
 	m_layout = TextLayoutEngine::Layout({
 		.text = m_text,
 		.font = font,
 		.fontSize = m_fontSize,
 		.uiSize = p_uiSize,
+		.sizeFromContent = sizeFromContent,
 		.horizontalAlignment = ToTextLayoutAlignment(m_horizontalAlignment),
 		.verticalAlignment = ToTextLayoutAlignment(m_verticalAlignment)
 	});

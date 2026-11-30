@@ -5,6 +5,7 @@
 */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -26,6 +27,9 @@
 #include <OvCore/Global/ServiceLocator.h>
 #include <OvCore/ResourceManagement/MaterialManager.h>
 #include <OvCore/ResourceManagement/ModelManager.h>
+#include <OvCore/SceneSystem/SceneManager.h>
+#include <OvCore/Helpers/InputHelpers.h>
+#include <OvCore/Rendering/UIRenderingUtils.h>
 #include <OvCore/ECS/Components/CLookAt.h>
 #include <OvCore/ECS/Components/CSpringBones.h>
 #include <OvCore/ECS/Components/CCamera.h>  
@@ -61,6 +65,124 @@
 
 namespace
 {
+	/**
+	* A transform as Lua reads it: an actor that rides a bone, or hangs under one that does, is placed on its bone first,
+	* so that a script finds it where its bone stands now rather than where the last frame left it
+	*/
+	OvCore::ECS::Components::CTransform& Placed(OvCore::ECS::Components::CTransform& p_transform)
+	{
+		for (auto actor = &p_transform.owner; actor; actor = actor->GetParent())
+		{
+			if (actor->GetBoneAttachment())
+			{
+				if (auto scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene())
+				{
+					scene->PlaceBoneAttachments(p_transform.owner);
+				}
+
+				break;
+			}
+		}
+
+		return p_transform;
+	}
+
+	// The render size a script means when it gives none: the game's view
+	OvMaths::FVector2 RenderSizeOr(const std::optional<OvMaths::FVector2>& p_renderSize)
+	{
+		return p_renderSize.value_or(OvCore::Helpers::InputHelpers::GetViewportSize());
+	}
+
+	/**
+	* A UI element as drawn for a render size, on its canvas: the matrix from the element's own space (its centre at 0,
+	* Y up, its size the element's) to the canvas's (its centre at 0, Y up, in canvas units), the half of the element's
+	* size in its own space, and the canvas's size. Nothing for an actor not drawn as a UI element.
+	*/
+	struct UIElementOnCanvas
+	{
+		OvMaths::FMatrix4 toCanvas;
+		OvMaths::FVector2 halfSize;
+		OvMaths::FVector2 canvasSize;
+	};
+
+	std::optional<UIElementOnCanvas> ResolveUIElement(const OvCore::ECS::Components::CTransform& p_transform, const OvMaths::FVector2& p_renderSize)
+	{
+		using namespace OvCore::Rendering::UIRenderingUtils;
+
+		const UIFrameResolver resolver(p_renderSize, true);
+		ResolvedUIElement element;
+		ResolvedUICanvas canvas;
+
+		if (!resolver.ResolveElement(p_transform.owner, element) || !element.canvasActor || !resolver.ResolveCanvas(*element.canvasActor, canvas))
+		{
+			return std::nullopt;
+		}
+
+		try
+		{
+			return UIElementOnCanvas{
+				.toCanvas = OvMaths::FMatrix4::Inverse(canvas.modelMatrix) * element.modelMatrix,
+				.halfSize = element.elementSize * 0.5f,
+				.canvasSize = canvas.size
+			};
+		}
+		catch (...)
+		{
+			return std::nullopt;
+		}
+	}
+
+	// A point of the canvas's own space (centre at 0, Y up) in the space scripts use: from its top-left corner, Y down
+	OvMaths::FVector2 FromCanvasCentre(const UIElementOnCanvas& p_element, const OvMaths::FVector3& p_point)
+	{
+		return { p_point.x + p_element.canvasSize.x * 0.5f, p_element.canvasSize.y * 0.5f - p_point.y };
+	}
+
+	/**
+	* The four corners of a UI element on its canvas, from the canvas's top-left corner, X right and Y down, in canvas
+	* units: its top-left, top-right, bottom-right and bottom-left corners as it stands unturned
+	*/
+	std::optional<std::array<OvMaths::FVector2, 4>> GetUICorners(const OvCore::ECS::Components::CTransform& p_transform, const OvMaths::FVector2& p_renderSize)
+	{
+		using OvCore::Rendering::UIRenderingUtils::TransformUIPoint;
+
+		const auto element = ResolveUIElement(p_transform, p_renderSize);
+		if (!element)
+		{
+			return std::nullopt;
+		}
+
+		const auto& half = element->halfSize;
+		return std::array<OvMaths::FVector2, 4>{
+			FromCanvasCentre(*element, TransformUIPoint(element->toCanvas, { -half.x, half.y })),
+			FromCanvasCentre(*element, TransformUIPoint(element->toCanvas, { half.x, half.y })),
+			FromCanvasCentre(*element, TransformUIPoint(element->toCanvas, { half.x, -half.y })),
+			FromCanvasCentre(*element, TransformUIPoint(element->toCanvas, { -half.x, -half.y }))
+		};
+	}
+
+	// Whether a point of the canvas (from its top-left corner, Y down, in canvas units) lies on a UI element, turned
+	// and scaled as it is drawn
+	bool IsOnUIElement(const OvCore::ECS::Components::CTransform& p_transform, const OvMaths::FVector2& p_point, const OvMaths::FVector2& p_renderSize)
+	{
+		const auto element = ResolveUIElement(p_transform, p_renderSize);
+		if (!element)
+		{
+			return false;
+		}
+
+		try
+		{
+			const OvMaths::FVector4 centred{ p_point.x - element->canvasSize.x * 0.5f, element->canvasSize.y * 0.5f - p_point.y, 0.0f, 1.0f };
+			const OvMaths::FVector4 local = OvMaths::FMatrix4::Inverse(element->toCanvas) * centred;
+			return std::abs(local.x) <= element->halfSize.x && std::abs(local.y) <= element->halfSize.y;
+		}
+		catch (...)
+		{
+			return false;
+		}
+	}
+
 	using OvCore::ECS::Components::CParticleSystem;
 	using OvCore::Particles::ParticleSettings;
 
@@ -403,27 +525,59 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetLocalPosition", &CTransform::SetLocalPosition,
 		"SetLocalRotation", &CTransform::SetLocalRotation,
 		"SetLocalScale", &CTransform::SetLocalScale,
-		"SetWorldPosition", &CTransform::SetWorldPosition,
-		"SetWorldRotation", &CTransform::SetWorldRotation,
-		"SetWorldScale", &CTransform::SetWorldScale,
-		"GetPosition", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldPosition(); },
-		"GetRotation", [](CTransform& p_this) -> FQuaternion { return p_this.GetWorldRotation(); },
-		"GetScale", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldScale(); },
-		"GetLocalPosition", [](CTransform& p_this) -> FVector3 { return p_this.GetLocalPosition(); },
-		"GetLocalRotation", [](CTransform& p_this) -> FQuaternion { return p_this.GetLocalRotation(); },
-		"GetLocalScale", [](CTransform& p_this) -> FVector3 { return p_this.GetLocalScale(); },
-		"GetWorldPosition", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldPosition(); },
-		"GetWorldRotation", [](CTransform& p_this) -> FQuaternion { return p_this.GetWorldRotation(); },
-		"GetWorldScale", [](CTransform& p_this) -> FVector3 { return p_this.GetWorldScale(); },
-		"GetForward", &CTransform::GetWorldForward,
-		"GetUp", &CTransform::GetWorldUp,
-		"GetRight", &CTransform::GetWorldRight,
-		"GetLocalForward", &CTransform::GetLocalForward,
-		"GetLocalUp", &CTransform::GetLocalUp,
-		"GetLocalRight", &CTransform::GetLocalRight,
-		"GetWorldForward", &CTransform::GetWorldForward,
-		"GetWorldUp", &CTransform::GetWorldUp,
-		"GetWorldRight", &CTransform::GetWorldRight,
+		// A world value is made local through the parent's place: a parent riding a bone is placed first
+		"SetWorldPosition", [](CTransform& p_this, const FVector3& p_value) { Placed(p_this).SetWorldPosition(p_value); },
+		"SetWorldRotation", [](CTransform& p_this, const FQuaternion& p_value) { Placed(p_this).SetWorldRotation(p_value); },
+		"SetWorldScale", [](CTransform& p_this, const FVector3& p_value) { Placed(p_this).SetWorldScale(p_value); },
+		"GetPosition", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldPosition(); },
+		"GetRotation", [](CTransform& p_this) -> FQuaternion { return Placed(p_this).GetWorldRotation(); },
+		"GetScale", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldScale(); },
+		"GetLocalPosition", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalPosition(); },
+		"GetLocalRotation", [](CTransform& p_this) -> FQuaternion { return Placed(p_this).GetLocalRotation(); },
+		"GetLocalScale", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalScale(); },
+		"GetWorldPosition", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldPosition(); },
+		"GetWorldRotation", [](CTransform& p_this) -> FQuaternion { return Placed(p_this).GetWorldRotation(); },
+		"GetWorldScale", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldScale(); },
+		"GetForward", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldForward(); },
+		"GetUp", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldUp(); },
+		"GetRight", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldRight(); },
+		"GetLocalForward", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalForward(); },
+		"GetLocalUp", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalUp(); },
+		"GetLocalRight", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetLocalRight(); },
+		"GetWorldForward", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldForward(); },
+		"GetWorldUp", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldUp(); },
+		"GetWorldRight", [](CTransform& p_this) -> FVector3 { return Placed(p_this).GetWorldRight(); },
+		"GetUICorners", [](CTransform& p_this, std::optional<FVector2> p_renderSize, sol::this_state p_state) -> sol::variadic_results {
+			sol::variadic_results results;
+			if (const auto corners = GetUICorners(p_this, RenderSizeOr(p_renderSize)))
+			{
+				for (const auto& corner : *corners)
+				{
+					results.push_back(sol::make_object(p_state, corner));
+				}
+			}
+			return results;
+		},
+		"GetUIRect", [](CTransform& p_this, std::optional<FVector2> p_renderSize) -> std::tuple<std::optional<FVector2>, std::optional<FVector2>> {
+			const auto corners = GetUICorners(p_this, RenderSizeOr(p_renderSize));
+			if (!corners)
+			{
+				return { std::nullopt, std::nullopt };
+			}
+
+			FVector2 lowest = (*corners)[0];
+			FVector2 highest = (*corners)[0];
+			for (const auto& corner : *corners)
+			{
+				lowest = { std::min(lowest.x, corner.x), std::min(lowest.y, corner.y) };
+				highest = { std::max(highest.x, corner.x), std::max(highest.y, corner.y) };
+			}
+
+			return { lowest, highest - lowest };
+		},
+		"IsUIPointInside", [](CTransform& p_this, const FVector2& p_point, std::optional<FVector2> p_renderSize) {
+			return IsOnUIElement(p_this, p_point, RenderSizeOr(p_renderSize));
+		},
 		"EnableUIData", &CTransform::EnableUIData,
 		"DisableUIData", &CTransform::DisableUIData,
 		"HasUIData", &CTransform::HasUIData,
@@ -441,7 +595,9 @@ void BindLuaComponents(sol::state& p_luaState)
 		"GetUIAnchorPreset", &CTransform::GetUIAnchorPreset,
 		"SetUIAnchorPreset", &CTransform::SetUIAnchorPreset,
 		"GetUIClipChildren", &CTransform::GetUIClipChildren,
-		"SetUIClipChildren", &CTransform::SetUIClipChildren
+		"SetUIClipChildren", &CTransform::SetUIClipChildren,
+		"IsUISizeFromContent", &CTransform::IsUISizeFromContent,
+		"SetUISizeFromContent", &CTransform::SetUISizeFromContent
 	);
 
 	p_luaState.new_enum<OvCore::ECS::Components::CModelRenderer::EFrustumBehaviour>("FrustumBehaviour", {
@@ -869,7 +1025,33 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetFrustumGeometryCulling", &CCamera::SetFrustumGeometryCulling,
 		"SetFrustumLightCulling", &CCamera::SetFrustumLightCulling,
 		"SetDepthPrePass", &CCamera::SetDepthPrePass,
-		"SetProjectionMode", &CCamera::SetProjectionMode
+		"SetProjectionMode", &CCamera::SetProjectionMode,
+		// From the camera's transform as it stands now, for a view of the given size (the game's view by default)
+		"GetViewMatrix", [](CCamera& p_this) { return p_this.GetCamera().CalculateViewMatrix(); },
+		"GetProjectionMatrix", [](CCamera& p_this, std::optional<FVector2> p_renderSize) {
+			const auto size = RenderSizeOr(p_renderSize);
+			const auto width = static_cast<uint16_t>(std::clamp(size.x, 1.0f, 65535.0f));
+			const auto height = static_cast<uint16_t>(std::clamp(size.y, 1.0f, 65535.0f));
+			return p_this.GetCamera().CalculateProjectionMatrix(width, height);
+		},
+		// A world position on the view, in pixels from its top-left corner, and its depth in front of the camera; nothing
+		// for a position on or behind the camera's plane
+		"WorldToScreen", [](CCamera& p_this, const FVector3& p_position, std::optional<FVector2> p_renderSize) -> std::tuple<std::optional<FVector2>, std::optional<float>> {
+			const auto size = RenderSizeOr(p_renderSize);
+			const auto width = static_cast<uint16_t>(std::clamp(size.x, 1.0f, 65535.0f));
+			const auto height = static_cast<uint16_t>(std::clamp(size.y, 1.0f, 65535.0f));
+			const auto& camera = p_this.GetCamera();
+			const FVector4 viewPosition = camera.CalculateViewMatrix() * FVector4{ p_position.x, p_position.y, p_position.z, 1.0f };
+			const FVector4 clip = camera.CalculateProjectionMatrix(width, height) * viewPosition;
+			const float depth = -viewPosition.z;
+
+			if (depth <= 0.0f || clip.w == 0.0f)
+			{
+				return { std::nullopt, std::nullopt };
+			}
+
+			return { FVector2{ (clip.x / clip.w * 0.5f + 0.5f) * size.x, (0.5f - clip.y / clip.w * 0.5f) * size.y }, depth };
+		}
 	);
 
 	p_luaState.new_enum<UI::CCanvas::EScalerMode>("CanvasScalerMode", {
@@ -951,7 +1133,14 @@ void BindLuaComponents(sol::state& p_luaState)
 		"GetRenderMode", &UI::CCanvas::GetRenderMode,
 		"SetRenderMode", &UI::CCanvas::SetRenderMode,
 		"GetWorldScale", &UI::CCanvas::GetWorldScale,
-		"SetWorldScale", &UI::CCanvas::SetWorldScale
+		"SetWorldScale", &UI::CCanvas::SetWorldScale,
+		// As the engine draws it, for a view of the given size (the game's view by default)
+		"GetScale", [](UI::CCanvas& p_this, std::optional<FVector2> p_renderSize) {
+			return OvCore::Rendering::UIRenderingUtils::GetCanvasScale(p_this, RenderSizeOr(p_renderSize));
+		},
+		"GetSize", [](UI::CCanvas& p_this, std::optional<FVector2> p_renderSize) -> FVector2 {
+			return OvCore::Rendering::UIRenderingUtils::GetCanvasSize(p_this, RenderSizeOr(p_renderSize));
+		}
 	);
 
 	p_luaState.new_usertype<UI::CImage>("Image",
@@ -1035,6 +1224,14 @@ void BindLuaComponents(sol::state& p_luaState)
 		"GetText", &UI::CText::GetText,
 		"SetText", &UI::CText::SetText,
 		"GetContentSize", &UI::CText::GetContentSize,
+		"GetCaretPosition", [](UI::CText& p_this, int64_t p_characters) -> std::tuple<std::optional<FVector2>, std::optional<float>> {
+			if (const auto caret = p_this.GetCaretPosition(p_characters))
+			{
+				return { caret->first, caret->second };
+			}
+
+			return { std::nullopt, std::nullopt };
+		},
 		"GetFontPath", &UI::CText::GetFontPath,
 		"SetFontPath", &UI::CText::SetFontPath,
 		"GetFontSize", &UI::CText::GetFontSize,

@@ -238,8 +238,16 @@ namespace OvRendering::Entities
 		*/
 		void SetProjectionMode(OvRendering::Settings::EProjectionMode p_projectionMode);
 
-	private:
+		/**
+		* Returns the projection matrix for a view of the given size, without caching it
+		* @param p_windowWidth
+		* @param p_windowHeight
+		*/
 		OvMaths::FMatrix4 CalculateProjectionMatrix(uint16_t p_windowWidth, uint16_t p_windowHeight) const;
+
+		/**
+		* Returns the view matrix from the camera's transform as it stands now, without caching it
+		*/
 		OvMaths::FMatrix4 CalculateViewMatrix() const;
 
 	private:
