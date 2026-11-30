@@ -171,13 +171,43 @@ function Transform:GetUIScale() end
 ---@param scale Vector2
 function Transform:SetUIScale(scale) end
 
---- Returns the UI size
+--- Returns the UI size, as it was set
 ---@return Vector2
 function Transform:GetUISize() end
 
---- Defines the UI size
+--- Defines the UI size. An axis left to zero takes the element's own size (its image's, its text's) unless
+--- SetUISizeFromContent(false) was called
 ---@param size Vector2
 function Transform:SetUISize(size) end
+
+--- Returns true when an axis of the UI size left to zero takes the element's own size (the default)
+---@return boolean
+function Transform:IsUISizeFromContent() end
+
+--- Defines what an axis of the UI size left to zero means: the element's own size (true, the default) or zero (false)
+---@param fromContent boolean
+function Transform:SetUISizeFromContent(fromContent) end
+
+--- Returns the four corners of the UI element as the engine draws it for a view of the given size (the game's view,
+--- Inputs.GetViewportSize(), by default), on its canvas, from the canvas's top-left corner, X right and Y down, in
+--- canvas units: its top-left, top-right, bottom-right and bottom-left corners as it stands unturned. Anchors,
+--- stretching, layouts, pivots, rotations and scales are all applied. Nothing for an actor not drawn as a UI element
+---@param renderSize? Vector2
+---@return Vector2|nil, Vector2|nil, Vector2|nil, Vector2|nil
+function Transform:GetUICorners(renderSize) end
+
+--- Returns the smallest upright rectangle holding the UI element as it is drawn (see GetUICorners): its top-left corner
+--- and its size, in canvas units. Nil for an actor not drawn as a UI element
+---@param renderSize? Vector2
+---@return Vector2|nil, Vector2|nil
+function Transform:GetUIRect(renderSize) end
+
+--- Returns true when a point of the canvas (from its top-left corner, Y down, in canvas units) lies on the UI element as
+--- it is drawn, turned and scaled
+---@param point Vector2
+---@param renderSize? Vector2
+---@return boolean
+function Transform:IsUIPointInside(point, renderSize) end
 
 --- Returns the normalized pivot in range [-1, 1]
 ---@return Vector2

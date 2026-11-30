@@ -34,6 +34,14 @@ function Text:SetText(text) end
 ---@return Vector2
 function Text:GetContentSize() end
 
+--- Returns where the caret stands after the given number of characters (0 before the first, the number of characters
+--- after the last, clamped between them): the top of its line from the top-left corner of the text's box, X right and
+--- Y down, in canvas units, then the line's height. The text is laid out as it is drawn: wrapped, aligned. Nil without
+--- a font
+---@param characters integer
+---@return Vector2|nil, number|nil
+function Text:GetCaretPosition(characters) end
+
 --- Returns the font resource path
 ---@return string
 function Text:GetFontPath() end

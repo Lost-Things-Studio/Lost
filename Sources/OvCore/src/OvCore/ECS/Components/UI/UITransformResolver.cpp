@@ -206,11 +206,5 @@ OvMaths::FVector2 OvCore::ECS::Components::UI::UITransformResolver::GetEffective
 	const OvMaths::FVector2& p_elementSize
 )
 {
-	const auto& size = p_transform.GetUISize();
-	const auto fallbackWidth = std::isfinite(p_elementSize.x) ? std::max(p_elementSize.x, 0.0f) : 0.0f;
-	const auto fallbackHeight = std::isfinite(p_elementSize.y) ? std::max(p_elementSize.y, 0.0f) : 0.0f;
-	return {
-		std::isfinite(size.x) && size.x > 0.0f ? size.x : fallbackWidth,
-		std::isfinite(size.y) && size.y > 0.0f ? size.y : fallbackHeight
-	};
+	return p_transform.ResolveUISize(p_elementSize);
 }

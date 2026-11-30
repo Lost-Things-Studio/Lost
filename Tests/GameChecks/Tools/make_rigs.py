@@ -11,6 +11,11 @@ Each rig is a column of three bones standing on the origin, one metre each, skin
 - Post: a post 1.5 m tall (the bone `post`, up to the bone `post_top`), and a rope of three bones (`rope_1`, `rope_2`,
   `rope_3`, 0.4 m each) hanging from its top, 0.15 m beside it, for the spring bones: every rest unturned, so the
   rope's bones point down along their parents' offsets, not along +Y.
+- Pivot: one bone, `root`, skinned to a box 1 m tall, and two nodes 1 m up under it that are not bones, each holding
+  a box without skin weights: `pivot`, which the clip `Swing` turns 90 degrees about Z in one second, holds `blade`
+  (0.5 m tall); `holder`, whose track in the clip only holds its rest, holds `cap`;
+- Stick: Pivot without its two nodes and their boxes, and the clip `Sway`, which turns `root` 30 degrees about Y: a rig
+  whose clips Pivot plays though it lacks `pivot`.
 
 Run it from anywhere: python3 Tests/GameChecks/Tools/make_rigs.py
 """
@@ -314,6 +319,129 @@ def make_post():
 		"accessors": accessors,
 	}
 
+def make_pivot(parts=True):
+	"""The pivot rig, as a glTF document; without its parts, the stick"""
+	blob = bytearray()
+	views, accessors = [], []
+	def add(data, fmt, count_, component, kind, target=None, minmax=None):
+		while len(blob) % 4:
+			blob.append(0)
+		offset = len(blob)
+		blob.extend(struct.pack("<%d%s" % (len(data), fmt), *data))
+		view = {"buffer": 0, "byteOffset": offset, "byteLength": len(blob) - offset}
+		if target:
+			view["target"] = target
+		views.append(view)
+		accessor = {"bufferView": len(views) - 1, "componentType": component, "count": count_, "type": kind}
+		if minmax:
+			accessor["min"], accessor["max"] = minmax
+		accessors.append(accessor)
+		return len(accessors) - 1
+
+	FLOAT, USHORT, UBYTE = 5126, 5123, 5121
+
+	def box(half, bottom, top):
+		positions = []
+		for y in (bottom, top):
+			for x, z in [(-half, -half), (half, -half), (half, half), (-half, half)]:
+				positions += [x, y, z]
+		indices = []
+		for k in range(4):
+			k2 = (k + 1) % 4
+			indices += [k, k2, 4 + k2, k, 4 + k2, 4 + k]
+		indices += [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7]
+		a_pos = add(positions, "f", 8, FLOAT, "VEC3", 34962, ([-half, bottom, -half], [half, top, half]))
+		a_indices = add(indices, "H", len(indices), USHORT, "SCALAR", 34963)
+		return a_pos, a_indices
+
+	# The body, every vertex on the root bone
+	body_pos, body_indices = box(0.1, 0.0, 1.0)
+	a_joints = add([0, 0, 0, 0] * 8, "B", 8, UBYTE, "VEC4", 34962)
+	a_weights = add([1.0, 0.0, 0.0, 0.0] * 8, "f", 8, FLOAT, "VEC4", 34962)
+	a_ibm = add(column_major(m_compose((0.0, 0.0, 0.0), IDENTITY, (1.0, 1.0, 1.0))), "f", 1, FLOAT, "MAT4")
+	blade_pos, blade_indices = box(0.05, 0.0, 0.5)
+	cap_pos, cap_indices = box(0.08, 0.0, 0.1)
+
+	a_times = add([0.0, 1.0], "f", 2, FLOAT, "SCALAR", None, ([0.0], [1.0]))
+
+	if not parts:
+		# Sway: the root turns
+		a_root_r = add(list(IDENTITY) + list(q_axis((0.0, 1.0, 0.0), 30.0)), "f", 2, FLOAT, "VEC4")
+		return {
+			"asset": {"version": "2.0", "generator": "Tests/GameChecks/Tools/make_rigs.py"},
+			"scene": 0,
+			"scenes": [{"nodes": [0, 2]}],
+			"nodes": [
+				{"name": "Armature", "children": [1]},
+				{"name": "root", "translation": [0.0, 0.0, 0.0], "rotation": list(IDENTITY)},
+				{"name": "Body", "mesh": 0, "skin": 0},
+			],
+			"meshes": [{"name": "Body", "primitives": [{
+				"attributes": {"POSITION": body_pos, "JOINTS_0": a_joints, "WEIGHTS_0": a_weights},
+				"indices": body_indices,
+			}]}],
+			"skins": [{"joints": [1], "inverseBindMatrices": a_ibm, "skeleton": 1}],
+			"animations": [{
+				"name": "Sway",
+				"samplers": [{"input": a_times, "output": a_root_r, "interpolation": "LINEAR"}],
+				"channels": [{"sampler": 0, "target": {"node": 1, "path": "rotation"}}],
+			}],
+			"buffers": [{
+				"byteLength": len(blob),
+				"uri": "data:application/octet-stream;base64," + base64.b64encode(bytes(blob)).decode("ascii"),
+			}],
+			"bufferViews": views,
+			"accessors": accessors,
+		}
+
+	# Swing: the pivot turns, the holder's track holds its rest
+	a_pivot_r = add(list(IDENTITY) + list(q_axis((0.0, 0.0, 1.0), 90.0)), "f", 2, FLOAT, "VEC4")
+	a_holder_r = add(list(IDENTITY) + list(IDENTITY), "f", 2, FLOAT, "VEC4")
+
+	# Nodes: 0 Armature, 1 root, 2 pivot, 3 blade, 4 holder, 5 cap, 6 the body
+	nodes = [
+		{"name": "Armature", "children": [1]},
+		{"name": "root", "translation": [0.0, 0.0, 0.0], "rotation": list(IDENTITY), "children": [2, 4]},
+		{"name": "pivot", "translation": [0.0, 1.0, 0.0], "rotation": list(IDENTITY), "children": [3]},
+		{"name": "blade", "mesh": 1},
+		{"name": "holder", "translation": [0.0, 1.0, 0.0], "rotation": list(IDENTITY), "children": [5]},
+		{"name": "cap", "mesh": 2},
+		{"name": "Body", "mesh": 0, "skin": 0},
+	]
+
+	return {
+		"asset": {"version": "2.0", "generator": "Tests/GameChecks/Tools/make_rigs.py"},
+		"scene": 0,
+		"scenes": [{"nodes": [0, 6]}],
+		"nodes": nodes,
+		"meshes": [
+			{"name": "Body", "primitives": [{
+				"attributes": {"POSITION": body_pos, "JOINTS_0": a_joints, "WEIGHTS_0": a_weights},
+				"indices": body_indices,
+			}]},
+			{"name": "Blade", "primitives": [{"attributes": {"POSITION": blade_pos}, "indices": blade_indices}]},
+			{"name": "Cap", "primitives": [{"attributes": {"POSITION": cap_pos}, "indices": cap_indices}]},
+		],
+		"skins": [{"joints": [1], "inverseBindMatrices": a_ibm, "skeleton": 1}],
+		"animations": [{
+			"name": "Swing",
+			"samplers": [
+				{"input": a_times, "output": a_pivot_r, "interpolation": "LINEAR"},
+				{"input": a_times, "output": a_holder_r, "interpolation": "LINEAR"},
+			],
+			"channels": [
+				{"sampler": 0, "target": {"node": 2, "path": "rotation"}},
+				{"sampler": 1, "target": {"node": 4, "path": "rotation"}},
+			],
+		}],
+		"buffers": [{
+			"byteLength": len(blob),
+			"uri": "data:application/octet-stream;base64," + base64.b64encode(bytes(blob)).decode("ascii"),
+		}],
+		"bufferViews": views,
+		"accessors": accessors,
+	}
+
 def write(name, document):
 	os.makedirs(OUT, exist_ok=True)
 	with open(os.path.join(OUT, name + ".gltf"), "w", newline="\n") as f:
@@ -329,3 +457,5 @@ write("ChainTurned", make_rig(NAMES, TURNED))
 write("ChainScaled", make_rig(NAMES, UNTURNED, scales=[(1.0, 1.0, 1.0), (1.5, 1.5, 1.5), (1.0, 1.0, 1.0)]))
 write("ChainReparented", make_rig(NAMES, UNTURNED, parents=(None, 0, 0)))
 write("Post", make_post())
+write("Pivot", make_pivot())
+write("Stick", make_pivot(parts=False))

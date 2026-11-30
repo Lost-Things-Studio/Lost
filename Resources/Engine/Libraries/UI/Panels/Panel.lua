@@ -8,9 +8,6 @@ local Registry = Resources.GetScript(":Libraries/UI/Core/Registry.lua")
 ---@field BaseClass table|nil
 local Panel = {}
 
--- The engine reserves a zero size axis for the intrinsic size of the element (CTransform::SetUISize)
-local kMinimumAxisSize = 0.001
-
 -- A removed panel keeps its fields, but its actor and the components cached by its classes are
 -- destroyed: its methods raise an error instead of reaching them, except IsValid and Remove
 local RemovedPanel = {}
@@ -55,10 +52,7 @@ end
 
 local function ApplySize(panel)
 	MarkMoved(panel)
-	panel.m_Transform:SetUISize(Vector2.new(
-		math.max(panel.m_Width, kMinimumAxisSize),
-		math.max(panel.m_Height, kMinimumAxisSize)
-	))
+	panel.m_Transform:SetUISize(Vector2.new(math.max(panel.m_Width, 0), math.max(panel.m_Height, 0)))
 end
 
 -- A panel hidden again is walked once more by the placement pass, to put its models away
@@ -81,13 +75,13 @@ local function Detach(panel)
 	end
 end
 
--- Re-attaching every child in order is the only way to reorder siblings, since actors are drawn in
--- the order of their parent children list
+-- Actors are drawn in the order of their parent's children list: each child is moved to its end, in Z order, which
+-- raises no attach or detach event and leaves the actors that are not panels where they were
 local function ReattachChildren(panel)
 	Array.StableSortBy(panel.m_Children, function(child) return child.m_ZPos end)
 
 	for i = 1, #panel.m_Children do
-		panel.m_Children[i].m_Actor:SetParent(panel.m_Actor)
+		panel.m_Children[i].m_Actor:SetSiblingIndex(math.maxinteger)
 	end
 end
 
@@ -177,6 +171,7 @@ function Panel:Setup(controller, parent)
 	local transform = actor:GetTransform()
 
 	transform:EnableUIData()
+	transform:SetUISizeFromContent(false)
 	transform:SetUIAnchorPreset(AnchorPreset.TOP_LEFT)
 	transform:SetUIPivot(Vector2.new(-1, -1))
 

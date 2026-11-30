@@ -1,6 +1,5 @@
---- Projection of 3D world positions onto the viewport, mirroring the camera matrices of the engine
---- (Camera::CalculateViewMatrix, FMatrix4::CreatePerspective and CreateOrthographic), which aren't
---- exposed to Lua (see Docs/LuaExposureGaps.md). Also holds the anchor shared by the world panels.
+--- Projection of 3D world positions onto the viewport, from the camera's own matrices (Camera:GetViewMatrix and
+--- GetProjectionMatrix), so that it follows the engine's. Also holds the anchor shared by the world panels.
 ---@class UIWorldSpace
 local WorldSpace = {}
 
@@ -25,31 +24,34 @@ function WorldSpace.CreateView(cameraActor, viewportWidth, viewportHeight)
 		return nil
 	end
 
-	local transform = cameraActor:GetTransform()
-	local position, forward, up = transform:GetWorldPosition(), transform:GetWorldForward(), transform:GetWorldUp()
+	-- The view matrix's rows are the camera's right, up and back (FMatrix4::CreateView); the projection's diagonal
+	-- gives the field of view or the size, and the aspect ratio
+	local view = camera:GetViewMatrix()
+	local projection = camera:GetProjectionMatrix(Vector2.new(viewportWidth, viewportHeight))
+	local position = cameraActor:GetTransform():GetWorldPosition()
+	local rightX, rightY, rightZ = view:Get(0, 0), view:Get(0, 1), view:Get(0, 2)
+	local yScale, xScale = projection:Get(1, 1), projection:Get(0, 0)
 
-	-- FMatrix4::CreateView uses cross(forward, up) as the screen right, the opposite of the transform right
-	local rightX = forward.y * up.z - forward.z * up.y
-	local rightY = forward.z * up.x - forward.x * up.z
-	local rightZ = forward.x * up.y - forward.y * up.x
-	local rightLength = math.sqrt(rightX * rightX + rightY * rightY + rightZ * rightZ)
-
-	if rightLength == 0 then
+	if rightX ~= rightX or rightY ~= rightY or rightZ ~= rightZ or yScale == 0 or xScale == 0 then
 		return nil
 	end
+
+	local forward = { x = -view:Get(2, 0), y = -view:Get(2, 1), z = -view:Get(2, 2) }
+	local up = { x = view:Get(1, 0), y = view:Get(1, 1), z = view:Get(1, 2) }
+	local perspective = projection:Get(3, 3) == 0
 
 	return {
 		x = position.x, y = position.y, z = position.z,
 		forwardX = forward.x, forwardY = forward.y, forwardZ = forward.z,
 		upX = up.x, upY = up.y, upZ = up.z,
-		rightX = rightX / rightLength, rightY = rightY / rightLength, rightZ = rightZ / rightLength,
+		rightX = rightX, rightY = rightY, rightZ = rightZ,
 		near = camera:GetNear(),
-		perspective = camera:GetProjectionMode() == ProjectionMode.PERSPECTIVE,
-		tangent = math.tan(math.rad(camera:GetFov()) / 2),
-		size = camera:GetSize(),
+		perspective = perspective,
+		tangent = perspective and 1 / yScale or nil,
+		size = not perspective and 1 / yScale or nil,
 		width = viewportWidth,
 		height = viewportHeight,
-		aspect = viewportWidth / viewportHeight
+		aspect = yScale / xScale
 	}
 end
 

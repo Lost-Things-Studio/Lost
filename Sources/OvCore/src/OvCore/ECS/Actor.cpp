@@ -276,6 +276,47 @@ int64_t OvCore::ECS::Actor::GetParentID() const
 	return m_parentID;
 }
 
+std::optional<size_t> OvCore::ECS::Actor::GetSiblingIndex() const
+{
+	if (!m_parent)
+	{
+		return std::nullopt;
+	}
+
+	const auto& siblings = m_parent->m_children;
+	const auto found = std::find(siblings.begin(), siblings.end(), this);
+	return found != siblings.end() ? std::optional<size_t>{ static_cast<size_t>(found - siblings.begin()) } : std::nullopt;
+}
+
+bool OvCore::ECS::Actor::SetSiblingIndex(size_t p_index)
+{
+	if (!m_parent)
+	{
+		return false;
+	}
+
+	auto& siblings = m_parent->m_children;
+	const auto found = std::find(siblings.begin(), siblings.end(), this);
+	if (found == siblings.end())
+	{
+		return false;
+	}
+
+	siblings.erase(found);
+	siblings.insert(siblings.begin() + static_cast<std::ptrdiff_t>(std::min(p_index, siblings.size())), this);
+	return true;
+}
+
+OvCore::ECS::Components::CBoneAttachment* OvCore::ECS::Actor::GetBoneAttachment() const
+{
+	return m_boneAttachment;
+}
+
+void OvCore::ECS::Actor::SetBoneAttachment(Components::CBoneAttachment* p_attachment)
+{
+	m_boneAttachment = p_attachment;
+}
+
 std::vector<OvCore::ECS::Actor*>& OvCore::ECS::Actor::GetChildren()
 {
 	return m_children;

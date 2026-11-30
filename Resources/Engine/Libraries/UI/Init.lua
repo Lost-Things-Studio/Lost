@@ -24,11 +24,10 @@
 --- local plate = Scenes.GetCurrentScene():CreateActor("Menu Plate", "")
 --- plate:AddCanvas():SetRenderMode(CanvasRenderMode.WORLD_SPACE)
 --- self.ui = UI.CreateController(plate)
---- self.ui:SetCamera(Scenes.GetCurrentScene():FindActorByName("Main Camera"))
 ---
---- Panels can also follow the 3D world from a screen space canvas:
+--- Panels can also follow the 3D world from a screen space canvas. Both follow the camera the scene is
+--- drawn with, unless self.ui:SetCamera(cameraActor) names another:
 ---
---- self.ui:SetCamera(Scenes.GetCurrentScene():FindActorByName("Main Camera"))
 --- local layer = self.ui:Create("DWorldLayer")
 --- local bar = layer:Add("DWorldArc")
 --- bar:SetTarget(self.owner, Vector3.new(0, 1.2, 0))

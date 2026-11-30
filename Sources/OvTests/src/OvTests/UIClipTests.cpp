@@ -173,4 +173,45 @@ TEST_SUITE("UI clip")
 		other.transform.OnDeserialize(older, olderNode);
 		CHECK_FALSE(other.transform.GetUIClipChildren());
 	}
+
+	TEST_CASE("a size of zero stays zero once it no longer comes from the content, saved only when set")
+	{
+		OvCore::SceneSystem::Scene scene("", "");
+		auto& actor = scene.CreateActor("Panel");
+		actor.transform.EnableUIData();
+		actor.transform.SetUISize({ 0.0f, 30.0f });
+
+		// The default: an axis left to zero takes the content's
+		CHECK(actor.transform.IsUISizeFromContent());
+		CHECK(actor.transform.ResolveUISize({ 120.0f, 50.0f }).x == doctest::Approx(120.0f));
+		CHECK(actor.transform.ResolveUISize({ 120.0f, 50.0f }).y == doctest::Approx(30.0f));
+
+		actor.transform.SetUISizeFromContent(false);
+		CHECK(actor.transform.ResolveUISize({ 120.0f, 50.0f }).x == doctest::Approx(0.0f));
+		CHECK(actor.transform.ResolveUISize({ 120.0f, 50.0f }).y == doctest::Approx(30.0f));
+
+		const auto save = [&actor](tinyxml2::XMLDocument& p_document)
+		{
+			auto* node = p_document.NewElement("transform");
+			p_document.InsertFirstChild(node);
+			actor.transform.OnSerialize(p_document, node);
+			return node;
+		};
+
+		tinyxml2::XMLDocument document;
+		auto* node = save(document);
+		CHECK(node->FirstChildElement("ui_size_from_content") != nullptr);
+
+		auto& other = scene.CreateActor("Other");
+		other.transform.OnDeserialize(document, node);
+		CHECK_FALSE(other.transform.IsUISizeFromContent());
+
+		// The default is not written, and a scene saved before the setting existed reads as from the content
+		actor.transform.SetUISizeFromContent(true);
+		tinyxml2::XMLDocument older;
+		auto* olderNode = save(older);
+		CHECK(olderNode->FirstChildElement("ui_size_from_content") == nullptr);
+		other.transform.OnDeserialize(older, olderNode);
+		CHECK(other.transform.IsUISizeFromContent());
+	}
 }
