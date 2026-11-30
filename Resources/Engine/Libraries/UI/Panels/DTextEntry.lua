@@ -5,12 +5,12 @@ local Skin = Resources.GetScript(":Libraries/UI/Core/Skin.lua")
 Resources.GetScript(":Libraries/UI/Panels/DLabel.lua")
 
 --- Editable single line text field. It takes the characters the keyboard types, any the font has.
---- The caret is rendered as a character inserted in the text, since the position of a character
---- can't be queried from Lua (see Docs/LuaExposureGaps.md).
+--- The caret is a thin panel of the text's colour, placed where the engine lays the text out
+--- (Text:GetCaretPosition); a click puts it between the characters nearest the cursor.
 ---@class DTextEntry : DLabel
 local DTextEntry = {}
 
-local kCaret = "|"
+local kCaretWidth = 2
 
 -- The value is stored as a list of characters, one UTF-8 character each
 local function Split(text)
@@ -45,12 +45,32 @@ local function OnValueEdited(self)
 	self:OnChange()
 end
 
+-- The caret panel, shown while the entry has the focus, between the characters where the text lays them out
+local function PlaceCaret(self)
+	local caret = self.m_CaretPanel
+
+	if not caret then
+		return
+	end
+
+	local position, lineHeight = self.m_TextComponent:GetCaretPosition(self.m_Caret)
+	local shown = self:HasFocus() and not self:IsShowingPlaceholder() and position ~= nil
+
+	caret:SetVisible(shown)
+
+	if shown then
+		caret:SetBackgroundColor(self:GetTextColor())
+		caret:SetPos(position.x - kCaretWidth * 0.5, position.y)
+		caret:SetSize(kCaretWidth, lineHeight)
+	end
+end
+
 local function MoveCaret(self, position)
 	position = math.max(0, math.min(position, #self.m_Characters))
 
 	if self.m_Caret ~= position then
 		self.m_Caret = position
-		self:RefreshText()
+		PlaceCaret(self)
 	end
 end
 
@@ -64,7 +84,17 @@ function DTextEntry:Init()
 	self.m_Caret = 0
 	self.m_PlaceholderText = ""
 
+	self.m_CaretPanel = self:Add("DPanel")
+	self.m_CaretPanel:SetMouseInputEnabled(false)
+	self.m_CaretPanel:SetVisible(false)
+
 	self:RefreshText()
+end
+
+--- Shows the value, then puts the caret back between its characters
+function DTextEntry:RefreshText()
+	DTextEntry.BaseClass.RefreshText(self)
+	PlaceCaret(self)
 end
 
 --- Replaces the value without calling OnChange
@@ -107,23 +137,19 @@ function DTextEntry:GetDisplayedText()
 		return self.m_PlaceholderText
 	end
 
-	if not self:HasFocus() then
-		return self.m_Text
-	end
+	return self.m_Text
+end
 
-	local text = ""
+--- Returns where the caret stands: the number of characters before it
+---@return integer
+function DTextEntry:GetCaretPos()
+	return self.m_Caret
+end
 
-	for i = 1, self.m_Caret do
-		text = text .. self.m_Characters[i]
-	end
-
-	text = text .. kCaret
-
-	for i = self.m_Caret + 1, #self.m_Characters do
-		text = text .. self.m_Characters[i]
-	end
-
-	return text
+--- Moves the caret after the given number of characters
+---@param position integer
+function DTextEntry:SetCaretPos(position)
+	MoveCaret(self, position)
 end
 
 ---@return Vector4
@@ -145,10 +171,28 @@ function DTextEntry:OnFocusChanged(gained)
 	self:RefreshText()
 end
 
---- The caret can't be placed under the cursor, clicking moves it to the end of the value
+--- Puts the caret between the two characters nearest the cursor
 ---@param button MouseButton
 function DTextEntry:OnMousePressed(button)
-	MoveCaret(self, #self.m_Characters)
+	local x = self:LocalCursorPos()
+	local nearest, distance = #self.m_Characters, math.huge
+
+	for position = 0, #self.m_Characters do
+		local caret = self.m_TextComponent:GetCaretPosition(position)
+
+		if caret and math.abs(caret.x - x) < distance then
+			nearest, distance = position, math.abs(caret.x - x)
+		end
+	end
+
+	MoveCaret(self, nearest)
+end
+
+---@param width number
+---@param height number
+function DTextEntry:Paint(width, height)
+	DTextEntry.BaseClass.Paint(self, width, height)
+	PlaceCaret(self)
 end
 
 ---@param key Key

@@ -133,18 +133,31 @@ namespace
 
 		p_values.resize(size);
 
+		// Straight through Lua's C API: a grass tile holds hundreds of thousands of numbers, each of which sol would
+		// check and wrap on its own
+		lua_State* state = table.lua_state();
+		table.push();
+		const int tableIndex = lua_gettop(state);
+		std::optional<std::string> error;
+
 		for (size_t index = 0; index < size; ++index)
 		{
-			const auto value = table.raw_get<sol::optional<double>>(index + 1);
-			if (!value || !std::isfinite(*value))
+			lua_rawgeti(state, tableIndex, static_cast<lua_Integer>(index + 1));
+			const bool isNumber = lua_type(state, -1) == LUA_TNUMBER;
+			const double value = isNumber ? static_cast<double>(lua_tonumber(state, -1)) : 0.0;
+			lua_pop(state, 1);
+
+			if (!isNumber || !std::isfinite(value))
 			{
-				return std::format("{}[{}] is not a finite number", p_name, index + 1);
+				error = std::format("{}[{}] is not a finite number", p_name, index + 1);
+				break;
 			}
 
-			p_values[index] = static_cast<float>(*value);
+			p_values[index] = static_cast<float>(value);
 		}
 
-		return std::nullopt;
+		lua_pop(state, 1);
+		return error;
 	}
 
 	/**
@@ -405,6 +418,7 @@ void BindLuaGlobal(sol::state& p_luaState)
 				return ActorRef{actor->GetGUID()};
 			return std::nullopt;
 		},
+		"GetMainCamera", [](Scene& s) { return s.FindMainCamera(); },
 		"FindActorByTag", [](Scene& s, const std::string& tag) -> std::optional<ActorRef> {
 			if (auto* actor = s.FindActorByTag(tag))
 				return ActorRef{actor->GetGUID()};

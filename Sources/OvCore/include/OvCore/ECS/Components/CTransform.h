@@ -53,6 +53,7 @@ namespace OvCore::ECS::Components
 			OvMaths::FVector2 pivot = OvMaths::FVector2::Zero;
 			EUIAnchorPreset anchorPreset = EUIAnchorPreset::CENTER;
 			bool clipChildren = false;
+			bool sizeFromContent = true;
 		};
 
 		/**
@@ -279,15 +280,35 @@ namespace OvCore::ECS::Components
 		OvMaths::FVector2 GetUIScale() const;
 
 		/**
-		* Set the size in canvas units, an axis left to zero being derived from the element itself
+		* Set the size in canvas units, an axis left to zero being derived from the element itself unless
+		* SetUISizeFromContent(false) was called
 		* @param p_size
 		*/
 		void SetUISize(const OvMaths::FVector2& p_size);
 
 		/**
-		* Return the size in canvas units, an axis left to zero being derived from the element itself
+		* Return the size in canvas units, as it was set
 		*/
 		const OvMaths::FVector2& GetUISize() const;
+
+		/**
+		* Defines what an axis of the size left to zero means: the element's own size, its image's or its text's (true,
+		* the default), or zero (false)
+		* @param p_fromContent
+		*/
+		void SetUISizeFromContent(bool p_fromContent);
+
+		/**
+		* Returns true when an axis of the size left to zero takes the element's own size
+		*/
+		bool IsUISizeFromContent() const;
+
+		/**
+		* Returns the size the element takes given the size of its content: each axis as set, or the content's for an axis
+		* left to zero while the size comes from the content
+		* @param p_contentSize
+		*/
+		OvMaths::FVector2 ResolveUISize(const OvMaths::FVector2& p_contentSize) const;
 
 		/**
 		* Set the normalized pivot, clamped to the [-1, 1] range on both axes

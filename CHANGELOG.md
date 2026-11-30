@@ -33,6 +33,15 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Custom post process effects**: four slots of a post process stack take materials of the project's own, drawn over
   the frame before the built-in effects (`custom_effect_0` to `custom_effect_3`, `PostProcessStack:SetCustomEffect`
   and `GetCustomEffect`), for screen space fog, ambient occlusion or depth of field. The Lua API is now 1.28.
+- **UI geometry from Lua**: what the engine draws a UI with, read from scripts rather than worked out again:
+  `Canvas:GetScale` and `GetSize` for a view's size; `Transform:GetUICorners`, `GetUIRect` and `IsUIPointInside`, an
+  element as it is drawn on its canvas; `Text:GetCaretPosition`, a caret as the text is laid out; `Scene:GetMainCamera`;
+  `Camera:GetViewMatrix`, `GetProjectionMatrix` and `WorldToScreen`; `Actor:SetSiblingIndex` and `GetSiblingIndex`,
+  the drawing order among siblings; `Transform:SetUISizeFromContent(false)`, a size of zero that stays zero. The UI
+  library uses them: its canvas and camera arithmetic is the engine's, a controller follows the main camera, `SetZPos`
+  re-attaches nothing, `DLabel:GetTextSize` and `SizeToContents`, and a `DTextEntry` caret drawn between the
+  characters and put under a click. The Lua API is now 1.29. See [Docs/Rendering.md](Docs/Rendering.md).
+- **Faster `Resources.CreateModel`**: its arrays are read through Lua's C API, twice as fast for a large mesh.
 - **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
   force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of
   gravity. Bodies at rest that touch keep their stay events. `PhysicalObject:IsSleeping()` and `WakeUp()`; the Lua API

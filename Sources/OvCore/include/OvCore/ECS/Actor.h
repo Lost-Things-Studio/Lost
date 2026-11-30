@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <optional>
 #include <unordered_map>
 #include <memory>
 
@@ -174,6 +175,19 @@ namespace OvCore::ECS
 		* Returns the ID of the parent of this actor
 		*/
 		int64_t GetParentID() const;
+
+		/**
+		* Returns the actor's place among its parent's children, from 0: the order they are drawn and saved in. Nothing
+		* for an actor without a parent: its place among the scene's roots is the scene's (Scene::GetRootIndex)
+		*/
+		std::optional<size_t> GetSiblingIndex() const;
+
+		/**
+		* Moves the actor to a place among its parent's children, clamped to their range, the others keeping their order.
+		* Returns false for an actor without a parent (Scene::SetRootIndex)
+		* @param p_index
+		*/
+		bool SetSiblingIndex(size_t p_index);
 
 		/**
 		* Returns the actor's bone attachment, or nullptr: kept by the actor's scene, so that a read of a transform finds
