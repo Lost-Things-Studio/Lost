@@ -354,12 +354,14 @@ namespace
 		}, p_value);
 	}
 
-	// Material:Get: a boolean, a number, a vector or a matrix; nil for a texture or a name it has no property of
+	// Material:Get: a boolean, a number, a vector or a matrix; nil for a texture or a name it has no property of. Read
+	// from the material's properties, not with GetProperty, which asserts against a material whose shader did not load
 	sol::object GetMaterialProperty(const OvCore::Resources::Material& p_material, const std::string& p_name, sol::this_state p_state)
 	{
-		const auto property = p_material.GetProperty(p_name);
+		const auto& properties = p_material.GetProperties();
+		const auto property = properties.find(p_name);
 
-		if (!property.has_value())
+		if (property == properties.end())
 		{
 			return sol::lua_nil;
 		}
@@ -377,7 +379,7 @@ namespace
 			{
 				return sol::lua_nil;
 			}
-		}, property->value);
+		}, property->second.value);
 	}
 
 	// Material:Set: the value, of the property's own kind, for every renderer drawing with the material; false, with a
@@ -463,7 +465,7 @@ void BindLuaGlobal(sol::state& p_luaState)
 	p_luaState.new_usertype<OvCore::Resources::Material>("Material",
 		sol::call_constructor, sol::factories([]() { return AssetRef{EFT::MATERIAL, ""}; }),
 		"GetPath", [](const OvCore::Resources::Material& p_this) { return p_this.path; },
-		"HasProperty", [](const OvCore::Resources::Material& p_this, const std::string& p_name) { return p_this.HasProperty(p_name); },
+		"HasProperty", [](const OvCore::Resources::Material& p_this, const std::string& p_name) { return p_this.GetProperties().contains(p_name); },
 		"Get", &GetMaterialProperty,
 		"Set", &SetMaterialProperty
 	);

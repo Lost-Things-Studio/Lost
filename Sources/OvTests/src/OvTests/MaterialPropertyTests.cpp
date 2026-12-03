@@ -18,7 +18,8 @@
 
 namespace
 {
-	// A material loaded from p_path, its properties set as its shader's uniforms would give them (no shader: no GPU)
+	// A material loaded from p_path, its properties set as its shader's uniforms would give them. It has no shader, as
+	// one whose shader did not load: a script reads and writes it without the engine's assertions, and with no GPU
 	OvCore::Resources::Material* MakeMaterial(const std::string& p_path)
 	{
 		auto* material = new OvCore::Resources::Material{};
@@ -42,7 +43,7 @@ namespace
 
 	float FloatOf(const OvCore::Resources::Material& p_material, const std::string& p_name)
 	{
-		return std::get<float>(p_material.GetProperty(p_name)->value);
+		return std::get<float>(p_material.GetProperties().at(p_name).value);
 	}
 }
 
@@ -86,15 +87,15 @@ TEST_SUITE("Material properties from Lua")
 		CHECK(state.get<bool>("setTint"));
 		CHECK(FloatOf(*material, "u_Strength") == doctest::Approx(2.0f));
 		CHECK(state.get<float>("after") == doctest::Approx(2.0f));
-		CHECK(std::get<int>(material->GetProperty("u_Count")->value) == 7);
-		CHECK(std::get<bool>(material->GetProperty("u_Enabled")->value));
-		CHECK(std::get<OvMaths::FVector4>(material->GetProperty("u_Tint")->value).y == doctest::Approx(0.5f));
+		CHECK(std::get<int>(material->GetProperties().at("u_Count").value) == 7);
+		CHECK(std::get<bool>(material->GetProperties().at("u_Enabled").value));
+		CHECK(std::get<OvMaths::FVector4>(material->GetProperties().at("u_Tint").value).y == doctest::Approx(0.5f));
 
 		// A value of another kind, a fraction for a whole number, a name it has none of: refused, and told
 		CHECK_FALSE(state.get<bool>("wrongKind"));
 		CHECK_FALSE(state.get<bool>("notWhole"));
 		CHECK_FALSE(state.get<bool>("unknown"));
-		CHECK(std::get<int>(material->GetProperty("u_Count")->value) == 7);
+		CHECK(std::get<int>(material->GetProperties().at("u_Count").value) == 7);
 		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_WARNING, "Material:Set: 'u_Strength' of Materials/Test.lomat takes a number"));
 		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_WARNING, "Material:Set: 'u_Count' of Materials/Test.lomat takes a whole number"));
 		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_WARNING, "Material:Set: Materials/Test.lomat has no property 'u_Nothing'"));

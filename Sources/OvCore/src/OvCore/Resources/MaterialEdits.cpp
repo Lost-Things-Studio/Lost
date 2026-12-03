@@ -34,9 +34,11 @@ void OvCore::Resources::MaterialEdits::Record(const Material& p_material, const 
 		return;
 	}
 
-	if (const auto property = p_material.GetProperty(p_property); property.has_value())
+	// Not GetProperty, which asserts against a material whose shader did not load
+	const auto& properties = p_material.GetProperties();
+	if (const auto property = properties.find(p_property); property != properties.end())
 	{
-		Edits().emplace(std::move(key), property->value);
+		Edits().emplace(std::move(key), property->second.value);
 	}
 }
 
