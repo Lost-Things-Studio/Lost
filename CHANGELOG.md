@@ -41,6 +41,10 @@ Lost's first version: Overload 1.9 and the changes below.
   library uses them: its canvas and camera arithmetic is the engine's, a controller follows the main camera, `SetZPos`
   re-attaches nothing, `DLabel:GetTextSize` and `SizeToContents`, and a `DTextEntry` caret drawn between the
   characters and put under a click. The Lua API is now 1.29. See [Docs/Rendering.md](Docs/Rendering.md).
+- **Material properties from Lua**: `Material:Get` and `Set` read and write a material's uniforms (booleans, numbers,
+  vectors, matrices), `HasProperty` and `GetPath`, for every renderer drawing with it; in the editor, the values the
+  game's scripts changed come back when it stops. `Material()` still makes an asset reference. The Lua API is now 1.30.
+  See [Docs/Rendering.md](Docs/Rendering.md).
 - **Faster `Resources.CreateModel`**: its arrays are read through Lua's C API, twice as fast for a large mesh.
 - **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
   force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of

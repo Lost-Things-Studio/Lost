@@ -10,6 +10,20 @@
   measured from the actor's position, in every pass.
 - `SetVisibilityFlags` chooses the passes a renderer takes part in (geometry, shadows, reflections).
 
+## Material properties from Lua
+
+- `Resources.GetMaterial(path)` gives the material itself: `GetPath()`, `HasProperty(name)`, `Get(name)` and
+  `Set(name, value)` read and write its properties, the uniforms its shader declares. A value keeps its property's
+  kind: a boolean, a number (a whole number for an integer uniform), a `Vector2`, `Vector3` or `Vector4`, a `Matrix3`
+  or `Matrix4`. A texture is neither read nor set, and `Set` returns false with a warning for a value of another kind
+  or a name the material has no uniform of.
+- A change is the material's own: every renderer drawing with it sees it, as with a material edited in the editor.
+  For one renderer only, use its user matrix (above).
+- In the editor, the game draws with the editor's own materials: the properties its scripts changed get their values
+  back when the game stops (`OvCore::Resources::MaterialEdits`), as its time scale and volumes do. A material made at
+  run time, without a path, is not kept track of.
+- `Material()` still makes an empty asset reference, to declare a material property of a script.
+
 ## Levels of detail
 
 A `ModelRenderer` can stand lighter models for its own from a distance on, as a far rock or tree costs a few hundred
