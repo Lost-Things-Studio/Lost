@@ -260,10 +260,11 @@ Every panel can be rotated and scaled, and hit-testing follows:
 - `SetScale(x, y)`.
 - `SetTransformOrigin(x, y)`: the point they turn around, the top-left corner by default.
 
-`DPolyline` draws a 2D line in its own coordinates. `SetArc` builds curved HUD bars.
+`DPolyline` draws a 2D line in its own coordinates, with its panel's `Drawing`: its joints filled, a translucent colour
+the same all along. `SetArc` builds curved HUD bars. A textured line is drawn as segment panels, each with an `Image`.
 
 ## Cost
 
-A path segment is a panel with an Image: about four component calls per segment and per frame. 16 to
-32 segments are enough for an arc. For many characters, prefer `DWorldPanel` with a flat bar, and
-`SetMaxDistance`. Each target costs an `IsAlive` check per frame, which searches the scene actors.
+A path is one drawing, its shapes built again each frame it moves: a few hundred vertices for 32 segments. A textured
+path is a panel with an Image per segment, about four component calls per segment and per frame. 16 to 32 segments
+are enough for an arc. For many characters, prefer `DWorldPanel` with a flat bar, and `SetMaxDistance`. Each target costs an `IsAlive` check per frame, which searches the scene actors.

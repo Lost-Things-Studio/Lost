@@ -58,6 +58,12 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Long sounds streamed**: a sound of 30 seconds or more keeps its file's bytes and decodes them as it plays, rather
   than taking its whole decoded length in memory (about 21 MB a minute). `Sound:GetLength`, `IsStreamed` and
   `GetPath`; `Sound()` still makes an asset reference. The Lua API is now 1.31. See [Docs/Audio.md](Docs/Audio.md).
+- **UI drawing**: a `Drawing` component (`Actor:AddDrawing()`) draws rectangles, gradients, outlines, lines,
+  polylines with their joints (mitred, or cut square across), circles and rounded rectangles on a UI element, in its
+  space from its top-left corner, each in its colour, above its image and below its text, clipped as they are. The
+  shapes stay until `Clear()`; they are not saved. The UI library's `Panel:GetDrawing()` gives a panel's, for its
+  `Paint`, and `DPolyline` draws its line with it: its joints filled, a translucent colour the same all along. The Lua
+  API is now 1.32. See [Docs/Rendering.md](Docs/Rendering.md).
 - **Faster `Resources.CreateModel`**: its arrays are read through Lua's C API, twice as fast for a large mesh.
 - **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
   force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of
