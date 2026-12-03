@@ -469,7 +469,14 @@ void BindLuaGlobal(sol::state& p_luaState)
 		"Get", &GetMaterialProperty,
 		"Set", &SetMaterialProperty
 	);
-	p_luaState["Sound"]    = []() { return AssetRef{EFT::SOUND,    ""}; };
+	// Sound() makes an asset reference too; a sound itself, from Resources.GetSound, tells its length and whether it is
+	// streamed
+	p_luaState.new_usertype<OvAudio::Resources::Sound>("Sound",
+		sol::call_constructor, sol::factories([]() { return AssetRef{EFT::SOUND, ""}; }),
+		"GetPath", [](const OvAudio::Resources::Sound& p_this) { return p_this.path; },
+		"GetLength", &OvAudio::Resources::Sound::GetLength,
+		"IsStreamed", &OvAudio::Resources::Sound::IsStreamed
+	);
 	p_luaState["Prefab"]   = []() { return AssetRef{EFT::PREFAB,   ""}; };
 
 	// Colours, enumerations and lists are declared the same way: Color(r, g, b[, a]), Enum({ "A", "B" }[, "A"]) and
