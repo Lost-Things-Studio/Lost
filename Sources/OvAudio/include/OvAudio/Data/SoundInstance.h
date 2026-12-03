@@ -64,6 +64,19 @@ namespace OvAudio::Data
 		void SetAttenuation(const OvAudio::Settings::AttenuationSettings& p_settings);
 
 		/**
+		* Sets how much its own movement and the listener's change the pitch of a spatial sound: 1 as in the air, 0 for
+		* not at all (not below 0)
+		* @param p_factor
+		*/
+		void SetDopplerFactor(float p_factor);
+
+		/**
+		* Holds back the start of the sound by this long, as if from far away: only before it has started
+		* @param p_seconds
+		*/
+		void Delay(float p_seconds);
+
+		/**
 		* Updates the position of the sound
 		* @param p_position
 		* @param p_velocity

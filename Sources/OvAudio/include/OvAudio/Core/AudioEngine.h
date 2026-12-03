@@ -15,6 +15,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include <OvAudio/Data/Motion.h>
 #include <OvAudio/Data/SoundHandle.h>
 #include <OvAudio/Settings/AttenuationSettings.h>
 #include <OvAudio/Entities/AudioSource.h>
@@ -62,6 +63,18 @@ namespace OvAudio::Core
 		std::string bus;
 
 		Settings::AttenuationSettings attenuation;
+
+		/**
+		* In the world: its velocity, in metres a second, for the Doppler effect (a sound played once by a source moves
+		* with it), and how much the movement changes its pitch (1 as in the air, 0 not at all)
+		*/
+		OvMaths::FVector3 velocity = OvMaths::FVector3::Zero;
+		float dopplerFactor = 1.0f;
+
+		/**
+		* In the world: starts as late as the sound takes to come from its place to the listener, at the speed of sound
+		*/
+		bool distanceDelay = false;
 	};
 
 	/**
@@ -79,6 +92,7 @@ namespace OvAudio::Core
 		static constexpr uint32_t kMaxBuses = 8;
 		static constexpr std::string_view kMasterBus = "Master";
 		static constexpr float kMinPitch = 0.01f;
+		static constexpr float kSpeedOfSound = Data::Motion::kSpeedOfSound; // In metres a second
 
 		/**
 		* Constructor of the AudioEngine
@@ -97,9 +111,9 @@ namespace OvAudio::Core
 		bool IsValid() const;
 
 		/**
-		* Update AudioSources and AudioListeners. On the null driver, also mixes the frame's step (a quarter of a second
-		* at most), so that the sounds keep step with the game: what a pause or an editor not playing leaves out of the
-		* game's time is left out of theirs
+		* Update AudioSources and AudioListeners: where they are, and how fast they move (for the Doppler effect). On the
+		* null driver, also mixes the frame's step (a quarter of a second at most), so that the sounds keep step with the
+		* game: what a pause or an editor not playing leaves out of the game's time is left out of theirs
 		* @param p_deltaTime (the frame's step, in seconds, unscaled by the game's time scale)
 		*/
 		void Update(float p_deltaTime);
@@ -230,6 +244,22 @@ namespace OvAudio::Core
 		OvTools::Utils::OptRef<OvAudio::Entities::AudioListener> FindMainListener(bool p_includeDisabled = false) const;
 
 		/**
+		* Returns where the sounds in the world are heard from: the main listener's place, or the origin without one
+		*/
+		OvMaths::FVector3 GetListenerPosition() const;
+
+		/**
+		* Returns how fast the main listener moves, in metres a second, as the last update measured it
+		*/
+		const OvMaths::FVector3& GetListenerVelocity() const;
+
+		/**
+		* Returns how long a sound takes to come from this place to the listener, at the speed of sound, in seconds
+		* @param p_position
+		*/
+		float GetTravelTime(const OvMaths::FVector3& p_position) const;
+
+		/**
 		* Returns true if the sounds are played on the null driver: mixed by Update, then discarded
 		*/
 		bool IsNullDriver() const;
@@ -285,6 +315,8 @@ namespace OvAudio::Core
 		std::vector<std::unique_ptr<SoLoud::Bus>> m_buses; // Kept for the whole run, so that no sound is left on a lost bus
 		std::vector<Data::SoundHandle> m_busVoices;
 		std::vector<std::string> m_busNames;
+		Data::Motion m_listenerMotion;
+		const Entities::AudioListener* m_trackedListener = nullptr; // Whose movement m_listenerMotion follows
 		std::unordered_set<std::string> m_warnedBuses;
 		std::mt19937 m_random{ std::random_device{}() };
 		std::vector<std::reference_wrapper<Entities::AudioListener>> m_audioListeners;

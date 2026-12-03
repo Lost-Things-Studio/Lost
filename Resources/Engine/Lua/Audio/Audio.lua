@@ -40,6 +40,8 @@ function Audio.GetVolume(bus) end
 ---@field minDistance? number 1 by default
 ---@field maxDistance? number 500 by default
 ---@field rolloff? number 1 by default
+---@field dopplerFactor? number In the world: how much the listener's movement changes its pitch (1 by default, as in the air; 0 for not at all)
+---@field distanceDelay? boolean In the world: starts as late as it takes to come to the listener, at 343 metres a second (false by default)
 
 --- Plays a sound once, beside the others, with no source: it ends by itself. A sound in the world too far to be heard
 --- ends at once. Returns true while it plays. Raises an error for an unknown option, a bus the project lacks, or no

@@ -86,6 +86,15 @@ namespace
 				}
 				settings.attenuation.model = static_cast<EAttenuationModel>(static_cast<int>(model));
 			}
+			else if (name == "distanceDelay")
+			{
+				if (value.get_type() != sol::type::boolean)
+				{
+					throw sol::error("Audio.PlayOneShot: 'distanceDelay' must be a boolean");
+				}
+				settings.distanceDelay = value.as<bool>();
+			}
+			else if (name == "dopplerFactor") settings.dopplerFactor = ReadNumber(kFunction, name, value);
 			else if (name == "volume") settings.volume = ReadNumber(kFunction, name, value);
 			else if (name == "pan") settings.pan = ReadNumber(kFunction, name, value);
 			else if (name == "pitch") settings.pitch = ReadNumber(kFunction, name, value);
@@ -96,7 +105,7 @@ namespace
 			else
 			{
 				throw sol::error(std::format(
-					"Audio.PlayOneShot: unknown option '{}' (position, volume, pan, pitch, pitchVariation, bus, attenuation, minDistance, maxDistance, rolloff)",
+					"Audio.PlayOneShot: unknown option '{}' (position, volume, pan, pitch, pitchVariation, bus, attenuation, minDistance, maxDistance, rolloff, dopplerFactor, distanceDelay)",
 					name
 				));
 			}

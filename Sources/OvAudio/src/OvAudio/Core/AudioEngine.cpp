@@ -56,6 +56,7 @@ OvAudio::Core::AudioEngine::AudioEngine(EDriver p_driver)
 	}
 
 	m_backend->setMaxActiveVoiceCount(kMaxActiveVoices);
+	m_backend->set3dSoundSpeed(kSpeedOfSound);
 
 	// SoLoud's listener looks along -Z until told otherwise. The engine's looks along +Z, as a camera with no turn,
 	// from the start: a sound played before the first update begins on the side it is on
@@ -120,7 +121,7 @@ void OvAudio::Core::AudioEngine::Update(float p_deltaTime)
 
 	for (const auto& source : m_audioSources)
 	{
-		source.get().Update();
+		source.get().Update(p_deltaTime);
 	}
 
 	// The listener of the last listener created (if any) hears as its actor looks: along its forward, its up above, so
@@ -129,19 +130,31 @@ void OvAudio::Core::AudioEngine::Update(float p_deltaTime)
 
 	if (listener.has_value())
 	{
+		// Another listener's movement starts from still: going from one camera to the next is no movement
+		if (&listener.value() != m_trackedListener)
+		{
+			m_listenerMotion.Reset();
+			m_trackedListener = &listener.value();
+		}
+
 		const auto& transform = listener->GetTransform();
 		const auto& pos = transform.GetWorldPosition();
 		const auto at = transform.GetWorldForward();
 		const auto up = transform.GetWorldUp();
+		const auto& velocity = m_listenerMotion.Track(pos, p_deltaTime);
 		m_backend->set3dListenerPosition(pos.x, pos.y, pos.z);
 		m_backend->set3dListenerAt(at.x, at.y, at.z);
 		m_backend->set3dListenerUp(up.x, up.y, up.z);
+		m_backend->set3dListenerVelocity(velocity.x, velocity.y, velocity.z);
 	}
 	else
 	{
+		m_listenerMotion.Reset();
+		m_trackedListener = nullptr;
 		m_backend->set3dListenerPosition(0.0f, 0.0f, 0.0f);
 		m_backend->set3dListenerAt(0.0f, 0.0f, 1.0f);
 		m_backend->set3dListenerUp(0.0f, 1.0f, 0.0f);
+		m_backend->set3dListenerVelocity(0.0f, 0.0f, 0.0f);
 	}
 
 	m_backend->update3dAudio();
@@ -294,6 +307,22 @@ OvTools::Utils::OptRef<OvAudio::Entities::AudioListener> OvAudio::Core::AudioEng
 	return std::nullopt;
 }
 
+OvMaths::FVector3 OvAudio::Core::AudioEngine::GetListenerPosition() const
+{
+	const auto listener = FindMainListener();
+	return listener.has_value() ? listener->GetTransform().GetWorldPosition() : OvMaths::FVector3::Zero;
+}
+
+const OvMaths::FVector3& OvAudio::Core::AudioEngine::GetListenerVelocity() const
+{
+	return m_listenerMotion.GetVelocity();
+}
+
+float OvAudio::Core::AudioEngine::GetTravelTime(const OvMaths::FVector3& p_position) const
+{
+	return OvMaths::FVector3::Distance(p_position, GetListenerPosition()) / kSpeedOfSound;
+}
+
 bool OvAudio::Core::AudioEngine::IsNullDriver() const
 {
 	return IsValid() && m_nullDriver;
@@ -327,7 +356,7 @@ std::shared_ptr<OvAudio::Data::SoundInstance> OvAudio::Core::AudioEngine::PlayOn
 	const float volume = std::max(p_settings.volume, 0.0f);
 
 	auto instance = p_settings.position ?
-		Play3D(p_sound, *p_settings.position, OvMaths::FVector3::Zero, volume, true, p_settings.bus) :
+		Play3D(p_sound, *p_settings.position, p_settings.velocity, volume, true, p_settings.bus) :
 		Play2D(p_sound, p_settings.pan, volume, true, p_settings.bus);
 
 	if (!instance || !instance->IsValid())
@@ -343,12 +372,18 @@ std::shared_ptr<OvAudio::Data::SoundInstance> OvAudio::Core::AudioEngine::PlayOn
 	if (instance->IsSpatial())
 	{
 		instance->SetAttenuation(p_settings.attenuation);
+		instance->SetDopplerFactor(p_settings.dopplerFactor);
 		m_backend->update3dAudio();
 	}
 
 	// It may already have ended, too far to be heard
 	if (instance->IsValid())
 	{
+		if (p_settings.distanceDelay && p_settings.position)
+		{
+			instance->Delay(GetTravelTime(*p_settings.position));
+		}
+
 		instance->Play();
 		m_oneShots.push_back(instance);
 	}
@@ -565,4 +600,11 @@ void OvAudio::Core::AudioEngine::Unconsider(OvAudio::Entities::AudioListener & p
 
 	if (found != m_audioListeners.end())
 		m_audioListeners.erase(found);
+
+	// Another listener made where this one was is not taken for it
+	if (m_trackedListener == std::addressof(p_audioListener))
+	{
+		m_trackedListener = nullptr;
+		m_listenerMotion.Reset();
+	}
 }
