@@ -590,6 +590,11 @@ OvRendering::Data::Material::PropertyMap& OvRendering::Data::Material::GetProper
 	return m_properties;
 }
 
+const OvRendering::Data::Material::PropertyMap& OvRendering::Data::Material::GetProperties() const
+{
+	return m_properties;
+}
+
 const OvRendering::Data::FeatureSet& OvRendering::Data::Material::GetFeatures() const
 {
 	return m_features;

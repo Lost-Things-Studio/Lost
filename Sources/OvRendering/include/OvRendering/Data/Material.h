@@ -354,6 +354,12 @@ namespace OvRendering::Data
 		PropertyMap& GetProperties();
 
 		/**
+		* Returns the uniforms data of the material, for reading: empty for a material without a shader, which unlike
+		* HasProperty and GetProperty it does not assert against
+		*/
+		const PropertyMap& GetProperties() const;
+
+		/**
 		* Returns the feature set of this material
 		* @note Use SetFeatures, AddFeature or RemoveFeature to modify it
 		*/

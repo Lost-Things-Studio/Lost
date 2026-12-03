@@ -4,6 +4,7 @@
 * @licence: MIT
 */
 
+#include <OvCore/Resources/MaterialEdits.h>
 #include <OvCore/Input/GameInput.h>
 #include <algorithm>
 #include <cctype>
@@ -1373,6 +1374,9 @@ void OvEditor::Core::EditorActions::StopPlaying()
 		// The sounds the game played once go with it, as its sources' did, and the volumes it set
 		m_context.audioEngine->StopOneShots();
 		m_context.audioEngine->ResetVolumes();
+
+		// The materials its scripts changed are the editor's own: their values come back (Material:Set)
+		OvCore::Resources::MaterialEdits::Restore(m_context.materialManager);
 
 		// A game stopped while paused leaves the audio suspended, and the next one would start without it. Its sounds
 		// went with its scene, so resuming now plays none of them again
