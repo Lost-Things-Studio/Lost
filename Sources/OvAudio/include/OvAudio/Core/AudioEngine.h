@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -18,12 +19,14 @@
 #include <OvAudio/Data/Motion.h>
 #include <OvAudio/Data/SoundHandle.h>
 #include <OvAudio/Settings/AttenuationSettings.h>
+#include <OvAudio/Settings/AudioEffectSettings.h>
 #include <OvAudio/Entities/AudioSource.h>
 #include <OvAudio/Entities/AudioListener.h>
 
 namespace SoLoud
 {
 	class Bus;
+	class Filter;
 	class Soloud;
 }
 
@@ -93,6 +96,7 @@ namespace OvAudio::Core
 		static constexpr std::string_view kMasterBus = "Master";
 		static constexpr float kMinPitch = 0.01f;
 		static constexpr float kSpeedOfSound = Data::Motion::kSpeedOfSound; // In metres a second
+		static constexpr size_t kEffectTypes = 4; // One of each EAudioEffect on a bus at most
 
 		/**
 		* Constructor of the AudioEngine
@@ -225,6 +229,34 @@ namespace OvAudio::Core
 		void ResetVolumes();
 
 		/**
+		* Puts an effect on a bus, or on the Master for every sound. A bus holds one effect of each type at most, applied
+		* in the order of EAudioEffect: one set again takes its new settings at once, on the sounds playing too, without
+		* a break (but an echo whose delay changes, which starts again). Returns false for no such bus
+		* @param p_bus
+		* @param p_settings (sanitized)
+		*/
+		bool SetEffect(std::string_view p_bus, const Settings::AudioEffectSettings& p_settings);
+
+		/**
+		* Takes an effect off a bus, or off the Master. Returns false for no such bus
+		* @param p_bus
+		* @param p_type
+		*/
+		bool RemoveEffect(std::string_view p_bus, Settings::EAudioEffect p_type);
+
+		/**
+		* Returns the settings of an effect on a bus, or on the Master, if it has one
+		* @param p_bus
+		* @param p_type
+		*/
+		std::optional<Settings::AudioEffectSettings> GetEffect(std::string_view p_bus, Settings::EAudioEffect p_type) const;
+
+		/**
+		* Takes every effect off the buses and the Master (when a game in the editor stops)
+		*/
+		void RemoveEffects();
+
+		/**
 		* Returns a pitch drawn between p_pitch - p_variation and p_pitch + p_variation, never below kMinPitch
 		* @param p_pitch
 		* @param p_variation
@@ -295,7 +327,19 @@ namespace OvAudio::Core
 		SoLoud::Soloud& GetBackend() const;
 
 	private:
+		/**
+		* The effects of the Master, then of each bus: the filters SoLoud plays them with, kept as long as they are on
+		*/
+		struct BusEffects
+		{
+			std::array<std::shared_ptr<SoLoud::Filter>, kEffectTypes> filters; // Shared: deleted as made, where SoLoud::Filter is known
+			std::array<std::optional<Settings::AudioEffectSettings>, kEffectTypes> settings;
+		};
+
 		SoLoud::Bus* FindBus(std::string_view p_bus);
+		std::optional<size_t> FindEffectsIndex(std::string_view p_bus) const;
+		void AttachFilter(size_t p_index, unsigned int p_slot, SoLoud::Filter* p_filter);
+		void ApplyEffectParameters(size_t p_index, const Settings::AudioEffectSettings& p_settings);
 		void Consider(Entities::AudioSource& p_audioSource);
 		void Consider(Entities::AudioListener& p_audioListener);
 
@@ -315,6 +359,7 @@ namespace OvAudio::Core
 		std::vector<std::unique_ptr<SoLoud::Bus>> m_buses; // Kept for the whole run, so that no sound is left on a lost bus
 		std::vector<Data::SoundHandle> m_busVoices;
 		std::vector<std::string> m_busNames;
+		std::vector<BusEffects> m_effects = std::vector<BusEffects>(1); // The Master's first
 		Data::Motion m_listenerMotion;
 		const Entities::AudioListener* m_trackedListener = nullptr; // Whose movement m_listenerMotion follows
 		std::unordered_set<std::string> m_warnedBuses;
