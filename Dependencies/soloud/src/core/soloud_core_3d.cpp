@@ -145,12 +145,20 @@ namespace SoLoud
 		float deltamag = aDeltaPos.mag();
 		if (deltamag == 0)
 			return 1.0f;
+		// Lost: aDeltaPos goes from the listener to the source, so vls is the listener's speed towards the source and
+		// vss the source's away from the listener. The first raises the pitch and the second lowers it: SoLoud had both
+		// the wrong way round, a sound coming closer heard lower. Each speed is held within half the speed of sound
+		// (SoLoud let the divisor reach 0), so that the pitch stays between a third and three times its own
+		if (aFactor <= 0)
+			return 1.0f;
 		float vls = aDeltaPos.dot(aDstVel) / deltamag;
 		float vss = aDeltaPos.dot(aSrcVel) / deltamag;
-		float maxspeed = aSoundSpeed / aFactor;
-		vss = MIN(vss, maxspeed);
-		vls = MIN(vls, maxspeed);
-		return (aSoundSpeed - aFactor * vls) / (aSoundSpeed - aFactor * vss);
+		float maxspeed = 0.5f * aSoundSpeed / aFactor;
+		if (vss > maxspeed) vss = maxspeed;
+		if (vss < -maxspeed) vss = -maxspeed;
+		if (vls > maxspeed) vls = maxspeed;
+		if (vls < -maxspeed) vls = -maxspeed;
+		return (aSoundSpeed + aFactor * vls) / (aSoundSpeed + aFactor * vss);
 	}
 
 	float attenuateInvDistance(float aDistance, float aMinDistance, float aMaxDistance, float aRolloffFactor)

@@ -281,15 +281,94 @@ TEST_SUITE("Audio")
 			OvTools::Filesystem::ScopedMount mount(assets, std::move(reader));
 			Sound* sound = SoundLoader::Create((assets / "Sounds/Tone.wav").string());
 			REQUIRE(sound);
-			CHECK(sound->audioData->getLength() == doctest::Approx(0.25).epsilon(0.01));
+			CHECK(sound->GetLength() == doctest::Approx(0.25).epsilon(0.01));
+			CHECK_FALSE(sound->IsStreamed());
 
 			// Reloaded from the package too
 			SoundLoader::Reload(*sound, (assets / "Sounds/Tone.wav").string());
-			CHECK(sound->audioData->getLength() == doctest::Approx(0.25).epsilon(0.01));
+			CHECK(sound->GetLength() == doctest::Approx(0.25).epsilon(0.01));
 			SoundLoader::Destroy(sound);
 		}
 
 		// Unmounted, the file is nowhere
 		CHECK(SoundLoader::Create((assets / "Sounds/Tone.wav").string()) == nullptr);
+	}
+
+	TEST_CASE("a sound of 30 seconds or more is streamed from its file's bytes, and plays as one read whole")
+	{
+		NullEngine null;
+		TestSound longTone(Sine(440.0f, 31.0f));
+		TestSound shortTone(Sine(440.0f, 0.5f));
+		CHECK(longTone.sound->IsStreamed());
+		CHECK(longTone.sound->GetLength() == doctest::Approx(31.0).epsilon(0.001));
+		CHECK_FALSE(shortTone.sound->IsStreamed());
+		CHECK(Sound::kStreamedLength == 30.0);
+
+		AudioSource source(null.engine);
+		source.Play(*longTone.sound);
+		const Mixed mixed = MixFor(null.engine, 0.2f);
+		CHECK(Loudness(mixed) > 0.1f);
+		CHECK(mixed.frequency == Near(440.0f, 0.02));
+
+		// Played twice at once, each from its own place in the file
+		AudioSource other(null.engine);
+		other.Play(*longTone.sound);
+		CHECK(null.engine.GetVoiceCount() == 2);
+		auto& backend = null.engine.GetBackend();
+		CHECK(backend.getStreamPosition(source.GetSoundInstance().lock()->GetHandle()) == doctest::Approx(0.2).epsilon(0.01));
+		CHECK(backend.getStreamPosition(other.GetSoundInstance().lock()->GetHandle()) == doctest::Approx(0.0));
+		other.Stop();
+
+		// Moved into the world as it plays, it goes on where it was
+		MixFor(null.engine, 0.8f);
+		source.SetSpatial(true);
+		CHECK(backend.getStreamPosition(source.GetSoundInstance().lock()->GetHandle()) == doctest::Approx(1.0).epsilon(0.01));
+		CHECK(Loudness(MixFor(null.engine, 0.1f)) > 0.1f);
+
+		// To its end, then looped past it
+		MixFor(null.engine, 30.1f);
+		CHECK_FALSE(source.HasSound());
+		source.SetLooped(true);
+		source.Play(*longTone.sound);
+		MixFor(null.engine, 31.5f);
+		CHECK(source.IsPlaying());
+		CHECK(MixFor(null.engine, 0.2f).frequency == Near(440.0f, 0.02));
+	}
+
+	TEST_CASE("a long sound from a mounted package is streamed too, and plays once the package is gone")
+	{
+		OvTests::TempFolder folder;
+		const auto wav = folder.GetPath() / "Music.wav";
+		WriteWav(wav, Sine(440.0f, 31.0f));
+
+		std::ifstream file(wav, std::ios::binary);
+		std::vector<char> bytes{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+		file.close();
+		std::filesystem::remove(wav);
+
+		OvTools::Filesystem::PackageBuilder builder;
+		std::string error;
+		REQUIRE(builder.AddData("Sounds/Music.wav", std::move(bytes), error));
+		REQUIRE_MESSAGE(builder.Write(folder.GetPath() / "Assets.lopak", {}, error), error);
+		auto reader = OvTools::Filesystem::PackageReader::Open(folder.GetPath() / "Assets.lopak", error);
+		REQUIRE_MESSAGE(reader, error);
+
+		const auto assets = folder.GetPath() / "Assets";
+		Sound* sound = nullptr;
+		{
+			OvTools::Filesystem::ScopedMount mount(assets, std::move(reader));
+			sound = SoundLoader::Create((assets / "Sounds/Music.wav").string());
+			REQUIRE(sound);
+			CHECK(sound->IsStreamed());
+		}
+
+		// Its bytes are its own
+		NullEngine null;
+		AudioSource source(null.engine);
+		source.Play(*sound);
+		MixFor(null.engine, 10.0f);
+		CHECK(Loudness(MixFor(null.engine, 0.2f)) > 0.1f);
+		source.Stop();
+		SoundLoader::Destroy(sound);
 	}
 }
