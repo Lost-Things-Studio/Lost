@@ -16,11 +16,16 @@
 #include <string_view>
 #include <tuple>
 #include <vector>
+#include <type_traits>
+#include <variant>
 
 #include <OvDebug/Logger.h>
 #include <OvTools/Filesystem/SaveStorage.h>
 #include <OvMaths/FVector2.h>
 #include <OvMaths/FVector3.h>
+#include <OvMaths/FVector4.h>
+#include <OvMaths/FMatrix3.h>
+#include <OvMaths/FMatrix4.h>
 #include <OvTools/Time/Clock.h>
 #include <OvTools/Utils/PathParser.h>
 #include <OvTools/Utils/Random.h>
@@ -36,6 +41,7 @@
 #include "OvCore/SceneSystem/SceneManager.h"
 #include "OvCore/Scripting/Lua/LuaApi.h"
 #include "OvCore/ResourceManagement/ModelManager.h"
+#include "OvCore/Resources/MaterialEdits.h"
 #include "OvCore/ResourceManagement/ShaderManager.h"
 #include "OvCore/ResourceManagement/TextureManager.h"
 #include "OvCore/ResourceManagement/MaterialManager.h"
@@ -328,6 +334,106 @@ namespace
 	}
 }
 
+namespace
+{
+	// The kind of value a material property holds, as a script is told it
+	const char* MaterialPropertyKind(const OvRendering::Data::MaterialPropertyType& p_value)
+	{
+		return std::visit([](const auto& p_held) -> const char*
+		{
+			using T = std::decay_t<decltype(p_held)>;
+			if constexpr (std::is_same_v<T, bool>) return "a boolean";
+			else if constexpr (std::is_same_v<T, int>) return "a whole number";
+			else if constexpr (std::is_same_v<T, float>) return "a number";
+			else if constexpr (std::is_same_v<T, OvMaths::FVector2>) return "a Vector2";
+			else if constexpr (std::is_same_v<T, OvMaths::FVector3>) return "a Vector3";
+			else if constexpr (std::is_same_v<T, OvMaths::FVector4>) return "a Vector4";
+			else if constexpr (std::is_same_v<T, OvMaths::FMatrix3>) return "a Matrix3";
+			else if constexpr (std::is_same_v<T, OvMaths::FMatrix4>) return "a Matrix4";
+			else return "a texture, which a script cannot set";
+		}, p_value);
+	}
+
+	// Material:Get: a boolean, a number, a vector or a matrix; nil for a texture or a name it has no property of
+	sol::object GetMaterialProperty(const OvCore::Resources::Material& p_material, const std::string& p_name, sol::this_state p_state)
+	{
+		const auto property = p_material.GetProperty(p_name);
+
+		if (!property.has_value())
+		{
+			return sol::lua_nil;
+		}
+
+		return std::visit([&p_state](const auto& p_held) -> sol::object
+		{
+			using T = std::decay_t<decltype(p_held)>;
+			if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, int> || std::is_same_v<T, float> ||
+				std::is_same_v<T, OvMaths::FVector2> || std::is_same_v<T, OvMaths::FVector3> || std::is_same_v<T, OvMaths::FVector4> ||
+				std::is_same_v<T, OvMaths::FMatrix3> || std::is_same_v<T, OvMaths::FMatrix4>)
+			{
+				return sol::make_object(p_state, p_held);
+			}
+			else
+			{
+				return sol::lua_nil;
+			}
+		}, property->value);
+	}
+
+	// Material:Set: the value, of the property's own kind, for every renderer drawing with the material; false, with a
+	// warning, for a name it has no property of or a value of another kind
+	bool SetMaterialProperty(OvCore::Resources::Material& p_material, const std::string& p_name, const sol::object& p_value)
+	{
+		auto& properties = p_material.GetProperties();
+		const auto found = properties.find(p_name);
+
+		if (found == properties.end())
+		{
+			OVLOG_WARNING(std::format("Material:Set: {} has no property '{}'", p_material.path.empty() ? "the material" : p_material.path, p_name));
+			return false;
+		}
+
+		const auto converted = std::visit([&p_value](const auto& p_held) -> std::optional<OvRendering::Data::MaterialPropertyType>
+		{
+			using T = std::decay_t<decltype(p_held)>;
+			if constexpr (std::is_same_v<T, bool>)
+			{
+				if (p_value.get_type() == sol::type::boolean) return p_value.as<bool>();
+			}
+			else if constexpr (std::is_same_v<T, int>)
+			{
+				if (p_value.get_type() == sol::type::number)
+				{
+					const double number = p_value.as<double>();
+					if (std::floor(number) == number && std::abs(number) <= static_cast<double>(std::numeric_limits<int>::max()))
+						return static_cast<int>(number);
+				}
+			}
+			else if constexpr (std::is_same_v<T, float>)
+			{
+				if (p_value.get_type() == sol::type::number) return static_cast<float>(p_value.as<double>());
+			}
+			else if constexpr (std::is_same_v<T, OvMaths::FVector2> || std::is_same_v<T, OvMaths::FVector3> || std::is_same_v<T, OvMaths::FVector4> ||
+				std::is_same_v<T, OvMaths::FMatrix3> || std::is_same_v<T, OvMaths::FMatrix4>)
+			{
+				if (p_value.is<T>()) return p_value.as<T>();
+			}
+
+			return std::nullopt;
+		}, found->second.value);
+
+		if (!converted.has_value())
+		{
+			OVLOG_WARNING(std::format("Material:Set: '{}' of {} takes {}", p_name, p_material.path.empty() ? "the material" : p_material.path, MaterialPropertyKind(found->second.value)));
+			return false;
+		}
+
+		OvCore::Resources::MaterialEdits::Record(p_material, p_name);
+		p_material.TrySetProperty(p_name, converted.value());
+		return true;
+	}
+}
+
 void BindLuaGlobal(sol::state& p_luaState)
 {
 	using namespace OvWindowing;
@@ -351,7 +457,16 @@ void BindLuaGlobal(sol::state& p_luaState)
 	p_luaState["Model"]    = []() { return AssetRef{EFT::MODEL,    ""}; };
 	p_luaState["Texture"]  = []() { return AssetRef{EFT::TEXTURE,  ""}; };
 	p_luaState["Shader"]   = []() { return AssetRef{EFT::SHADER,   ""}; };
-	p_luaState["Material"] = []() { return AssetRef{EFT::MATERIAL, ""}; };
+	// Material() makes an asset reference too; a material itself, from Resources.GetMaterial, has its properties read
+	// and written by a script: a change is the material's own, for every renderer drawing with it, and the editor gives
+	// them back when the game it plays stops (OvCore::Resources::MaterialEdits)
+	p_luaState.new_usertype<OvCore::Resources::Material>("Material",
+		sol::call_constructor, sol::factories([]() { return AssetRef{EFT::MATERIAL, ""}; }),
+		"GetPath", [](const OvCore::Resources::Material& p_this) { return p_this.path; },
+		"HasProperty", [](const OvCore::Resources::Material& p_this, const std::string& p_name) { return p_this.HasProperty(p_name); },
+		"Get", &GetMaterialProperty,
+		"Set", &SetMaterialProperty
+	);
 	p_luaState["Sound"]    = []() { return AssetRef{EFT::SOUND,    ""}; };
 	p_luaState["Prefab"]   = []() { return AssetRef{EFT::PREFAB,   ""}; };
 
