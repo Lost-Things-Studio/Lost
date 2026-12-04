@@ -90,10 +90,6 @@ Particle systems, drawn by the GPU in one draw each, have a page of their own: [
 - The stack also holds the world's weather and daylight (`Get`/`SetWorldSettings`: wind, wetness, daylight, snow,
   lightning, night), carried to every shader through the engine buffer as `ubo_Weather` and `ubo_Sky` (see
   [Shaders](Shaders.md#the-world)). They are not saved with the scene: a script sets them, from its first frame.
-- **A material's values from Lua**: `Resources.GetMaterial(path)` returns the material, whose `SetFloat` and
-  `SetVector` change a value for every renderer drawing with it (a sky's colours, a glow at night). A value is only set
-  on a property the material has, of the same type (a `Vector3` also fills a `vec4`'s xyz, keeping its w); `false`
-  otherwise, the material unchanged. `GetFloat` and `Has` read it.
 
 - **Custom effects**: a post process stack has four slots for materials of the project's own (`custom_effect_0` to
   `custom_effect_3` in a file, "Custom Effect 1" to 4 in the inspector, `PostProcessStack:SetCustomEffect(index,

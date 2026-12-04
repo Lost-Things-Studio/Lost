@@ -44,7 +44,7 @@ function ParticleSystem:GetModel() end
 function ParticleSystem:SetModel(model) end
 
 --- Returns the material set, or nil while the engine's (:Materials/Particle.lomat) is used
----@return MaterialData|nil
+---@return Material|nil
 function ParticleSystem:GetMaterial() end
 
 --- Sets the material the particles are drawn with, or nil for the engine's
