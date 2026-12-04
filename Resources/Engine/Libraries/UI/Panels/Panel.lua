@@ -742,6 +742,18 @@ function Panel:GetActor()
 	return self.m_Actor
 end
 
+--- Returns the panel's Drawing, added to its actor at the first call: shapes in the panel's space, from its top-left
+--- corner as Paint(width, height) sees it, drawn above its background and below its text. They stay until cleared:
+--- a Paint that draws clears the drawing first, since Paint runs again whenever the panel changes
+---@return Drawing
+function Panel:GetDrawing()
+	if not self.m_Drawing then
+		self.m_Drawing = self.m_Actor:AddDrawing()
+	end
+
+	return self.m_Drawing
+end
+
 ---@return boolean
 function Panel:IsValid()
 	return not self.m_Removed

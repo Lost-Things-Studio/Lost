@@ -204,6 +204,10 @@ function Actor:GetSpringBones() end
 ---@return Canvas|nil
 function Actor:GetCanvas() end
 
+--- Returns the Drawing attached to this actor (If any)
+---@return Drawing|nil
+function Actor:GetDrawing() end
+
 --- Returns the Image attached to this actor (If any)
 ---@return Image|nil
 function Actor:GetImage() end
@@ -356,6 +360,10 @@ function Actor:AddSpringBones() end
 ---@return Canvas
 function Actor:AddCanvas() end
 
+--- Adds a Drawing component to the actor and returns it
+---@return Drawing
+function Actor:AddDrawing() end
+
 --- Adds an Image component to the actor and returns it
 ---@return Image
 function Actor:AddImage() end
@@ -436,6 +444,8 @@ function Actor:RemoveLookAt() end
 function Actor:RemoveSpringBones() end
 --- Removes the Canvas component from the actor
 function Actor:RemoveCanvas() end
+--- Removes the Drawing component from the actor
+function Actor:RemoveDrawing() end
 --- Removes the Image component from the actor
 function Actor:RemoveImage() end
 --- Removes the LayoutGroup component from the actor
