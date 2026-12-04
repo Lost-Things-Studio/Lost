@@ -4,6 +4,9 @@
 * @licence: MIT
 */
 
+#include <algorithm>
+#include <cmath>
+
 #include <soloud.h>
 
 #include <OvAudio/Core/AudioEngine.h>
@@ -76,6 +79,25 @@ void OvAudio::Data::SoundInstance::SetAttenuation(const OvAudio::Settings::Atten
 		const auto settings = p_settings.Sanitized();
 		m_backend.set3dSourceAttenuation(m_handle, GetAttenuationModelValue(settings.model), settings.rolloff);
 		m_backend.set3dSourceMinMaxDistance(m_handle, settings.minDistance, settings.maxDistance);
+	}
+}
+
+void OvAudio::Data::SoundInstance::SetDopplerFactor(float p_factor)
+{
+	if (m_spatial)
+	{
+		Validate();
+		m_backend.set3dSourceDopplerFactor(m_handle, std::isfinite(p_factor) ? std::max(p_factor, 0.0f) : 1.0f);
+	}
+}
+
+void OvAudio::Data::SoundInstance::Delay(float p_seconds)
+{
+	Validate();
+
+	if (std::isfinite(p_seconds) && p_seconds > 0.0f)
+	{
+		m_backend.setDelaySamples(m_handle, static_cast<unsigned int>(std::lround(p_seconds * m_backend.getBackendSamplerate())));
 	}
 }
 

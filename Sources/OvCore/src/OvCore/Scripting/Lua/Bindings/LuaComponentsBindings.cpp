@@ -55,6 +55,7 @@
 #include <OvCore/ECS/Components/CTransform.h>
 #include <OvCore/ECS/Components/UI/CCanvas.h>
 #include <OvCore/ECS/Components/UI/CHorizontalLayout.h>
+#include <OvCore/ECS/Components/UI/CDrawing.h>
 #include <OvCore/ECS/Components/UI/CImage.h>
 #include <OvCore/ECS/Components/UI/CLayoutGroup.h>
 #include <OvCore/ECS/Components/UI/CText.h>
@@ -1143,6 +1144,71 @@ void BindLuaComponents(sol::state& p_luaState)
 		}
 	);
 
+	// Shapes drawn on a UI element, in its space: from its top-left corner, Y down
+	p_luaState.new_usertype<UI::CDrawing>("Drawing",
+		sol::base_classes, sol::bases<AComponent>(),
+		"Clear", &UI::CDrawing::Clear,
+		"DrawRect", [](UI::CDrawing& p_this, float p_x, float p_y, float p_width, float p_height, const FVector4& p_color)
+		{
+			p_this.DrawRect({ p_x, p_y }, { p_width, p_height }, p_color);
+		},
+		"DrawGradient", [](UI::CDrawing& p_this, float p_x, float p_y, float p_width, float p_height, const FVector4& p_from, const FVector4& p_to, sol::optional<bool> p_horizontal)
+		{
+			p_this.DrawGradient({ p_x, p_y }, { p_width, p_height }, p_from, p_to, p_horizontal.value_or(false));
+		},
+		"DrawOutline", [](UI::CDrawing& p_this, float p_x, float p_y, float p_width, float p_height, float p_thickness, const FVector4& p_color)
+		{
+			p_this.DrawOutline({ p_x, p_y }, { p_width, p_height }, p_thickness, p_color);
+		},
+		"DrawLine", [](UI::CDrawing& p_this, float p_x1, float p_y1, float p_x2, float p_y2, float p_thickness, const FVector4& p_color)
+		{
+			p_this.DrawLine({ p_x1, p_y1 }, { p_x2, p_y2 }, p_thickness, p_color);
+		},
+		"DrawPolyline", [](UI::CDrawing& p_this, const sol::table& p_points, float p_thickness, const FVector4& p_color, sol::optional<bool> p_closed)
+		{
+			// A point is a Vector2, or a table with x, y and its own width w
+			std::vector<UI::CDrawing::PolylinePoint> points;
+			const size_t count = p_points.size();
+			points.reserve(count);
+
+			for (size_t index = 1; index <= count; ++index)
+			{
+				const sol::object point = p_points[index];
+
+				if (point.is<FVector2>())
+				{
+					points.push_back({ point.as<FVector2>(), 0.0f });
+				}
+				else if (point.get_type() == sol::type::table)
+				{
+					const sol::table fields = point.as<sol::table>();
+					const sol::optional<float> x = fields["x"];
+					const sol::optional<float> y = fields["y"];
+					if (!x || !y)
+					{
+						throw sol::error("Drawing:DrawPolyline: point " + std::to_string(index) + " has no x or no y");
+					}
+					points.push_back({ { *x, *y }, fields.get_or("w", 0.0f) });
+				}
+				else
+				{
+					throw sol::error("Drawing:DrawPolyline: point " + std::to_string(index) + " is a Vector2, or a table with x, y and w");
+				}
+			}
+
+			p_this.DrawPolyline(points, p_thickness, p_color, p_closed.value_or(false));
+		},
+		"DrawCircle", [](UI::CDrawing& p_this, float p_x, float p_y, float p_radius, const FVector4& p_color, sol::optional<int> p_segments)
+		{
+			p_this.DrawCircle({ p_x, p_y }, p_radius, p_color, p_segments.value_or(0));
+		},
+		"DrawRoundedRect", [](UI::CDrawing& p_this, float p_x, float p_y, float p_width, float p_height, float p_radius, const FVector4& p_color)
+		{
+			p_this.DrawRoundedRect({ p_x, p_y }, { p_width, p_height }, p_radius, p_color);
+		},
+		"GetShapeCount", [](UI::CDrawing& p_this) { return static_cast<int>(p_this.GetShapeCount()); }
+	);
+
 	p_luaState.new_usertype<UI::CImage>("Image",
 		sol::base_classes, sol::bases<AComponent>(),
 		"GetTexture", &UI::CImage::GetTexture,
@@ -1344,6 +1410,11 @@ void BindLuaComponents(sol::state& p_luaState)
 		},
 		"SetPitchVariation", &CAudioSource::SetPitchVariation,
 		"GetPitchVariation", &CAudioSource::GetPitchVariation,
+		"SetDopplerFactor", &CAudioSource::SetDopplerFactor,
+		"GetDopplerFactor", &CAudioSource::GetDopplerFactor,
+		"SetDistanceDelay", &CAudioSource::SetDistanceDelay,
+		"HasDistanceDelay", &CAudioSource::HasDistanceDelay,
+		"GetVelocity", [](CAudioSource& p_this) { return p_this.GetVelocity(); },
 		"SetAttenuationModel", &CAudioSource::SetAttenuationModel,
 		"GetAttenuationModel", &CAudioSource::GetAttenuationModel,
 		"SetRolloff", &CAudioSource::SetRolloff,
@@ -2121,7 +2192,7 @@ void BindLuaComponents(sol::state& p_luaState)
 	OvCore::Scripting::MarkComponentUsertypes<
 		AComponent, CTransform, CModelRenderer, CMaterialRenderer, CBoneAttachment, CSkinnedMeshRenderer,
 		CPhysicalObject, CPhysicalBox, CPhysicalSphere, CPhysicalCapsule, CPhysicalHeightField, CPhysicalMesh, CCharacterController,
-		CCamera, UI::CCanvas, UI::CImage, UI::CLayoutGroup, UI::CHorizontalLayout, UI::CVerticalLayout, UI::CText,
+		CCamera, UI::CCanvas, UI::CDrawing, UI::CImage, UI::CLayoutGroup, UI::CHorizontalLayout, UI::CVerticalLayout, UI::CText,
 		CLight, CPointLight, CSpotLight, CAmbientBoxLight, CAmbientSphereLight, CDirectionalLight,
 		CAudioSource, CAudioListener, CPostProcessStack, CReflectionProbe, CParticleSystem, CLookAt, CSpringBones, CAnimator,
 		CTerrain, CVegetation

@@ -41,6 +41,29 @@ Lost's first version: Overload 1.9 and the changes below.
   library uses them: its canvas and camera arithmetic is the engine's, a controller follows the main camera, `SetZPos`
   re-attaches nothing, `DLabel:GetTextSize` and `SizeToContents`, and a `DTextEntry` caret drawn between the
   characters and put under a click. The Lua API is now 1.29. See [Docs/Rendering.md](Docs/Rendering.md).
+- **Material properties from Lua**: `Material:Get` and `Set` read and write a material's uniforms (booleans, numbers,
+  vectors, matrices), `HasProperty` and `GetPath`, for every renderer drawing with it; in the editor, the values the
+  game's scripts changed come back when it stops. `Material()` still makes an asset reference. The Lua API is now 1.30.
+  See [Docs/Rendering.md](Docs/Rendering.md).
+- **Moving sounds**: the audio engine measures how fast each source and the listener move, frame after frame
+  (`AudioSource:GetVelocity`), and a sound in the world is heard higher coming closer and lower going away, as much as
+  its source's `SetDopplerFactor` says (1 by default, as in the air). A jump faster than sound is no movement. A far
+  sound can start as late as it takes to come (`SetDistanceDelay`, at 343 metres a second); `Audio.PlayOneShot` takes
+  `dopplerFactor` and `distanceDelay`. Both are an audio source's `doppler_factor` and `distance_delay` in a file and
+  in the inspector. In C++, `OvAudio::Data::Motion`, `AudioEngine::GetListenerVelocity` and `GetTravelTime`.
+- **Effects on the buses**: `Audio.SetEffect(bus, effect, options)` puts a low pass, a high pass, an echo or a reverb
+  (`AudioEffect`) on a bus, or on the Master for every sound; set again, it changes as the sounds play. `GetEffect`
+  and `RemoveEffect`; stopping a game in the editor takes them all off. In C++, `AudioEngine::SetEffect` and
+  `OvAudio::Settings::AudioEffectSettings`.
+- **Long sounds streamed**: a sound of 30 seconds or more keeps its file's bytes and decodes them as it plays, rather
+  than taking its whole decoded length in memory (about 21 MB a minute). `Sound:GetLength`, `IsStreamed` and
+  `GetPath`; `Sound()` still makes an asset reference. The Lua API is now 1.31. See [Docs/Audio.md](Docs/Audio.md).
+- **UI drawing**: a `Drawing` component (`Actor:AddDrawing()`) draws rectangles, gradients, outlines, lines,
+  polylines with their joints (mitred, or cut square across), circles and rounded rectangles on a UI element, in its
+  space from its top-left corner, each in its colour, above its image and below its text, clipped as they are. The
+  shapes stay until `Clear()`; they are not saved. The UI library's `Panel:GetDrawing()` gives a panel's, for its
+  `Paint`, and `DPolyline` draws its line with it: its joints filled, a translucent colour the same all along. The Lua
+  API is now 1.32. See [Docs/Rendering.md](Docs/Rendering.md).
 - **Faster `Resources.CreateModel`**: its arrays are read through Lua's C API, twice as fast for a large mesh.
 - **Sleeping bodies**: a dynamic or kinematic body left at rest sleeps and costs nothing until something wakes it: a
   force, an impulse, a velocity, a move, a body moved, added or removed around it, a change of layer, of trigger or of
@@ -352,7 +375,7 @@ Lost's first version: Overload 1.9 and the changes below.
 - **A material's values from Lua**: `Resources.GetMaterial` returns a `MaterialData`, whose `SetFloat` and `SetVector`
   change a value for every renderer drawing with the material, and `GetFloat` and `Has` read it. A value is only set on
   a property the material has, of the same type (a `Vector3` also fills a `vec4`'s xyz); `false` otherwise. The Lua
-  API is now 1.30, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
+  API is now 1.33, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
 
 ### Changed
 
@@ -400,6 +423,10 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Unreadable properties are reported**: a property written in a file with an unknown type (`type="boolean"`) is
   logged as an error, and one whose type the script no longer declares as a warning. Both were ignored silently.
 
+- **A sound's data is any SoLoud sound**: `OvAudio::Resources::Sound::audioData` is a `SoLoud::AudioSource`, a
+  `WavStream` for a long sound and a `Wav` otherwise; its length is `Sound::GetLength()`. `AudioSource::Update` takes
+  the frame's step, from which it measures its velocity.
+
 ### Removed
 
 - Bullet3, replaced by Jolt Physics.
@@ -409,6 +436,11 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **SoLoud's Doppler effect turned the right way round**: it lowered the pitch of a sound coming closer and raised
+  that of one going away, and its divisor could reach zero. Unheard until now, every velocity being zero; each speed is
+  now held within half the speed of sound, the pitch within three times its own.
+- **Seeking a streamed sound**: SoLoud took every stream for an OGG when it sought in it, and handed stb_vorbis a WAV's,
+  a FLAC's or an MP3's decoder. Each type now seeks in its own decoder.
 - **A minimized game or editor no longer keeps the processor busy**: nothing drawn, no buffer swap paced the loop.
   The game now waits the rest of a frame at 60 frames a second, going on unseen; the editor stops drawing its views
   and panels, a game playing in it going on too.

@@ -38,6 +38,7 @@
 #include <OvCore/ECS/Components/CSpotLight.h>
 #include <OvCore/ECS/Components/UI/CCanvas.h>
 #include <OvCore/ECS/Components/UI/CHorizontalLayout.h>
+#include <OvCore/ECS/Components/UI/CDrawing.h>
 #include <OvCore/ECS/Components/UI/CImage.h>
 #include <OvCore/ECS/Components/UI/CLayoutGroup.h>
 #include <OvCore/ECS/Components/UI/CText.h>
@@ -758,6 +759,7 @@ void OvCore::ECS::Actor::OnDeserialize(tinyxml2::XMLDocument & p_doc, tinyxml2::
 				else if (IsType<CBoneAttachment>(componentType)) component = &AddComponent<CBoneAttachment>();
 				else if (IsType<UI::CCanvas>(componentType)) component = &AddComponent<UI::CCanvas>();
 				else if (IsType<UI::CHorizontalLayout>(componentType)) component = &AddComponent<UI::CHorizontalLayout>();
+				else if (IsType<UI::CDrawing>(componentType)) component = &AddComponent<UI::CDrawing>();
 				else if (IsType<UI::CImage>(componentType)) component = &AddComponent<UI::CImage>();
 				else if (IsType<UI::CLayoutGroup>(componentType)) component = &AddComponent<UI::CLayoutGroup>();
 				else if (IsType<UI::CText>(componentType)) component = &AddComponent<UI::CText>();
