@@ -19,10 +19,9 @@ function Resources.GetShader(path) end
 ---@return Texture|nil
 function Resources.GetTexture(path) end
 
---- Loads (If not already loaded) and returns the Material identified by the given path, whose values a script can set.
---- Returns nil on failure
+--- Loads (If not already loaded) and returns the Material identified by the given path. Returns nil on failure
 ---@param path string
----@return MaterialData|nil
+---@return Material|nil
 function Resources.GetMaterial(path) end
 
 --- Loads (If not already loaded) and returns the Sound identified by the given path. Returns nil on failure

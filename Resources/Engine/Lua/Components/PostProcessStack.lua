@@ -58,7 +58,7 @@ function PostProcessStack:SetWorldSettings(settings) end
 
 --- Returns the material in a custom effect slot (1 to GetCustomEffectCount()), or nil
 ---@param index integer
----@return MaterialData?
+---@return Material?
 function PostProcessStack:GetCustomEffect(index) end
 
 --- Puts a material in a custom effect slot (1 to GetCustomEffectCount()), or empties it with nil. The custom effects

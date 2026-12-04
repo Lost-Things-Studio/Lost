@@ -371,11 +371,7 @@ Lost's first version: Overload 1.9 and the changes below.
   weather and daylight (`WorldSettings`: `WindStrength`, `WindSway`, `WindTravel`, `Wetness`, `Daylight`, `Snow`,
   `Flash`, `Night`), which the engine buffer carries to every shader as `ubo_Weather` and `ubo_Sky`. They are not
   saved with the scene: a script sets them. Without a stack, the defaults (a light breeze, dry, by day, no snow). The
-  shader API is now 1.3. See [Docs/Shaders.md](Docs/Shaders.md#the-world).
-- **A material's values from Lua**: `Resources.GetMaterial` returns a `MaterialData`, whose `SetFloat` and `SetVector`
-  change a value for every renderer drawing with the material, and `GetFloat` and `Has` read it. A value is only set on
-  a property the material has, of the same type (a `Vector3` also fills a `vec4`'s xyz); `false` otherwise. The Lua
-  API is now 1.33, with the world values. See [Docs/Rendering.md](Docs/Rendering.md#the-post-process-stack).
+  Lua API is now 1.33 and the shader API 1.3. See [Docs/Shaders.md](Docs/Shaders.md#the-world).
 
 ### Changed
 

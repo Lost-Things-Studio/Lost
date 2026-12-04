@@ -1,5 +1,5 @@
 // The world's values as a colour: an unlit surface tinted by what a script set on the post process stack
-// (ubo_Weather, ubo_Sky) and by the material's own values of each kind, which the World check sets from Lua
+// (ubo_Weather, ubo_Sky) and by the material's own values of each kind
 
 #shader vertex
 #version 450 core
