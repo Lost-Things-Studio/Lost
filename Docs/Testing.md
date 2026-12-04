@@ -140,6 +140,7 @@ default language, whatever the machine's.
 | `InputConsumption` | Consuming from Lua with no device held: the calls and their refusals, the reads that see what is consumed, the keyboard captured from an `Events.AddUpdate` callback before the Behaviours, across frames |
 | `Interpolation` | Two boxes falling side by side, one interpolated from the scene file: the same physics in the fixed update, the interpolated one between its last two steps on every frame, a teleport from a script |
 | `Character` | A character controller read from the scene file lands and stands, walks through a body of a layer it ignores and through a trigger, climbs a step, is stopped by a wall, jumps and lands, takes an impulse |
+| `World` | The world's values: a post process stack's `WorldSettings` and their defaults, a copy that changes nothing until it is set, the values read back; a cube drawn with a shader that reads `ubo_Weather` and `ubo_Sky` |
 
 A new check is a scene of `Tests/GameChecks/Assets/Scenes`, named after it, whose Behaviour uses
 `Scripts/Checks/Check.lua`:

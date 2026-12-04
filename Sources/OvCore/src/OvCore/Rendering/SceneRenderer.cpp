@@ -315,6 +315,21 @@ namespace
 
 		return {};
 	}
+
+	OvCore::Rendering::WorldSettings FindWorldSettings(const OvCore::SceneSystem::Scene& p_scene)
+	{
+		// The world's weather and daylight belong to the scene's first active post process stack, as its fog does
+		const auto& facs = p_scene.GetFastAccessComponents();
+		for (auto postProcessStack : facs.postProcessStacks)
+		{
+			if (postProcessStack && postProcessStack->owner.IsActive())
+			{
+				return postProcessStack->GetWorldSettings();
+			}
+		}
+
+		return {};
+	}
 }
 
 OvCore::Rendering::SceneRenderer::SceneRenderer(OvRendering::Context::Driver& p_driver, bool p_stencilWrite)
@@ -411,6 +426,7 @@ void OvCore::Rendering::SceneRenderer::BeginFrame(const OvRendering::Data::Frame
 	}
 
 	GetFeature<EngineBufferRenderFeature>().SetFog(FindFogSettings(sceneDescriptor.scene));
+	GetFeature<EngineBufferRenderFeature>().SetWorld(FindWorldSettings(sceneDescriptor.scene));
 
 	// In the editor, the scene view draws with its own camera: the reports of the drawing follow the game's camera
 	auto* mainCamera = sceneDescriptor.scene.FindMainCamera();

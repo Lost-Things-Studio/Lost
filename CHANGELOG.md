@@ -367,6 +367,11 @@ Lost's first version: Overload 1.9 and the changes below.
   again; its file is left out. **Packages** in Project Settings > Build (`build_packages`) turns them off, for folders
   as before. `OvEditor --build <project> <folder> [--type <type>]` builds a game without a window, and
   `Tests/run_game_checks.sh --built` runs the checks in a game the editor builds. See `Docs/Building.md`.
+- **World values for every shader**: `PostProcessStack:GetWorldSettings` and `SetWorldSettings` hold the world's
+  weather and daylight (`WorldSettings`: `WindStrength`, `WindSway`, `WindTravel`, `Wetness`, `Daylight`, `Snow`,
+  `Flash`, `Night`), which the engine buffer carries to every shader as `ubo_Weather` and `ubo_Sky`. They are not
+  saved with the scene: a script sets them. Without a stack, the defaults (a light breeze, dry, by day, no snow). The
+  Lua API is now 1.33 and the shader API 1.3. See [Docs/Shaders.md](Docs/Shaders.md#the-world).
 
 ### Changed
 
@@ -441,6 +446,9 @@ Lost's first version: Overload 1.9 and the changes below.
   it after it was gone.
 - **The frame info counts the primitives of each draw's mode**: triangles, strips, fans, lines and points, and a mesh
   without indices by its vertices. Before, every draw counted its indices by threes.
+- **A low sun's shadows reach all round the camera**: a directional light whose shadows follow the camera now draws
+  them in a box centred on the camera, standing back from it along the light. The box stood above the camera, so the
+  lower the sun, the more the shadows on its side were cut short.
 - **Destroyed actors are freed in a built game**: `OvGame` collects them at the end of each frame, as the editor did.
 - **A game window larger than the screen is reduced**: halved until it fits the work area, as the warning says.
   Before, the warning gave the project's size and the window kept it.

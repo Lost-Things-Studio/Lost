@@ -14,6 +14,7 @@
 #include <OvMaths/FVector4.h>
 #include <OvCore/Rendering/FogSettings.h>
 #include <OvCore/Rendering/InstancingDrawableDescriptor.h>
+#include <OvCore/Rendering/WorldSettings.h>
 #include <OvRendering/Features/ARenderFeature.h>
 #include <OvRendering/Entities/Camera.h>
 #include <OvRendering/Utils/StreamingBuffer.h>
@@ -57,6 +58,12 @@ namespace OvCore::Rendering
 		* @param p_settings
 		*/
 		void SetFog(const FogSettings& p_settings);
+
+		/**
+		* Defines the world's weather and daylight of the next draws, exposed to shaders as ubo_Weather and ubo_Sky
+		* @param p_settings
+		*/
+		void SetWorld(const WorldSettings& p_settings);
 
 	protected:
 		virtual void OnBeginFrame(const OvRendering::Data::FrameDescriptor& p_frameDescriptor) override;
@@ -105,7 +112,9 @@ namespace OvCore::Rendering
 			OvMaths::FVector4 fogColor; // w: 1 while the fog is on
 			float gameTime;
 			int32_t instanceCount; // Instances of the current instanced draw, 0 for any other draw
-			float padding[2]; // std140 rounds the block up to a multiple of 16 bytes
+			float padding[2]; // std140 aligns the next vec4 on 16 bytes
+			OvMaths::FVector4 weather; // x wind strength, y sway clock, z gust clock, w wetness (see WorldSettings)
+			OvMaths::FVector4 sky; // x daylight, y snow, z flash, w night (see WorldSettings)
 		};
 
 		std::chrono::high_resolution_clock::time_point m_startTime;
