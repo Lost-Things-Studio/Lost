@@ -66,7 +66,8 @@ void OvAudio::Entities::AudioSource::Replay()
 		const double position = backend.getStreamPosition(handle);
 		const float speed = backend.getRelativePlaySpeed(handle);
 
-		Play(*m_sound);
+		// Where it was, not as late as from where it is
+		PlayVoice(*m_sound, false);
 
 		if (HasSound())
 		{
@@ -117,6 +118,44 @@ void OvAudio::Entities::AudioSource::SetPitchVariation(float p_variation)
 float OvAudio::Entities::AudioSource::GetPitchVariation() const
 {
 	return m_pitchVariation;
+}
+
+void OvAudio::Entities::AudioSource::SetDopplerFactor(float p_factor)
+{
+	m_dopplerFactor = std::isfinite(p_factor) ? std::max(p_factor, 0.0f) : 1.0f;
+
+	if (HasSound())
+	{
+		m_instance->SetDopplerFactor(m_dopplerFactor);
+	}
+
+	for (const auto& oneShot : m_oneShots)
+	{
+		if (oneShot->IsValid())
+		{
+			oneShot->SetDopplerFactor(m_dopplerFactor);
+		}
+	}
+}
+
+void OvAudio::Entities::AudioSource::SetDistanceDelay(bool p_delayed)
+{
+	m_distanceDelay = p_delayed;
+}
+
+float OvAudio::Entities::AudioSource::GetDopplerFactor() const
+{
+	return m_dopplerFactor;
+}
+
+bool OvAudio::Entities::AudioSource::HasDistanceDelay() const
+{
+	return m_distanceDelay;
+}
+
+const OvMaths::FVector3& OvAudio::Entities::AudioSource::GetVelocity() const
+{
+	return m_motion.GetVelocity();
 }
 
 void OvAudio::Entities::AudioSource::SetAttenuationThreshold(float p_distance)
@@ -254,6 +293,11 @@ float OvAudio::Entities::AudioSource::GetPitch() const
 
 void OvAudio::Entities::AudioSource::Play(const Resources::Sound& p_sound)
 {
+	PlayVoice(p_sound, m_distanceDelay);
+}
+
+void OvAudio::Entities::AudioSource::PlayVoice(const Resources::Sound& p_sound, bool p_delayed)
+{
 	// The sound before goes, the ones played once stay
 	if (HasSound())
 	{
@@ -262,10 +306,12 @@ void OvAudio::Entities::AudioSource::Play(const Resources::Sound& p_sound)
 
 	if (m_spatial)
 	{
+		const auto& position = m_transform->GetWorldPosition();
+
 		m_instance = m_engine.Play3D(
 			p_sound,
-			m_transform->GetWorldPosition(),
-			OvMaths::FVector3::Zero, // TODO: Add support for non-zero velocity
+			position,
+			m_motion.GetVelocity(),
 			m_volume,
 			true,
 			m_bus
@@ -274,6 +320,12 @@ void OvAudio::Entities::AudioSource::Play(const Resources::Sound& p_sound)
 		if (m_instance)
 		{
 			m_instance->SetAttenuation(m_attenuation);
+			m_instance->SetDopplerFactor(m_dopplerFactor);
+
+			if (p_delayed)
+			{
+				m_instance->Delay(m_engine.GetTravelTime(position));
+			}
 
 			// Potentially expensive? But necessary so that the settings set above are applied.
 			// Otherwise some spatialized sounds may play without attenuation until the next update.
@@ -305,6 +357,9 @@ void OvAudio::Entities::AudioSource::PlayOneShot(const Resources::Sound& p_sound
 	settings.pitchVariation = m_pitchVariation;
 	settings.bus = m_bus;
 	settings.attenuation = m_attenuation;
+	settings.velocity = m_motion.GetVelocity();
+	settings.dopplerFactor = m_dopplerFactor;
+	settings.distanceDelay = m_distanceDelay;
 
 	if (auto instance = m_engine.PlayOneShot(p_sound, settings); instance && instance->IsValid())
 	{
@@ -362,20 +417,21 @@ void OvAudio::Entities::AudioSource::Stop()
 	m_oneShots.clear();
 }
 
-void OvAudio::Entities::AudioSource::Update()
+void OvAudio::Entities::AudioSource::Update(float p_deltaTime)
 {
 	std::erase_if(m_oneShots, [](const auto& p_oneShot) { return !p_oneShot->IsValid(); });
 
-	// Its sounds in the world follow it, those played once included
+	// Its sounds in the world follow it, those played once included, at the velocity it moves at
 	const auto& position = m_transform->GetWorldPosition();
+	const auto& velocity = m_motion.Track(position, p_deltaTime);
 
 	if (HasSound() && m_instance->IsSpatial())
 	{
-		m_instance->SetSpatialParameters(position, OvMaths::FVector3::Zero); // TODO: Add support for non-zero velocity
+		m_instance->SetSpatialParameters(position, velocity);
 	}
 
 	for (const auto& oneShot : m_oneShots)
 	{
-		oneShot->SetSpatialParameters(position, OvMaths::FVector3::Zero);
+		oneShot->SetSpatialParameters(position, velocity);
 	}
 }

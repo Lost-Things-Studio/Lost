@@ -111,7 +111,8 @@ OvEditor::Core::Context::Context(const std::filesystem::path& p_projectFolder) :
 		.textMaterialPath = ":Materials/Text.lomat",
 		.defaultFontPath = ":Fonts/Roboto-Regular.ttf",
 		.litImageMaterialPath = ":Materials/ImageLit.lomat",
-		.litTextMaterialPath = ":Materials/TextLit.lomat"
+		.litTextMaterialPath = ":Materials/TextLit.lomat",
+		.drawingMaterialPath = ":Materials/Drawing.lomat"
 	});
 
 	/* Settings */

@@ -23,6 +23,7 @@ namespace OvCore::ResourceManagement
 			std::string defaultFontPath;
 			std::string litImageMaterialPath; // Copied by a lit image under a world space canvas
 			std::string litTextMaterialPath; // Copied by a lit text under a world space canvas
+			std::string drawingMaterialPath; // Whose shader draws the shapes of a drawing (CDrawing)
 		};
 
 		/**

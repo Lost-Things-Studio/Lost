@@ -115,6 +115,34 @@ namespace OvCore::ECS::Components
 		void SetPitchVariation(float p_variation);
 
 		/**
+		* Sets how much its movement and the listener's change the pitch of its sound in the world (1 by default, as in
+		* the air, 0 for not at all)
+		* @param p_factor
+		*/
+		void SetDopplerFactor(float p_factor);
+
+		/**
+		* Sets whether its sounds in the world start as late as they take to come to the listener, at the speed of sound
+		* @param p_delayed
+		*/
+		void SetDistanceDelay(bool p_delayed);
+
+		/**
+		* Returns how much its movement and the listener's change the pitch of its sound in the world
+		*/
+		float GetDopplerFactor() const;
+
+		/**
+		* Returns whether its sounds in the world start as late as they take to come to the listener
+		*/
+		bool HasDistanceDelay() const;
+
+		/**
+		* Returns how fast it moves, in metres a second, as the audio engine measured it at its last update
+		*/
+		const OvMaths::FVector3& GetVelocity() const;
+
+		/**
 		* Returns how its sound in the world fades with the distance
 		*/
 		OvAudio::Settings::EAttenuationModel GetAttenuationModel() const;

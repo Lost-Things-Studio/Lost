@@ -10,12 +10,58 @@
 #include <ranges>
 
 #include <soloud.h>
+#include <soloud_biquadresonantfilter.h>
 #include <soloud_bus.h>
+#include <soloud_echofilter.h>
+#include <soloud_freeverbfilter.h>
 #include <soloud_wav.h>
 
 #include <OvAudio/Core/AudioEngine.h>
 #include <OvDebug/Assertion.h>
 #include <OvDebug/Logger.h>
+
+namespace
+{
+	using OvAudio::Settings::AudioEffectSettings;
+	using OvAudio::Settings::EAudioEffect;
+
+	/**
+	* The filter SoLoud plays an effect with, set up as the effect's settings say: what its parameters cannot change
+	* once it plays (its type, an echo's delay) is set here, the rest by AudioEngine::ApplyEffectParameters
+	*/
+	std::unique_ptr<SoLoud::Filter> MakeFilter(const AudioEffectSettings& p_settings)
+	{
+		switch (p_settings.type)
+		{
+		case EAudioEffect::LOW_PASS:
+		case EAudioEffect::HIGH_PASS:
+		{
+			auto filter = std::make_unique<SoLoud::BiquadResonantFilter>();
+			filter->setParams(
+				p_settings.type == EAudioEffect::LOW_PASS ? SoLoud::BiquadResonantFilter::LOWPASS : SoLoud::BiquadResonantFilter::HIGHPASS,
+				p_settings.frequency,
+				p_settings.resonance
+			);
+			return filter;
+		}
+
+		case EAudioEffect::ECHO:
+		{
+			// SoLoud refuses a decay of 0 here: the parameters set it after
+			auto filter = std::make_unique<SoLoud::EchoFilter>();
+			filter->setParams(p_settings.delay, std::max(p_settings.decay, 0.01f), p_settings.damping);
+			return filter;
+		}
+
+		default:
+		{
+			auto filter = std::make_unique<SoLoud::FreeverbFilter>();
+			filter->setParams(0.0f, std::max(p_settings.roomSize, 0.01f), p_settings.damping, std::max(p_settings.width, 0.01f));
+			return filter;
+		}
+		}
+	}
+}
 
 OvAudio::Core::AudioEngine::AudioEngine(EDriver p_driver)
 {
@@ -56,6 +102,7 @@ OvAudio::Core::AudioEngine::AudioEngine(EDriver p_driver)
 	}
 
 	m_backend->setMaxActiveVoiceCount(kMaxActiveVoices);
+	m_backend->set3dSoundSpeed(kSpeedOfSound);
 
 	// SoLoud's listener looks along -Z until told otherwise. The engine's looks along +Z, as a camera with no turn,
 	// from the start: a sound played before the first update begins on the side it is on
@@ -99,8 +146,10 @@ OvAudio::Core::AudioEngine::~AudioEngine()
 
 	if (IsValid())
 	{
-		// A bus stops itself as it goes, which needs the backend
+		// A bus stops itself as it goes, which needs the backend. Its effects' filters go after it, the Master's once
+		// taken off
 		m_oneShots.clear();
+		RemoveEffects();
 		m_buses.clear();
 		m_backend->deinit();
 	}
@@ -120,7 +169,7 @@ void OvAudio::Core::AudioEngine::Update(float p_deltaTime)
 
 	for (const auto& source : m_audioSources)
 	{
-		source.get().Update();
+		source.get().Update(p_deltaTime);
 	}
 
 	// The listener of the last listener created (if any) hears as its actor looks: along its forward, its up above, so
@@ -129,19 +178,31 @@ void OvAudio::Core::AudioEngine::Update(float p_deltaTime)
 
 	if (listener.has_value())
 	{
+		// Another listener's movement starts from still: going from one camera to the next is no movement
+		if (&listener.value() != m_trackedListener)
+		{
+			m_listenerMotion.Reset();
+			m_trackedListener = &listener.value();
+		}
+
 		const auto& transform = listener->GetTransform();
 		const auto& pos = transform.GetWorldPosition();
 		const auto at = transform.GetWorldForward();
 		const auto up = transform.GetWorldUp();
+		const auto& velocity = m_listenerMotion.Track(pos, p_deltaTime);
 		m_backend->set3dListenerPosition(pos.x, pos.y, pos.z);
 		m_backend->set3dListenerAt(at.x, at.y, at.z);
 		m_backend->set3dListenerUp(up.x, up.y, up.z);
+		m_backend->set3dListenerVelocity(velocity.x, velocity.y, velocity.z);
 	}
 	else
 	{
+		m_listenerMotion.Reset();
+		m_trackedListener = nullptr;
 		m_backend->set3dListenerPosition(0.0f, 0.0f, 0.0f);
 		m_backend->set3dListenerAt(0.0f, 0.0f, 1.0f);
 		m_backend->set3dListenerUp(0.0f, 1.0f, 0.0f);
+		m_backend->set3dListenerVelocity(0.0f, 0.0f, 0.0f);
 	}
 
 	m_backend->update3dAudio();
@@ -294,6 +355,22 @@ OvTools::Utils::OptRef<OvAudio::Entities::AudioListener> OvAudio::Core::AudioEng
 	return std::nullopt;
 }
 
+OvMaths::FVector3 OvAudio::Core::AudioEngine::GetListenerPosition() const
+{
+	const auto listener = FindMainListener();
+	return listener.has_value() ? listener->GetTransform().GetWorldPosition() : OvMaths::FVector3::Zero;
+}
+
+const OvMaths::FVector3& OvAudio::Core::AudioEngine::GetListenerVelocity() const
+{
+	return m_listenerMotion.GetVelocity();
+}
+
+float OvAudio::Core::AudioEngine::GetTravelTime(const OvMaths::FVector3& p_position) const
+{
+	return OvMaths::FVector3::Distance(p_position, GetListenerPosition()) / kSpeedOfSound;
+}
+
 bool OvAudio::Core::AudioEngine::IsNullDriver() const
 {
 	return IsValid() && m_nullDriver;
@@ -327,7 +404,7 @@ std::shared_ptr<OvAudio::Data::SoundInstance> OvAudio::Core::AudioEngine::PlayOn
 	const float volume = std::max(p_settings.volume, 0.0f);
 
 	auto instance = p_settings.position ?
-		Play3D(p_sound, *p_settings.position, OvMaths::FVector3::Zero, volume, true, p_settings.bus) :
+		Play3D(p_sound, *p_settings.position, p_settings.velocity, volume, true, p_settings.bus) :
 		Play2D(p_sound, p_settings.pan, volume, true, p_settings.bus);
 
 	if (!instance || !instance->IsValid())
@@ -343,12 +420,18 @@ std::shared_ptr<OvAudio::Data::SoundInstance> OvAudio::Core::AudioEngine::PlayOn
 	if (instance->IsSpatial())
 	{
 		instance->SetAttenuation(p_settings.attenuation);
+		instance->SetDopplerFactor(p_settings.dopplerFactor);
 		m_backend->update3dAudio();
 	}
 
 	// It may already have ended, too far to be heard
 	if (instance->IsValid())
 	{
+		if (p_settings.distanceDelay && p_settings.position)
+		{
+			instance->Delay(GetTravelTime(*p_settings.position));
+		}
+
 		instance->Play();
 		m_oneShots.push_back(instance);
 	}
@@ -396,6 +479,21 @@ void OvAudio::Core::AudioEngine::SetBuses(const std::vector<std::string>& p_name
 	for (const auto voice : m_busVoices)
 	{
 		m_backend->setVolume(voice, 1.0f);
+	}
+
+	// Other buses start without effects, as at a volume of 1: the Master keeps its own
+	m_effects.resize(1 + m_buses.size());
+	for (size_t index = 1; index < m_effects.size(); ++index)
+	{
+		for (size_t slot = 0; slot < kEffectTypes; ++slot)
+		{
+			if (m_effects[index].settings[slot])
+			{
+				AttachFilter(index, static_cast<unsigned int>(slot), nullptr);
+				m_effects[index].filters[slot].reset();
+				m_effects[index].settings[slot].reset();
+			}
+		}
 	}
 
 	m_busNames = std::move(names);
@@ -466,6 +564,147 @@ void OvAudio::Core::AudioEngine::ResetVolumes()
 	for (const auto voice : m_busVoices)
 	{
 		m_backend->setVolume(voice, 1.0f);
+	}
+}
+
+bool OvAudio::Core::AudioEngine::SetEffect(std::string_view p_bus, const Settings::AudioEffectSettings& p_settings)
+{
+	const auto index = FindEffectsIndex(p_bus);
+	if (!index)
+	{
+		return false;
+	}
+
+	const auto settings = p_settings.Sanitized();
+	const auto slot = static_cast<size_t>(settings.type);
+	auto& effects = m_effects[*index];
+	const auto& current = effects.settings[slot];
+
+	// A filter made afresh starts from silence, its reverb or its echoes gone: only a new effect takes one, and an echo
+	// whose delay changes, which sets how much it remembers
+	if (!current || (settings.type == Settings::EAudioEffect::ECHO && current->delay != settings.delay))
+	{
+		auto filter = MakeFilter(settings);
+		AttachFilter(*index, static_cast<unsigned int>(slot), filter.get());
+		effects.filters[slot] = std::move(filter); // The one before, taken off, goes
+	}
+
+	effects.settings[slot] = settings;
+	ApplyEffectParameters(*index, settings);
+	return true;
+}
+
+bool OvAudio::Core::AudioEngine::RemoveEffect(std::string_view p_bus, Settings::EAudioEffect p_type)
+{
+	const auto index = FindEffectsIndex(p_bus);
+	if (!index)
+	{
+		return false;
+	}
+
+	const auto slot = static_cast<size_t>(p_type);
+	auto& effects = m_effects[*index];
+
+	if (effects.settings[slot])
+	{
+		AttachFilter(*index, static_cast<unsigned int>(slot), nullptr);
+		effects.filters[slot].reset();
+		effects.settings[slot].reset();
+	}
+
+	return true;
+}
+
+std::optional<OvAudio::Settings::AudioEffectSettings> OvAudio::Core::AudioEngine::GetEffect(std::string_view p_bus, Settings::EAudioEffect p_type) const
+{
+	const auto index = FindEffectsIndex(p_bus);
+	return index ? m_effects[*index].settings[static_cast<size_t>(p_type)] : std::nullopt;
+}
+
+void OvAudio::Core::AudioEngine::RemoveEffects()
+{
+	for (size_t index = 0; index < m_effects.size(); ++index)
+	{
+		for (size_t slot = 0; slot < kEffectTypes; ++slot)
+		{
+			if (m_effects[index].settings[slot])
+			{
+				AttachFilter(index, static_cast<unsigned int>(slot), nullptr);
+				m_effects[index].filters[slot].reset();
+				m_effects[index].settings[slot].reset();
+			}
+		}
+	}
+}
+
+std::optional<size_t> OvAudio::Core::AudioEngine::FindEffectsIndex(std::string_view p_bus) const
+{
+	if (p_bus == kMasterBus)
+	{
+		return 0;
+	}
+
+	if (const auto found = std::ranges::find(m_busNames, p_bus); found != m_busNames.end())
+	{
+		return 1 + static_cast<size_t>(found - m_busNames.begin());
+	}
+
+	return std::nullopt;
+}
+
+void OvAudio::Core::AudioEngine::AttachFilter(size_t p_index, unsigned int p_slot, SoLoud::Filter* p_filter)
+{
+	if (!IsValid())
+	{
+		return;
+	}
+
+	// The Master's effects are SoLoud's global filters; a bus's, the filters of the voice that plays it
+	if (p_index == 0)
+	{
+		m_backend->setGlobalFilter(p_slot, p_filter);
+	}
+	else
+	{
+		m_buses[p_index - 1]->setFilter(p_slot, p_filter);
+	}
+}
+
+void OvAudio::Core::AudioEngine::ApplyEffectParameters(size_t p_index, const Settings::AudioEffectSettings& p_settings)
+{
+	if (!IsValid())
+	{
+		return;
+	}
+
+	// Handle 0 is the Master's: SoLoud's global filters
+	const auto handle = p_index == 0 ? 0 : m_busVoices[p_index - 1];
+	const auto slot = static_cast<unsigned int>(p_settings.type);
+	const auto set = [&](unsigned int p_parameter, float p_value) { m_backend->setFilterParameter(handle, slot, p_parameter, p_value); };
+
+	switch (p_settings.type)
+	{
+	case Settings::EAudioEffect::LOW_PASS:
+	case Settings::EAudioEffect::HIGH_PASS:
+		set(SoLoud::BiquadResonantFilter::WET, p_settings.wet);
+		set(SoLoud::BiquadResonantFilter::FREQUENCY, p_settings.frequency);
+		set(SoLoud::BiquadResonantFilter::RESONANCE, p_settings.resonance);
+		break;
+
+	case Settings::EAudioEffect::ECHO:
+		set(SoLoud::EchoFilter::WET, p_settings.wet);
+		set(SoLoud::EchoFilter::DECAY, p_settings.decay);
+		set(SoLoud::EchoFilter::FILTER, p_settings.damping);
+		break;
+
+	case Settings::EAudioEffect::REVERB:
+		// SoLoud's reverb starts fully wet, whatever its filter says: every parameter is set
+		set(SoLoud::FreeverbFilter::WET, p_settings.wet);
+		set(SoLoud::FreeverbFilter::FREEZE, 0.0f);
+		set(SoLoud::FreeverbFilter::ROOMSIZE, p_settings.roomSize);
+		set(SoLoud::FreeverbFilter::DAMP, p_settings.damping);
+		set(SoLoud::FreeverbFilter::WIDTH, p_settings.width);
+		break;
 	}
 }
 
@@ -565,4 +804,11 @@ void OvAudio::Core::AudioEngine::Unconsider(OvAudio::Entities::AudioListener & p
 
 	if (found != m_audioListeners.end())
 		m_audioListeners.erase(found);
+
+	// Another listener made where this one was is not taken for it
+	if (m_trackedListener == std::addressof(p_audioListener))
+	{
+		m_trackedListener = nullptr;
+		m_listenerMotion.Reset();
+	}
 }

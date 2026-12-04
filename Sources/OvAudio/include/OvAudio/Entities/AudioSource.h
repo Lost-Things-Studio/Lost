@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include <OvAudio/Data/Motion.h>
 #include <OvAudio/Data/SoundHandle.h>
 #include <OvAudio/Data/SoundInstance.h>
 #include <OvAudio/Resources/Sound.h>
@@ -143,6 +144,35 @@ namespace OvAudio::Entities
 		void SetPitchVariation(float p_variation);
 
 		/**
+		* Sets how much its movement and the listener's change the pitch of its sound in the world (the Doppler effect):
+		* 1 by default, as in the air, 0 for not at all (not below 0). It takes effect on the sounds playing
+		* @param p_factor
+		*/
+		void SetDopplerFactor(float p_factor);
+
+		/**
+		* Sets whether its sounds in the world start as late as they take to come from it to the listener, at the speed
+		* of sound (about 3 seconds a kilometre): a far thunder heard after its lightning. Off by default
+		* @param p_delayed
+		*/
+		void SetDistanceDelay(bool p_delayed);
+
+		/**
+		* Returns how much its movement and the listener's change the pitch of its sound in the world
+		*/
+		float GetDopplerFactor() const;
+
+		/**
+		* Returns whether its sounds in the world start as late as they take to come to the listener
+		*/
+		bool HasDistanceDelay() const;
+
+		/**
+		* Returns how fast it moves, in metres a second, as the audio engine's last update measured it
+		*/
+		const OvMaths::FVector3& GetVelocity() const;
+
+		/**
 		* Returns how its sound in the world fades with the distance
 		*/
 		Settings::EAttenuationModel GetAttenuationModel() const;
@@ -232,15 +262,17 @@ namespace OvAudio::Entities
 		void Stop();
 
 		/**
-		* Update the audio source
+		* Follows its place: its sounds in the world move with it, at the velocity it moves at
+		* @param p_deltaTime (the frame's step, in seconds: 0 moves its sounds without counting it as a movement)
 		*/
-		void Update();
+		void Update(float p_deltaTime);
 
 	public:
 		static OvTools::Eventing::Event<AudioSource&> CreatedEvent;
 		static OvTools::Eventing::Event<AudioSource&> DestroyedEvent;
 
 	private:
+		void PlayVoice(const Resources::Sound& p_sound, bool p_delayed);
 		void Replay();
 		void ApplyAttenuation();
 
@@ -259,6 +291,9 @@ namespace OvAudio::Entities
 		float m_pitchVariation = 0.0f;
 		std::string m_bus; // Empty for the Master
 		Settings::AttenuationSettings m_attenuation;
+		float m_dopplerFactor = 1.0f;
+		bool m_distanceDelay = false;
+		Data::Motion m_motion;
 		std::vector<std::shared_ptr<Data::SoundInstance>> m_oneShots;
 	};
 }

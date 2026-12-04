@@ -103,6 +103,28 @@ function AudioSource:SetPitchVariation(variation) end
 ---@return number
 function AudioSource:GetPitchVariation() end
 
+--- Sets how much the source's movement and the listener's change the pitch of its sound in the world, the Doppler
+--- effect: 1 by default, as in the air, 0 for not at all. It takes effect on the sounds playing
+---@param factor number
+function AudioSource:SetDopplerFactor(factor) end
+
+--- Returns how much the source's movement and the listener's change the pitch of its sound in the world
+---@return number
+function AudioSource:GetDopplerFactor() end
+
+--- Sets whether the source's sounds in the world start as late as they take to come to the listener, at 343 metres a
+--- second: a far thunder heard after its lightning (false by default)
+---@param delayed boolean
+function AudioSource:SetDistanceDelay(delayed) end
+
+--- Returns whether the source's sounds in the world start as late as they take to come to the listener
+---@return boolean
+function AudioSource:HasDistanceDelay() end
+
+--- Returns how fast the source moves, in metres a second, as the audio engine measured it at its last update
+---@return Vector3
+function AudioSource:GetVelocity() end
+
 --- Sets how the source's sound in the world fades with the distance (exponential by default)
 ---@param model AttenuationModel
 function AudioSource:SetAttenuationModel(model) end

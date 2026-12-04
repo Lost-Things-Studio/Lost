@@ -10,6 +10,20 @@
   measured from the actor's position, in every pass.
 - `SetVisibilityFlags` chooses the passes a renderer takes part in (geometry, shadows, reflections).
 
+## Material properties from Lua
+
+- `Resources.GetMaterial(path)` gives the material itself: `GetPath()`, `HasProperty(name)`, `Get(name)` and
+  `Set(name, value)` read and write its properties, the uniforms its shader declares. A value keeps its property's
+  kind: a boolean, a number (a whole number for an integer uniform), a `Vector2`, `Vector3` or `Vector4`, a `Matrix3`
+  or `Matrix4`. A texture is neither read nor set, and `Set` returns false with a warning for a value of another kind
+  or a name the material has no uniform of.
+- A change is the material's own: every renderer drawing with it sees it, as with a material edited in the editor.
+  For one renderer only, use its user matrix (above).
+- In the editor, the game draws with the editor's own materials: the properties its scripts changed get their values
+  back when the game stops (`OvCore::Resources::MaterialEdits`), as its time scale and volumes do. A material made at
+  run time, without a path, is not kept track of.
+- `Material()` still makes an empty asset reference, to declare a material property of a script.
+
 ## Levels of detail
 
 A `ModelRenderer` can stand lighter models for its own from a distance on, as a far rock or tree costs a few hundred
@@ -155,13 +169,48 @@ rules of a custom shader are in [Shaders](Shaders.md).
 - **A custom text shader** samples `u_FontAtlas` at the texture coordinates divided by
   `textureSize(u_FontAtlas, 0)`. They are in atlas pixels, which stay put when the atlas grows.
 
+## UI drawing
+
+A `Drawing` component (`Actor:AddDrawing()`) draws shapes on a UI element, from a script:
+
+```lua
+local drawing = self.owner:AddDrawing()
+drawing:Clear()
+drawing:DrawRoundedRect(0, 0, 200, 60, 12, Vector4.new(0.1, 0.1, 0.1, 0.8))
+drawing:DrawGradient(8, 8, 184 * health, 20, Vector4.new(0.8, 0.1, 0.1, 1), Vector4.new(0.4, 0, 0, 1), true)
+drawing:DrawOutline(8, 8, 184, 20, 2, Vector4.new(1, 1, 1, 1))
+drawing:DrawPolyline({ Vector2.new(10, 50), Vector2.new(60, 40), { x = 110, y = 50, w = 6 } }, 3, Vector4.new(1, 1, 0, 1))
+```
+
+- **Shapes**: `DrawRect`, `DrawGradient` (from top to bottom, or from left to right), `DrawOutline` (the border inside
+  a rectangle), `DrawLine` (square ends), `DrawPolyline` (through points, open or closed), `DrawCircle` and
+  `DrawRoundedRect`, each filled with a colour (`Vector4`, alpha included).
+- **Their space** is the element's: from its top-left corner, X right and Y down, in UI units, as a panel's
+  `Paint(width, height)` of the UI library sees it. They follow the element as it moves, turns and scales; built at its
+  size, they are not stretched when it changes, only placed.
+- **They stay until `Clear()`**: a panel draws them again when it changes, not at every frame. A script that draws at
+  every frame clears first. `GetShapeCount()` counts them; a shape too small to be seen (no width, no thickness) or
+  with a value that is not a number is not drawn, and not counted.
+- **A polyline's joints are filled**: mitred where the line turns, cut square across where the corner is narrower than
+  about 29 degrees, whose tip would reach past four times half the width. A point is a `Vector2`, or a table with `x`, `y`
+  and its own width `w`; the width goes from one point's to the next along the segment. A point at the place of the
+  one before is left out. A translucent line is the same all along, its mitred corners drawn once; only a corner cut
+  square across overlaps on its inner side.
+- **Drawn** above the element's `Image` and below its `Text`, clipped as they are (see below), in one draw call for all
+  of an element's shapes. Never lit: on a world space canvas, a drawing is drawn by the UI pass, over the lit elements.
+- **Not saved**: a drawing in a scene comes back empty, its scripts draw its shapes. Text at a position is a `Text`
+  element placed there (the UI library's `DLabel`).
+- **How it is drawn**: with a copy of the host's `:Materials/Drawing.lomat`
+  (`UIResourceRegistry::Definition::drawingMaterialPath`), whose shader `Drawing.lofx` takes each corner's colour from
+  its normal (red, green, blue) and its tangent's X (alpha), and clips as `Image.lofx` does.
+
 ## UI clipping
 
 - An element with `Transform:SetUIClipChildren(true)` ("Clip Children" in the inspector) hides what its descendants
   draw outside its rectangle. It is not clipped itself, and a canvas below it starts afresh.
 - **Clips inside clips**: upright elements of a canvas show what all their clips let through. A turned element, or one
   inside a turned clip, clips to its own rectangle: the innermost cuts.
-- The test is made by the `Image` and `Text` shaders, pixel by pixel, rather than by a scissor rectangle: it holds on a
+- The test is made by the `Image`, `Text` and `Drawing` shaders, pixel by pixel, rather than by a scissor rectangle: it holds on a
   world space canvas, on a turned element, and in the editor's views. A drawable entirely outside an upright clip is not
   drawn at all.
 - **A custom image or text shader** clips when it declares `uniform mat4 u_ClipMatrix` and `uniform bool

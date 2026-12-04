@@ -4,14 +4,16 @@ Features of the UI library that are missing or incomplete because the engine lac
 not just its Lua binding. Features that only need a binding are listed in
 [LuaExposureGaps.md](LuaExposureGaps.md).
 
-## 1. No immediate-mode drawing
+## 1. Drawing shapes (solved)
 
-- **Feature:** `Paint(width, height)` drawing arbitrary content, as with `surface.Draw*` in Garry's Mod.
-- **Missing primitive:** a UI drawing API (rectangles, outlines, lines, text at a position). UI rendering
-  is retained: only `Image` and `Text` components are drawn.
-- **Impact:** `Paint` is called when the visual state changes (size, hover, pressed, enabled, focus) and
-  configures the components of the panel. Custom shapes such as borders, rounded corners or gradients
-  can only be obtained through textures.
+- **Done:** a `Drawing` component draws rectangles, gradients, outlines, lines, polylines with their joints, circles
+  and rounded rectangles on an element, in the panel's own space (the engine's Docs/Rendering.md, "UI drawing").
+  `Panel:GetDrawing()` gives a panel's, added at the first call: a `Paint(width, height)` clears it and draws, as with
+  `surface.Draw*` in Garry's Mod. Borders, rounded corners and gradients no longer need textures.
+- **Done in the library:** `DPolyline` draws its line with its drawing, the joints filled and a translucent colour the
+  same all along. With a texture, which a drawing does not draw, it keeps its segment panels.
+- **Left as it is:** the shapes stay until cleared, and `Paint` still runs when the visual state changes rather than
+  at every frame. Text at a position is a `DLabel` placed there.
 
 ## 2. A zero size axis means "intrinsic size" (solved)
 

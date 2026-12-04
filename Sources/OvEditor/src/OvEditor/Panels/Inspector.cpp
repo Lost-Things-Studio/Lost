@@ -42,6 +42,7 @@
 #include <OvCore/ECS/Components/CTransform.h>
 #include <OvCore/ECS/Components/UI/CCanvas.h>
 #include <OvCore/ECS/Components/UI/CHorizontalLayout.h>
+#include <OvCore/ECS/Components/UI/CDrawing.h>
 #include <OvCore/ECS/Components/UI/CImage.h>
 #include <OvCore/ECS/Components/UI/CLayoutGroup.h>
 #include <OvCore/ECS/Components/UI/CText.h>
@@ -140,6 +141,7 @@ namespace
 		CreateComponentInfo<CTerrain>("Terrain"),
 		CreateComponentInfo<CVegetation>("Vegetation"),
 		CreateComponentInfo<UI::CCanvas>("Canvas"),
+		CreateComponentInfo<UI::CDrawing>("Drawing"),
 		CreateComponentInfo<UI::CHorizontalLayout>("Horizontal Layout"),
 		CreateComponentInfo<UI::CImage>("Image"),
 		CreateComponentInfo<UI::CText>("Text"),

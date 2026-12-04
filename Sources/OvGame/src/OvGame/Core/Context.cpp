@@ -76,7 +76,8 @@ OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 		.textMaterialPath = ":Materials/Text.lomat",
 		.defaultFontPath = ":Fonts/Roboto-Regular.ttf",
 		.litImageMaterialPath = ":Materials/ImageLit.lomat",
-		.litTextMaterialPath = ":Materials/TextLit.lomat"
+		.litTextMaterialPath = ":Materials/TextLit.lomat",
+		.drawingMaterialPath = ":Materials/Drawing.lomat"
 	});
 
 	/* Settings */

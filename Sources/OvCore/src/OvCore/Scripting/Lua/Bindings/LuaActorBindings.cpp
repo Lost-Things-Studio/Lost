@@ -42,6 +42,7 @@
 #include <OvCore/ECS/Components/CSpotLight.h>
 #include <OvCore/ECS/Components/UI/CCanvas.h>
 #include <OvCore/ECS/Components/UI/CHorizontalLayout.h>
+#include <OvCore/ECS/Components/UI/CDrawing.h>
 #include <OvCore/ECS/Components/UI/CImage.h>
 #include <OvCore/ECS/Components/UI/CLayoutGroup.h>
 #include <OvCore/ECS/Components/UI/CText.h>
@@ -200,6 +201,7 @@ void BindLuaActor(sol::state& p_luaState)
 		"GetSpringBones", [](ActorRef& r) { return r.Resolve().GetComponent<CSpringBones>(); },
 		"GetCanvas", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CCanvas>(); },
 		"GetHorizontalLayout", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CHorizontalLayout>(); },
+		"GetDrawing", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CDrawing>(); },
 		"GetImage", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CImage>(); },
 		"GetLayoutGroup", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CLayoutGroup>(); },
 		"GetText", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CText>(); },
@@ -269,6 +271,7 @@ void BindLuaActor(sol::state& p_luaState)
 		"AddSpringBones", [](ActorRef& r) -> CSpringBones& { return r.Resolve().AddComponent<CSpringBones>(); },
 		"AddCanvas", [](ActorRef& r) -> UI::CCanvas& { return r.Resolve().AddComponent<UI::CCanvas>(); },
 		"AddHorizontalLayout", [](ActorRef& r) -> UI::CHorizontalLayout& { return r.Resolve().AddComponent<UI::CHorizontalLayout>(); },
+		"AddDrawing", [](ActorRef& r) -> UI::CDrawing& { return r.Resolve().AddComponent<UI::CDrawing>(); },
 		"AddImage", [](ActorRef& r) -> UI::CImage& { return r.Resolve().AddComponent<UI::CImage>(); },
 		"AddLayoutGroup", [](ActorRef& r) -> UI::CLayoutGroup& { return r.Resolve().AddComponent<UI::CLayoutGroup>(); },
 		"AddText", [](ActorRef& r) -> UI::CText& { return r.Resolve().AddComponent<UI::CText>(); },
@@ -303,6 +306,7 @@ void BindLuaActor(sol::state& p_luaState)
 		"RemoveSpringBones", [](ActorRef& r) { return r.Resolve().RemoveComponent<CSpringBones>(); },
 		"RemoveCanvas", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CCanvas>(); },
 		"RemoveHorizontalLayout", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CHorizontalLayout>(); },
+		"RemoveDrawing", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CDrawing>(); },
 		"RemoveImage", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CImage>(); },
 		"RemoveLayoutGroup", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CLayoutGroup>(); },
 		"RemoveText", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CText>(); },

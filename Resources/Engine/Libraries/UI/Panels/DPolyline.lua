@@ -2,9 +2,10 @@ local Registry = Resources.GetScript(":Libraries/UI/Core/Registry.lua")
 
 Resources.GetScript(":Libraries/UI/Panels/Panel.lua")
 
---- Line through points local to the panel, drawn as rotated segments. The engine has no drawing API
---- (see Docs/EngineLimitations.md): each segment is a child panel with an Image, so joints are only
---- approximated and a translucent color shows where segments overlap.
+--- Line through points local to the panel, drawn with the panel's Drawing: its joints filled, mitred or cut square
+--- across, and a translucent color the same all along. With a texture, which a Drawing does not draw, each segment is
+--- a child panel with an Image, stretched along it: the joints are then only approximated, and a translucent color
+--- shows where segments overlap.
 ---@class DPolyline : Panel
 local DPolyline = {}
 
@@ -117,6 +118,8 @@ function DPolyline:SetColor(color)
 	for i = 1, #self.m_Segments do
 		self.m_Segments[i].m_Image:SetTint(color)
 	end
+
+	self:InvalidatePaint()
 end
 
 ---@return Vector4
@@ -124,7 +127,8 @@ function DPolyline:GetColor()
 	return self.m_Color
 end
 
---- Defines the texture of every segment, stretched along it
+--- Defines the texture of every segment, stretched along it. A line with a texture is drawn as segments, without
+--- its joints
 ---@param texture Texture|nil
 function DPolyline:SetTexture(texture)
 	self.m_Texture = texture
@@ -132,6 +136,8 @@ function DPolyline:SetTexture(texture)
 	for i = 1, #self.m_Segments do
 		self.m_Segments[i].m_Image:SetTexture(texture)
 	end
+
+	self:InvalidatePaint()
 end
 
 --- Connects the last point to the first one
@@ -169,8 +175,64 @@ function DPolyline:GetLength()
 	return length
 end
 
---- Rebuilds the segments from the points
+-- The points along the drawn fraction of the line, the last one cut where the fraction ends, its width taken between
+-- its ends'
+local function DrawnPath(self)
+	local points, count = self.m_Points, #self.m_Points
+	local segmentCount = self.m_Closed and count > 2 and count or count - 1
+	local remaining = self:GetLength() * self.m_Fraction
+	local path = { points[1] }
+
+	for i = 1, math.max(segmentCount, 0) do
+		if remaining <= 0 then
+			break
+		end
+
+		local a, b = points[i], points[i % count + 1]
+		local length = Distance(a, b)
+
+		if length > remaining then
+			local t = remaining / length
+			local widthA, widthB = a.w or self.m_Thickness, b.w or self.m_Thickness
+			b = { x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, w = widthA + (widthB - widthA) * t }
+		end
+
+		path[#path + 1] = b
+		remaining = remaining - length
+	end
+
+	return path
+end
+
+-- Draws the line with the panel's Drawing: one shape, its joints filled
+local function PaintDrawing(self)
+	local drawing = self:GetDrawing()
+	drawing:Clear()
+
+	if #self.m_Points < 2 or self.m_Fraction <= 0 then
+		return
+	end
+
+	-- A closed line drawn whole joins its last point to its first; a part of it is an open line
+	local closed = self.m_Closed and #self.m_Points > 2 and self.m_Fraction >= 1
+	drawing:DrawPolyline(DrawnPath(self), self.m_Thickness, self.m_Color, closed)
+end
+
+--- Draws the line: with the panel's Drawing, or as segments for a texture
 function DPolyline:Paint(width, height)
+	if not self.m_Texture then
+		for i = 1, #self.m_Segments do
+			self.m_Segments[i]:SetVisible(false)
+		end
+
+		PaintDrawing(self)
+		return
+	end
+
+	if self.m_Drawing then
+		self.m_Drawing:Clear()
+	end
+
 	local points = self.m_Points
 	local count = #points
 	local segmentCount = self.m_Closed and count > 2 and count or count - 1

@@ -18,6 +18,7 @@
 #include <OvCore/ECS/Components/CTerrain.h>
 #include <OvCore/ECS/Components/CVegetation.h>
 #include <OvCore/ECS/Components/UI/CCanvas.h>
+#include <OvCore/ECS/Components/UI/CDrawing.h>
 #include <OvCore/ECS/Components/UI/CImage.h>
 #include <OvCore/ECS/Components/UI/CText.h>
 #include <OvCore/Rendering/EngineDrawableDescriptor.h>
@@ -269,6 +270,61 @@ namespace
 		p_result.drawables.push_back(std::move(drawable));
 	}
 
+	void AppendDrawingDrawable(
+		OvCore::Rendering::FrameBuilder::ParsingResult& p_result,
+		OvCore::ECS::Components::UI::CDrawing& p_drawing,
+		const OvCore::Rendering::UIRenderingUtils::UIFrameResolver& p_uiFrameResolver,
+		const OvMaths::FMatrix4& p_uiProjectionMatrix,
+		const OvCore::Rendering::UIRenderingUtils::UIClip* p_clip,
+		int p_drawOrder
+	)
+	{
+		auto& owner = p_drawing.owner;
+
+		// The shapes are in the element's space at the size it is drawn: built at that size, they are not stretched
+		OvCore::Rendering::UIRenderingUtils::ResolvedUIElement resolvedElement;
+		if (!p_uiFrameResolver.ResolveElement(owner, resolvedElement))
+		{
+			return;
+		}
+
+		const auto size = resolvedElement.effectiveSize;
+		auto* mesh = p_drawing.GetMesh(size);
+		auto* material = p_drawing.GetMaterial();
+		if (!mesh || !material) return;
+
+		bool depthTested = false;
+		std::optional<OvCore::Rendering::UIRenderingUtils::ResolvedUIElement> element;
+
+		auto engineDescriptor = CreateUIDrawableDescriptor(
+			owner,
+			p_uiFrameResolver,
+			p_uiProjectionMatrix,
+			size,
+			depthTested,
+			element
+		);
+
+		OvRendering::Entities::Drawable drawable{
+			.mesh = *mesh,
+			.material = *material,
+			.stateMask = material->GenerateStateMask()
+		};
+
+		// Never lit: a drawing is drawn by the UI pass, over the lit elements of a world space canvas
+		drawable.AddDescriptor<SceneDrawableDescriptor>(CreateUISceneDescriptor(owner, p_drawOrder, false, element));
+		drawable.AddDescriptor<EngineDrawableDescriptor>(std::move(engineDescriptor));
+
+		if (!ApplyUIClip(*material, p_clip, element))
+		{
+			return;
+		}
+
+		drawable.stateMask.depthTest = drawable.stateMask.depthTest || depthTested;
+
+		p_result.drawables.push_back(std::move(drawable));
+	}
+
 	void AppendTextDrawable(
 		OvCore::Rendering::FrameBuilder::ParsingResult& p_result,
 		OvCore::ECS::Components::UI::CText& p_text,
@@ -369,6 +425,19 @@ namespace
 				AppendImageDrawable(
 					p_result,
 					*image,
+					p_uiFrameResolver,
+					p_uiProjectionMatrix,
+					p_clip,
+					p_drawOrder++
+				);
+			}
+
+			// Its drawing over its image, under its text
+			if (auto* drawing = p_actor.GetComponent<OvCore::ECS::Components::UI::CDrawing>())
+			{
+				AppendDrawingDrawable(
+					p_result,
+					*drawing,
 					p_uiFrameResolver,
 					p_uiProjectionMatrix,
 					p_clip,

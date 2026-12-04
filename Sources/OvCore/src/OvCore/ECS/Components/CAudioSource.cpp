@@ -101,6 +101,31 @@ void OvCore::ECS::Components::CAudioSource::SetPitchVariation(float p_variation)
 	m_audioSource.SetPitchVariation(p_variation);
 }
 
+void OvCore::ECS::Components::CAudioSource::SetDopplerFactor(float p_factor)
+{
+	m_audioSource.SetDopplerFactor(p_factor);
+}
+
+void OvCore::ECS::Components::CAudioSource::SetDistanceDelay(bool p_delayed)
+{
+	m_audioSource.SetDistanceDelay(p_delayed);
+}
+
+float OvCore::ECS::Components::CAudioSource::GetDopplerFactor() const
+{
+	return m_audioSource.GetDopplerFactor();
+}
+
+bool OvCore::ECS::Components::CAudioSource::HasDistanceDelay() const
+{
+	return m_audioSource.HasDistanceDelay();
+}
+
+const OvMaths::FVector3& OvCore::ECS::Components::CAudioSource::GetVelocity() const
+{
+	return m_audioSource.GetVelocity();
+}
+
 OvAudio::Settings::EAttenuationModel OvCore::ECS::Components::CAudioSource::GetAttenuationModel() const
 {
 	return m_audioSource.GetAttenuationModel();
@@ -218,6 +243,8 @@ void OvCore::ECS::Components::CAudioSource::OnSerialize(tinyxml2::XMLDocument& p
 	Serializer::SerializeInt(p_doc, p_node, "attenuation_model", static_cast<int>(GetAttenuationModel()));
 	Serializer::SerializeFloat(p_doc, p_node, "rolloff", GetRolloff());
 	Serializer::SerializeFloat(p_doc, p_node, "max_distance", GetMaxDistance());
+	Serializer::SerializeFloat(p_doc, p_node, "doppler_factor", GetDopplerFactor());
+	Serializer::SerializeBoolean(p_doc, p_node, "distance_delay", HasDistanceDelay());
 }
 
 void OvCore::ECS::Components::CAudioSource::OnDeserialize(tinyxml2::XMLDocument& p_doc, tinyxml2::XMLNode* p_node)
@@ -260,6 +287,15 @@ void OvCore::ECS::Components::CAudioSource::OnDeserialize(tinyxml2::XMLDocument&
 	float maxDistance = GetMaxDistance();
 	Serializer::DeserializeFloat(p_doc, p_node, "max_distance", maxDistance);
 	SetMaxDistance(maxDistance);
+
+	// Made before them: the Doppler effect as in the air, no delay
+	float dopplerFactor = GetDopplerFactor();
+	Serializer::DeserializeFloat(p_doc, p_node, "doppler_factor", dopplerFactor);
+	SetDopplerFactor(dopplerFactor);
+
+	bool distanceDelay = HasDistanceDelay();
+	Serializer::DeserializeBoolean(p_doc, p_node, "distance_delay", distanceDelay);
+	SetDistanceDelay(distanceDelay);
 }
 
 void OvCore::ECS::Components::CAudioSource::OnInspector(OvUI::Internal::WidgetContainer& p_root)
@@ -322,6 +358,8 @@ void OvCore::ECS::Components::CAudioSource::OnInspector(OvUI::Internal::WidgetCo
 	GUIDrawer::DrawScalar<float>(p_root, "Attenuation threshold", std::bind(&CAudioSource::GetAttenuationThreshold, this), std::bind(&CAudioSource::SetAttenuationThreshold, this, std::placeholders::_1), 0.5f, AttenuationSettings::kSmallestDistance, 100000.0f);
 	GUIDrawer::DrawScalar<float>(p_root, "Max distance", std::bind(&CAudioSource::GetMaxDistance, this), std::bind(&CAudioSource::SetMaxDistance, this, std::placeholders::_1), 0.5f, AttenuationSettings::kSmallestDistance, 100000.0f);
 	GUIDrawer::DrawScalar<float>(p_root, "Rolloff", std::bind(&CAudioSource::GetRolloff, this), std::bind(&CAudioSource::SetRolloff, this, std::placeholders::_1), 0.01f, 0.0f, 100.0f);
+	GUIDrawer::DrawScalar<float>(p_root, "Doppler factor", std::bind(&CAudioSource::GetDopplerFactor, this), std::bind(&CAudioSource::SetDopplerFactor, this, std::placeholders::_1), 0.01f, 0.0f, 10.0f);
+	GUIDrawer::DrawBoolean(p_root, "Distance delay", std::bind(&CAudioSource::HasDistanceDelay, this), std::bind(&CAudioSource::SetDistanceDelay, this, std::placeholders::_1));
 
 	// The model in use, from the source out to a little past its maximum distance
 	GUIDrawer::CreateTitle(p_root, "Spatial graph");

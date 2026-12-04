@@ -4,6 +4,7 @@
 * @licence: MIT
 */
 
+#include <OvCore/Resources/MaterialEdits.h>
 #include <OvCore/Input/GameInput.h>
 #include <algorithm>
 #include <cctype>
@@ -1370,9 +1371,13 @@ void OvEditor::Core::EditorActions::StopPlaying()
 			m_context.sceneManager.StoreCurrentSceneSourcePath(sceneSourcePath); // To bo able to save or reload the scene whereas the scene is loaded from memory (Supposed to have no path)
 		m_sceneBackup.reset();
 
-		// The sounds the game played once go with it, as its sources' did, and the volumes it set
+		// The sounds the game played once go with it, as its sources' did, and the volumes and effects it set
 		m_context.audioEngine->StopOneShots();
 		m_context.audioEngine->ResetVolumes();
+		m_context.audioEngine->RemoveEffects();
+
+		// The materials its scripts changed are the editor's own: their values come back (Material:Set)
+		OvCore::Resources::MaterialEdits::Restore(m_context.materialManager);
 
 		// A game stopped while paused leaves the audio suspended, and the next one would start without it. Its sounds
 		// went with its scene, so resuming now plays none of them again

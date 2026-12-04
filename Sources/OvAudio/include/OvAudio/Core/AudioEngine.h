@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -15,14 +16,17 @@
 #include <unordered_set>
 #include <vector>
 
+#include <OvAudio/Data/Motion.h>
 #include <OvAudio/Data/SoundHandle.h>
 #include <OvAudio/Settings/AttenuationSettings.h>
+#include <OvAudio/Settings/AudioEffectSettings.h>
 #include <OvAudio/Entities/AudioSource.h>
 #include <OvAudio/Entities/AudioListener.h>
 
 namespace SoLoud
 {
 	class Bus;
+	class Filter;
 	class Soloud;
 }
 
@@ -62,6 +66,18 @@ namespace OvAudio::Core
 		std::string bus;
 
 		Settings::AttenuationSettings attenuation;
+
+		/**
+		* In the world: its velocity, in metres a second, for the Doppler effect (a sound played once by a source moves
+		* with it), and how much the movement changes its pitch (1 as in the air, 0 not at all)
+		*/
+		OvMaths::FVector3 velocity = OvMaths::FVector3::Zero;
+		float dopplerFactor = 1.0f;
+
+		/**
+		* In the world: starts as late as the sound takes to come from its place to the listener, at the speed of sound
+		*/
+		bool distanceDelay = false;
 	};
 
 	/**
@@ -79,6 +95,8 @@ namespace OvAudio::Core
 		static constexpr uint32_t kMaxBuses = 8;
 		static constexpr std::string_view kMasterBus = "Master";
 		static constexpr float kMinPitch = 0.01f;
+		static constexpr float kSpeedOfSound = Data::Motion::kSpeedOfSound; // In metres a second
+		static constexpr size_t kEffectTypes = 4; // One of each EAudioEffect on a bus at most
 
 		/**
 		* Constructor of the AudioEngine
@@ -97,9 +115,9 @@ namespace OvAudio::Core
 		bool IsValid() const;
 
 		/**
-		* Update AudioSources and AudioListeners. On the null driver, also mixes the frame's step (a quarter of a second
-		* at most), so that the sounds keep step with the game: what a pause or an editor not playing leaves out of the
-		* game's time is left out of theirs
+		* Update AudioSources and AudioListeners: where they are, and how fast they move (for the Doppler effect). On the
+		* null driver, also mixes the frame's step (a quarter of a second at most), so that the sounds keep step with the
+		* game: what a pause or an editor not playing leaves out of the game's time is left out of theirs
 		* @param p_deltaTime (the frame's step, in seconds, unscaled by the game's time scale)
 		*/
 		void Update(float p_deltaTime);
@@ -211,6 +229,34 @@ namespace OvAudio::Core
 		void ResetVolumes();
 
 		/**
+		* Puts an effect on a bus, or on the Master for every sound. A bus holds one effect of each type at most, applied
+		* in the order of EAudioEffect: one set again takes its new settings at once, on the sounds playing too, without
+		* a break (but an echo whose delay changes, which starts again). Returns false for no such bus
+		* @param p_bus
+		* @param p_settings (sanitized)
+		*/
+		bool SetEffect(std::string_view p_bus, const Settings::AudioEffectSettings& p_settings);
+
+		/**
+		* Takes an effect off a bus, or off the Master. Returns false for no such bus
+		* @param p_bus
+		* @param p_type
+		*/
+		bool RemoveEffect(std::string_view p_bus, Settings::EAudioEffect p_type);
+
+		/**
+		* Returns the settings of an effect on a bus, or on the Master, if it has one
+		* @param p_bus
+		* @param p_type
+		*/
+		std::optional<Settings::AudioEffectSettings> GetEffect(std::string_view p_bus, Settings::EAudioEffect p_type) const;
+
+		/**
+		* Takes every effect off the buses and the Master (when a game in the editor stops)
+		*/
+		void RemoveEffects();
+
+		/**
 		* Returns a pitch drawn between p_pitch - p_variation and p_pitch + p_variation, never below kMinPitch
 		* @param p_pitch
 		* @param p_variation
@@ -228,6 +274,22 @@ namespace OvAudio::Core
 		* @param p_includeDisabled
 		*/
 		OvTools::Utils::OptRef<OvAudio::Entities::AudioListener> FindMainListener(bool p_includeDisabled = false) const;
+
+		/**
+		* Returns where the sounds in the world are heard from: the main listener's place, or the origin without one
+		*/
+		OvMaths::FVector3 GetListenerPosition() const;
+
+		/**
+		* Returns how fast the main listener moves, in metres a second, as the last update measured it
+		*/
+		const OvMaths::FVector3& GetListenerVelocity() const;
+
+		/**
+		* Returns how long a sound takes to come from this place to the listener, at the speed of sound, in seconds
+		* @param p_position
+		*/
+		float GetTravelTime(const OvMaths::FVector3& p_position) const;
 
 		/**
 		* Returns true if the sounds are played on the null driver: mixed by Update, then discarded
@@ -265,7 +327,19 @@ namespace OvAudio::Core
 		SoLoud::Soloud& GetBackend() const;
 
 	private:
+		/**
+		* The effects of the Master, then of each bus: the filters SoLoud plays them with, kept as long as they are on
+		*/
+		struct BusEffects
+		{
+			std::array<std::shared_ptr<SoLoud::Filter>, kEffectTypes> filters; // Shared: deleted as made, where SoLoud::Filter is known
+			std::array<std::optional<Settings::AudioEffectSettings>, kEffectTypes> settings;
+		};
+
 		SoLoud::Bus* FindBus(std::string_view p_bus);
+		std::optional<size_t> FindEffectsIndex(std::string_view p_bus) const;
+		void AttachFilter(size_t p_index, unsigned int p_slot, SoLoud::Filter* p_filter);
+		void ApplyEffectParameters(size_t p_index, const Settings::AudioEffectSettings& p_settings);
 		void Consider(Entities::AudioSource& p_audioSource);
 		void Consider(Entities::AudioListener& p_audioListener);
 
@@ -285,6 +359,9 @@ namespace OvAudio::Core
 		std::vector<std::unique_ptr<SoLoud::Bus>> m_buses; // Kept for the whole run, so that no sound is left on a lost bus
 		std::vector<Data::SoundHandle> m_busVoices;
 		std::vector<std::string> m_busNames;
+		std::vector<BusEffects> m_effects = std::vector<BusEffects>(1); // The Master's first
+		Data::Motion m_listenerMotion;
+		const Entities::AudioListener* m_trackedListener = nullptr; // Whose movement m_listenerMotion follows
 		std::unordered_set<std::string> m_warnedBuses;
 		std::mt19937 m_random{ std::random_device{}() };
 		std::vector<std::reference_wrapper<Entities::AudioListener>> m_audioListeners;

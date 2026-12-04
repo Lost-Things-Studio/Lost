@@ -4,9 +4,12 @@
 * @licence: MIT
 */
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <OvCore/Scripting/Lua/LuaComponentRef.h>
 
@@ -17,7 +20,9 @@
 namespace
 {
 	using OvAudio::Core::AudioEngine;
+	using OvAudio::Settings::AudioEffectSettings;
 	using OvAudio::Settings::EAttenuationModel;
+	using OvAudio::Settings::EAudioEffect;
 
 	AudioEngine& Engine()
 	{
@@ -86,6 +91,15 @@ namespace
 				}
 				settings.attenuation.model = static_cast<EAttenuationModel>(static_cast<int>(model));
 			}
+			else if (name == "distanceDelay")
+			{
+				if (value.get_type() != sol::type::boolean)
+				{
+					throw sol::error("Audio.PlayOneShot: 'distanceDelay' must be a boolean");
+				}
+				settings.distanceDelay = value.as<bool>();
+			}
+			else if (name == "dopplerFactor") settings.dopplerFactor = ReadNumber(kFunction, name, value);
 			else if (name == "volume") settings.volume = ReadNumber(kFunction, name, value);
 			else if (name == "pan") settings.pan = ReadNumber(kFunction, name, value);
 			else if (name == "pitch") settings.pitch = ReadNumber(kFunction, name, value);
@@ -96,10 +110,74 @@ namespace
 			else
 			{
 				throw sol::error(std::format(
-					"Audio.PlayOneShot: unknown option '{}' (position, volume, pan, pitch, pitchVariation, bus, attenuation, minDistance, maxDistance, rolloff)",
+					"Audio.PlayOneShot: unknown option '{}' (position, volume, pan, pitch, pitchVariation, bus, attenuation, minDistance, maxDistance, rolloff, dopplerFactor, distanceDelay)",
 					name
 				));
 			}
+		}
+
+		return settings;
+	}
+
+	EAudioEffect CheckEffect(const char* p_function, EAudioEffect p_effect)
+	{
+		if (static_cast<int>(p_effect) < 0 || p_effect > EAudioEffect::REVERB)
+		{
+			throw sol::error(std::format("Audio.{}: an effect is an AudioEffect", p_function));
+		}
+
+		return p_effect;
+	}
+
+	/**
+	* The values each type of effect reads, by their names in Lua
+	*/
+	std::vector<std::pair<const char*, float AudioEffectSettings::*>> EffectValues(EAudioEffect p_effect)
+	{
+		switch (p_effect)
+		{
+		case EAudioEffect::LOW_PASS:
+		case EAudioEffect::HIGH_PASS:
+			return { { "wet", &AudioEffectSettings::wet }, { "frequency", &AudioEffectSettings::frequency }, { "resonance", &AudioEffectSettings::resonance } };
+		case EAudioEffect::ECHO:
+			return { { "wet", &AudioEffectSettings::wet }, { "delay", &AudioEffectSettings::delay }, { "decay", &AudioEffectSettings::decay }, { "damping", &AudioEffectSettings::damping } };
+		default:
+			return { { "wet", &AudioEffectSettings::wet }, { "roomSize", &AudioEffectSettings::roomSize }, { "damping", &AudioEffectSettings::damping }, { "width", &AudioEffectSettings::width } };
+		}
+	}
+
+	/**
+	* The options given to SetEffect, over the effect's settings if the bus has one of its type, its type's defaults
+	* otherwise: a key the type does not read raises an error
+	*/
+	AudioEffectSettings ReadEffectSettings(const std::string& p_bus, EAudioEffect p_effect, const sol::optional<sol::table>& p_table)
+	{
+		constexpr const char* kFunction = "SetEffect";
+		AudioEffectSettings settings = Engine().GetEffect(p_bus, p_effect).value_or(AudioEffectSettings::For(p_effect));
+		const auto values = EffectValues(p_effect);
+
+		if (!p_table)
+		{
+			return settings;
+		}
+
+		for (const auto& [key, value] : *p_table)
+		{
+			const std::string name = key.is<std::string>() ? key.as<std::string>() : std::string{};
+			const auto found = std::ranges::find_if(values, [&name](const auto& p_value) { return name == p_value.first; });
+
+			if (found == values.end())
+			{
+				std::string known;
+				for (const auto& [valueName, member] : values)
+				{
+					known += (known.empty() ? "" : ", ") + std::string(valueName);
+				}
+
+				throw sol::error(std::format("Audio.SetEffect: this effect has no option '{}' ({})", name, known));
+			}
+
+			settings.*(found->second) = ReadNumber(kFunction, name, value);
 		}
 
 		return settings;
@@ -108,6 +186,13 @@ namespace
 
 void BindLuaAudio(sol::state& p_luaState)
 {
+	p_luaState.new_enum<EAudioEffect>("AudioEffect", {
+		{ "LOW_PASS", EAudioEffect::LOW_PASS },
+		{ "HIGH_PASS", EAudioEffect::HIGH_PASS },
+		{ "ECHO", EAudioEffect::ECHO },
+		{ "REVERB", EAudioEffect::REVERB }
+	});
+
 	p_luaState.create_named_table("Audio",
 		"GetDriver", []() { return std::string(Engine().GetDriverName()); },
 		"GetVoiceCount", []() { return Engine().GetVoiceCount(); },
@@ -134,6 +219,35 @@ void BindLuaAudio(sol::state& p_luaState)
 		{
 			CheckBus("GetVolume", p_bus);
 			return Engine().GetVolume(p_bus).value_or(1.0f);
+		},
+		"SetEffect", [](const std::string& p_bus, EAudioEffect p_effect, sol::optional<sol::table> p_options)
+		{
+			CheckBus("SetEffect", p_bus);
+			CheckEffect("SetEffect", p_effect);
+			Engine().SetEffect(p_bus, ReadEffectSettings(p_bus, p_effect, p_options));
+		},
+		"RemoveEffect", [](const std::string& p_bus, EAudioEffect p_effect)
+		{
+			CheckBus("RemoveEffect", p_bus);
+			Engine().RemoveEffect(p_bus, CheckEffect("RemoveEffect", p_effect));
+		},
+		"GetEffect", [](const std::string& p_bus, EAudioEffect p_effect, sol::this_state p_state) -> sol::optional<sol::table>
+		{
+			CheckBus("GetEffect", p_bus);
+			const auto settings = Engine().GetEffect(p_bus, CheckEffect("GetEffect", p_effect));
+
+			if (!settings)
+			{
+				return sol::nullopt;
+			}
+
+			sol::state_view lua(p_state);
+			sol::table table = lua.create_table();
+			for (const auto& [name, member] : EffectValues(p_effect))
+			{
+				table[name] = (*settings).*member;
+			}
+			return table;
 		},
 		"PlayOneShot", [](OvAudio::Resources::Sound* p_sound, sol::optional<sol::table> p_options)
 		{

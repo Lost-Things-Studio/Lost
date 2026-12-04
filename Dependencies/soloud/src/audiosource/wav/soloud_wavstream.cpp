@@ -341,21 +341,55 @@ namespace SoLoud
 
 	result WavStreamInstance::seek(double aSeconds, float* mScratch, unsigned int mScratchSize)
 	{
-		if (mCodec.mOgg)
+		// Lost: mCodec is a union, so that mCodec.mOgg is set whatever the file's type: SoLoud took every stream for
+		// an OGG here, and gave stb_vorbis a WAV's, a FLAC's or an MP3's decoder. The type says which it is, and those
+		// seek in their decoder too, rather than decode their way from the start to the place
+		double frames = floor(mBaseSamplerate * (aSeconds > 0 ? aSeconds : 0));
+		if (frames > mParent->mSampleCount)
+			frames = mParent->mSampleCount;
+		const unsigned int frame = (unsigned int)frames;
+
+		switch (mParent->mFiletype)
 		{
-			int pos = (int)floor(mBaseSamplerate * aSeconds);
-			stb_vorbis_seek(mCodec.mOgg, pos);
-			// Since the position that we just sought to might not be *exactly*
-			// the position we asked for, we're re-calculating the position just
-			// for the sake of correctness.
-			mOffset = stb_vorbis_get_sample_offset(mCodec.mOgg);
-			double newPosition = float(mOffset / mBaseSamplerate);
-			mStreamPosition = newPosition;
-			return 0;
+		case WAVSTREAM_OGG:
+			if (mCodec.mOgg)
+			{
+				stb_vorbis_seek(mCodec.mOgg, frame);
+				// Since the position that we just sought to might not be *exactly*
+				// the position we asked for, we're re-calculating the position just
+				// for the sake of correctness.
+				mOffset = stb_vorbis_get_sample_offset(mCodec.mOgg);
+				mStreamPosition = mOffset / mBaseSamplerate;
+				return SO_NO_ERROR;
+			}
+			break;
+		case WAVSTREAM_WAV:
+			if (mCodec.mWav && drwav_seek_to_pcm_frame(mCodec.mWav, frame))
+			{
+				mOffset = frame;
+				mStreamPosition = frame / mBaseSamplerate;
+				return SO_NO_ERROR;
+			}
+			break;
+		case WAVSTREAM_FLAC:
+			if (mCodec.mFlac && drflac_seek_to_pcm_frame(mCodec.mFlac, frame))
+			{
+				mOffset = frame;
+				mStreamPosition = frame / mBaseSamplerate;
+				return SO_NO_ERROR;
+			}
+			break;
+		case WAVSTREAM_MP3:
+			if (mCodec.mMp3 && drmp3_seek_to_pcm_frame(mCodec.mMp3, frame))
+			{
+				mOffset = frame;
+				mStreamPosition = frame / mBaseSamplerate;
+				return SO_NO_ERROR;
+			}
+			break;
 		}
-		else {
-			return AudioSourceInstance::seek(aSeconds, mScratch, mScratchSize);
-		}
+
+		return AudioSourceInstance::seek(aSeconds, mScratch, mScratchSize);
 	}
 
 	result WavStreamInstance::rewind()
