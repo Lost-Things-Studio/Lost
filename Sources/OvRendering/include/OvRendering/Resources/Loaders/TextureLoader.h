@@ -161,6 +161,76 @@ namespace OvRendering::Resources::Loaders
 		);
 
 		/**
+		* Create a texture whose pixels are written later (WritePixels), every pixel black and opaque: four bytes a
+		* pixel (RGBA8), or one (R8, sampled as grey and opaque, as a grey image is)
+		* @param p_path The texture's resource path
+		* @param p_width
+		* @param p_height
+		* @param p_singleChannel
+		* @param p_minFilter
+		* @param p_magFilter
+		* @param p_horizontalWrapMode
+		* @param p_verticalWrapMode
+		* @param p_generateMipmap
+		*/
+		static Texture* CreateBlank(
+			const std::string& p_path,
+			uint32_t p_width,
+			uint32_t p_height,
+			bool p_singleChannel,
+			baregl::types::ETextureFilteringMode p_minFilter,
+			baregl::types::ETextureFilteringMode p_magFilter,
+			baregl::types::ETextureWrapMode p_horizontalWrapMode,
+			baregl::types::ETextureWrapMode p_verticalWrapMode,
+			bool p_generateMipmap
+		);
+
+		/**
+		* Give a texture a new blank content, as CreateBlank makes it, in place: what uses the texture draws the new
+		* content from then on
+		* @param p_texture
+		* @param p_width
+		* @param p_height
+		* @param p_singleChannel
+		* @param p_minFilter
+		* @param p_magFilter
+		* @param p_horizontalWrapMode
+		* @param p_verticalWrapMode
+		* @param p_generateMipmap
+		*/
+		static void ReloadBlank(
+			Texture& p_texture,
+			uint32_t p_width,
+			uint32_t p_height,
+			bool p_singleChannel,
+			baregl::types::ETextureFilteringMode p_minFilter,
+			baregl::types::ETextureFilteringMode p_magFilter,
+			baregl::types::ETextureWrapMode p_horizontalWrapMode,
+			baregl::types::ETextureWrapMode p_verticalWrapMode,
+			bool p_generateMipmap
+		);
+
+		/**
+		* Write pixels to a region of an RGBA8 or R8 texture, one byte a channel, rows tightly packed and from the top
+		* of the image, as an image file's are; its mipmaps are made again if it has any. Returns false, writing
+		* nothing, when the region does not fit inside the texture or the texture is of another format
+		* @param p_texture
+		* @param p_x Column of the region's left edge, from 0
+		* @param p_y Row of the region's top edge, from 0 at the top of the image
+		* @param p_width
+		* @param p_height
+		* @param p_data p_width * p_height pixels of the texture's channel count
+		*/
+		static bool WritePixels(
+			Texture& p_texture,
+			uint32_t p_x,
+			uint32_t p_y,
+			uint32_t p_width,
+			uint32_t p_height,
+			const uint8_t* p_data
+		);
+
+		/**
 		* Destroy a texture
 		* @param p_textureInstance
 		*/

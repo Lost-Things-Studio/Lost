@@ -4,6 +4,7 @@
 * @licence: MIT
 */
 
+#include <algorithm>
 #include <array>
 #include <initializer_list>
 #include <memory>
@@ -101,6 +102,62 @@ namespace
 		{
 			p_texture.GenerateMipmaps();
 		}
+	}
+
+	/**
+	* A texture of black and opaque pixels, of four bytes a pixel (RGBA8) or one (R8, sampled as grey and opaque)
+	*/
+	std::unique_ptr<baregl::Texture> MakeBlankTexture(
+		const std::string& p_debugName,
+		uint32_t p_width,
+		uint32_t p_height,
+		bool p_singleChannel,
+		baregl::types::ETextureFilteringMode p_minFilter,
+		baregl::types::ETextureFilteringMode p_magFilter,
+		baregl::types::ETextureWrapMode p_horizontalWrapMode,
+		baregl::types::ETextureWrapMode p_verticalWrapMode,
+		bool p_generateMipmap
+	)
+	{
+		using namespace baregl::types;
+
+		auto texture = std::make_unique<baregl::Texture>(ETextureType::TEXTURE_2D, p_debugName);
+
+		texture->Allocate({
+			.width = p_width,
+			.height = p_height,
+			.minFilter = p_minFilter,
+			.magFilter = p_magFilter,
+			.horizontalWrap = p_horizontalWrapMode,
+			.verticalWrap = p_verticalWrapMode,
+			.internalFormat = p_singleChannel ? EInternalFormat::R8 : EInternalFormat::RGBA8,
+			.useMipMaps = p_generateMipmap
+		});
+
+		const size_t channels = p_singleChannel ? 1 : 4;
+		std::vector<uint8_t> pixels(static_cast<size_t>(p_width) * p_height * channels, 0);
+
+		if (!p_singleChannel)
+		{
+			for (size_t alpha = 3; alpha < pixels.size(); alpha += 4)
+			{
+				pixels[alpha] = 255;
+			}
+		}
+
+		texture->Upload(pixels.data(), p_singleChannel ? EFormat::RED : EFormat::RGBA, EPixelDataType::UNSIGNED_BYTE);
+
+		if (p_singleChannel)
+		{
+			texture->SetSwizzle(ETextureSwizzle::RED, ETextureSwizzle::RED, ETextureSwizzle::RED, ETextureSwizzle::ONE);
+		}
+
+		if (p_generateMipmap)
+		{
+			texture->GenerateMipmaps();
+		}
+
+		return texture;
 	}
 }
 
@@ -318,6 +375,111 @@ void OvRendering::Resources::Loaders::TextureLoader::ReloadFromEncodedMemory(
 
 		p_texture.SetTexture(std::move(texture));
 	}
+}
+
+OvRendering::Resources::Texture* OvRendering::Resources::Loaders::TextureLoader::CreateBlank(
+	const std::string& p_path,
+	uint32_t p_width,
+	uint32_t p_height,
+	bool p_singleChannel,
+	baregl::types::ETextureFilteringMode p_minFilter,
+	baregl::types::ETextureFilteringMode p_magFilter,
+	baregl::types::ETextureWrapMode p_horizontalWrapMode,
+	baregl::types::ETextureWrapMode p_verticalWrapMode,
+	bool p_generateMipmap
+)
+{
+	return new Texture(p_path, MakeBlankTexture(
+		OvTools::Utils::PathParser::GetElementName(p_path),
+		p_width,
+		p_height,
+		p_singleChannel,
+		p_minFilter,
+		p_magFilter,
+		p_horizontalWrapMode,
+		p_verticalWrapMode,
+		p_generateMipmap
+	));
+}
+
+void OvRendering::Resources::Loaders::TextureLoader::ReloadBlank(
+	Texture& p_texture,
+	uint32_t p_width,
+	uint32_t p_height,
+	bool p_singleChannel,
+	baregl::types::ETextureFilteringMode p_minFilter,
+	baregl::types::ETextureFilteringMode p_magFilter,
+	baregl::types::ETextureWrapMode p_horizontalWrapMode,
+	baregl::types::ETextureWrapMode p_verticalWrapMode,
+	bool p_generateMipmap
+)
+{
+	p_texture.SetTexture(MakeBlankTexture(
+		OvTools::Utils::PathParser::GetElementName(p_texture.path),
+		p_width,
+		p_height,
+		p_singleChannel,
+		p_minFilter,
+		p_magFilter,
+		p_horizontalWrapMode,
+		p_verticalWrapMode,
+		p_generateMipmap
+	));
+}
+
+bool OvRendering::Resources::Loaders::TextureLoader::WritePixels(
+	Texture& p_texture,
+	uint32_t p_x,
+	uint32_t p_y,
+	uint32_t p_width,
+	uint32_t p_height,
+	const uint8_t* p_data
+)
+{
+	using namespace baregl::types;
+
+	auto& texture = p_texture.GetTexture();
+	const auto& desc = texture.GetDesc();
+
+	if (desc.internalFormat != EInternalFormat::RGBA8 && desc.internalFormat != EInternalFormat::R8)
+	{
+		return false;
+	}
+
+	if (p_width == 0 || p_height == 0 ||
+		p_x >= desc.width || p_width > desc.width - p_x ||
+		p_y >= desc.height || p_height > desc.height - p_y)
+	{
+		return false;
+	}
+
+	// The texture's rows go up from the bottom of the image, as an image file's are uploaded (flipped vertically): the
+	// region's rows are given from its top, so they are written upside down, ending at the row under p_y
+	const bool singleChannel = desc.internalFormat == EInternalFormat::R8;
+	const size_t rowSize = static_cast<size_t>(p_width) * (singleChannel ? 1 : 4);
+	std::vector<uint8_t> flipped(rowSize * p_height);
+
+	for (uint32_t row = 0; row < p_height; ++row)
+	{
+		std::copy_n(p_data + row * rowSize, rowSize, flipped.data() + (p_height - 1 - row) * rowSize);
+	}
+
+	const bool uploaded = texture.UploadRegion(
+		p_x,
+		desc.height - p_y - p_height,
+		p_width,
+		p_height,
+		flipped.data(),
+		singleChannel ? EFormat::RED : EFormat::RGBA,
+		EPixelDataType::UNSIGNED_BYTE
+	);
+
+	if (uploaded && desc.useMipMaps)
+	{
+		texture.GenerateMipmaps();
+	}
+
+	return uploaded;
 }
 
 bool OvRendering::Resources::Loaders::TextureLoader::Destroy(Texture*& p_textureInstance)

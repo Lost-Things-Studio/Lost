@@ -11,6 +11,7 @@
 #include <limits>
 #include <unordered_set>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -55,6 +56,9 @@
 
 #include <OvRendering/Geometry/Vertex.h>
 #include <OvRendering/Resources/Mesh.h>
+#include <OvRendering/Resources/Texture.h>
+
+#include <baregl/types/EUniformType.h>
 
 #include <OvWindowing/Cursor/ECursorShape.h>
 #include <OvWindowing/Inputs/InputManager.h>
@@ -332,10 +336,217 @@ namespace
 
 		return registered(new Resources::Mesh(vertices, indices, 0));
 	}
+
+	/**
+	* A whole number given by a script, or nothing for a value of another kind
+	*/
+	std::optional<int64_t> WholeNumber(const sol::object& p_value)
+	{
+		if (p_value.get_type() != sol::type::number)
+		{
+			return std::nullopt;
+		}
+
+		const double number = p_value.as<double>();
+
+		if (!std::isfinite(number) || std::floor(number) != number || std::abs(number) > 9.0e15)
+		{
+			return std::nullopt;
+		}
+
+		return static_cast<int64_t>(number);
+	}
+
+	/**
+	* Resources.CreateTexture's options, or why they are refused: Filter ("Linear" or "Nearest"), Wrap ("Clamp" or
+	* "Repeat"), Mipmaps (a boolean) and Format ("RGBA" or "Red"), each optional, and no other field
+	*/
+	std::optional<std::string> ReadTextureOptions(const sol::object& p_options, OvCore::ResourceManagement::TextureManager::PixelTextureOptions& p_read)
+	{
+		if (p_options.get_type() == sol::type::lua_nil)
+		{
+			return std::nullopt;
+		}
+
+		if (p_options.get_type() != sol::type::table)
+		{
+			return "the options must be a table";
+		}
+
+		// One of two names: false for the first, the default, true for the second
+		const auto choose = [](const sol::object& p_value, std::string_view p_field, std::string_view p_first, std::string_view p_second, bool& p_isSecond) -> std::optional<std::string>
+		{
+			const std::string name = p_value.get_type() == sol::type::string ? p_value.as<std::string>() : std::string{};
+
+			if (name != p_first && name != p_second)
+			{
+				return std::format("{} must be \"{}\" or \"{}\"", p_field, p_first, p_second);
+			}
+
+			p_isSecond = name == p_second;
+			return std::nullopt;
+		};
+
+		for (const auto& [key, value] : p_options.as<sol::table>())
+		{
+			const std::string field = key.get_type() == sol::type::string ? key.as<std::string>() : std::string{};
+			std::optional<std::string> error;
+
+			if (field == "Filter")
+			{
+				error = choose(value, field, "Linear", "Nearest", p_read.nearest);
+			}
+			else if (field == "Wrap")
+			{
+				error = choose(value, field, "Clamp", "Repeat", p_read.repeat);
+			}
+			else if (field == "Format")
+			{
+				error = choose(value, field, "RGBA", "Red", p_read.singleChannel);
+			}
+			else if (field == "Mipmaps")
+			{
+				if (value.get_type() == sol::type::boolean)
+				{
+					p_read.mipmaps = value.as<bool>();
+				}
+				else
+				{
+					error = "Mipmaps must be a boolean";
+				}
+			}
+			else
+			{
+				error = field.empty() ?
+					std::string{ "the options are named fields (Filter, Wrap, Mipmaps, Format)" } :
+					std::format("the options have no field '{}' (Filter, Wrap, Mipmaps, Format)", field);
+			}
+
+			if (error)
+			{
+				return error;
+			}
+		}
+
+		return std::nullopt;
+	}
+
+	/**
+	* Texture(), or nil and why: a texture of black and opaque pixels registered under the path, which needs no file,
+	* its pixels written by Texture:SetPixels; or the texture made there before, made again at the new size
+	*/
+	Results CreateTexture(sol::this_state p_state, const sol::object& p_path, const sol::object& p_width, const sol::object& p_height, const sol::object& p_options)
+	{
+		using OvCore::ResourceManagement::TextureManager;
+
+		const auto failure = [&p_state](const std::string& p_error) -> Results {
+			return { sol::make_object(p_state, sol::lua_nil), sol::make_object(p_state, p_error) };
+		};
+
+		if (p_path.get_type() != sol::type::string || p_path.as<std::string>().empty())
+		{
+			return failure("the path must be a non-empty string");
+		}
+
+		const auto width = WholeNumber(p_width);
+		const auto height = WholeNumber(p_height);
+
+		if (!width || !height)
+		{
+			return failure("the width and the height must be whole numbers");
+		}
+
+		if (auto error = TextureManager::CheckPixelTextureSize(*width, *height))
+		{
+			return failure(*error);
+		}
+
+		TextureManager::PixelTextureOptions options;
+
+		if (auto error = ReadTextureOptions(p_options, options))
+		{
+			return failure(*error);
+		}
+
+		auto* texture = OVSERVICE(TextureManager).CreateFromPixels(p_path.as<std::string>(), *width, *height, options);
+
+		if (!texture)
+		{
+			return failure("a texture loaded from a file already has this path");
+		}
+
+		return { sol::make_object(p_state, texture), sol::make_object(p_state, sol::lua_nil) };
+	}
+
+	/**
+	* Texture:SetPixels: true once the region is written; false, with a warning, for a texture loaded from a file, a
+	* region out of the texture, or bytes of another count than the region's pixels
+	*/
+	bool SetTexturePixels(
+		OvRendering::Resources::Texture& p_texture,
+		const sol::object& p_x,
+		const sol::object& p_y,
+		const sol::object& p_width,
+		const sol::object& p_height,
+		const sol::object& p_bytes
+	)
+	{
+		const auto refuse = [&p_texture](const std::string& p_why)
+		{
+			OVLOG_WARNING(std::format("Texture:SetPixels: {}: {}", p_texture.path.empty() ? "a texture" : p_texture.path, p_why));
+			return false;
+		};
+
+		const auto x = WholeNumber(p_x);
+		const auto y = WholeNumber(p_y);
+		const auto width = WholeNumber(p_width);
+		const auto height = WholeNumber(p_height);
+
+		if (!x || !y || !width || !height)
+		{
+			return refuse("the region's x, y, width and height must be whole numbers");
+		}
+
+		if (p_bytes.get_type() != sol::type::string)
+		{
+			return refuse("the pixels must be a string of bytes");
+		}
+
+		// The bytes are read where Lua keeps them, without a copy
+		const auto bytes = p_bytes.as<std::string_view>();
+
+		if (auto error = OVSERVICE(OvCore::ResourceManagement::TextureManager).WritePixels(
+			p_texture, *x, *y, *width, *height, reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()))
+		{
+			return refuse(*error);
+		}
+
+		return true;
+	}
 }
 
 namespace
 {
+	// The type of the uniform a material's property stands for, as its shader declares it, or nothing without a shader
+	std::optional<baregl::types::EUniformType> UniformTypeOf(OvCore::Resources::Material& p_material, const std::string& p_name)
+	{
+		if (const auto* shader = p_material.GetShader())
+		{
+			for (const auto& featureVariants : shader->GetVariants() | std::views::values)
+			{
+				for (const auto& program : featureVariants | std::views::values)
+				{
+					if (const auto uniform = program->GetUniformInfo(p_name))
+					{
+						return uniform->get().type;
+					}
+				}
+			}
+		}
+
+		return std::nullopt;
+	}
+
 	// The kind of value a material property holds, as a script is told it
 	const char* MaterialPropertyKind(const OvRendering::Data::MaterialPropertyType& p_value)
 	{
@@ -350,11 +561,13 @@ namespace
 			else if constexpr (std::is_same_v<T, OvMaths::FVector4>) return "a Vector4";
 			else if constexpr (std::is_same_v<T, OvMaths::FMatrix3>) return "a Matrix3";
 			else if constexpr (std::is_same_v<T, OvMaths::FMatrix4>) return "a Matrix4";
-			else return "a texture, which a script cannot set";
+			else if constexpr (std::is_same_v<T, OvRendering::Resources::Texture*> || std::is_same_v<T, baregl::Texture*>) return "a Texture";
+			else return "nothing a script can set";
 		}, p_value);
 	}
 
-	// Material:Get: a boolean, a number, a vector or a matrix; nil for a texture or a name it has no property of. Read
+	// Material:Get: a boolean, a number, a vector, a matrix or a Texture; nil for no texture, a texture the engine made
+	// for itself, or a name it has no property of. Read
 	// from the material's properties, not with GetProperty, which asserts against a material whose shader did not load
 	sol::object GetMaterialProperty(const OvCore::Resources::Material& p_material, const std::string& p_name, sol::this_state p_state)
 	{
@@ -375,6 +588,15 @@ namespace
 			{
 				return sol::make_object(p_state, p_held);
 			}
+			else if constexpr (std::is_same_v<T, OvRendering::Resources::Texture*>)
+			{
+				if (p_held)
+				{
+					return sol::make_object(p_state, p_held);
+				}
+
+				return sol::lua_nil;
+			}
 			else
 			{
 				return sol::lua_nil;
@@ -382,8 +604,8 @@ namespace
 		}, property->second.value);
 	}
 
-	// Material:Set: the value, of the property's own kind, for every renderer drawing with the material; false, with a
-	// warning, for a name it has no property of or a value of another kind
+	// Material:Set: the value, of the property's own kind, for every renderer drawing with the material (a Texture for a
+	// sampler2D); false, with a warning, for a name it has no property of, a value of another kind, or a cube map
 	bool SetMaterialProperty(OvCore::Resources::Material& p_material, const std::string& p_name, const sol::object& p_value)
 	{
 		auto& properties = p_material.GetProperties();
@@ -392,6 +614,16 @@ namespace
 		if (found == properties.end())
 		{
 			OVLOG_WARNING(std::format("Material:Set: {} has no property '{}'", p_material.path.empty() ? "the material" : p_material.path, p_name));
+			return false;
+		}
+
+		const bool texture =
+			std::holds_alternative<OvRendering::Resources::Texture*>(found->second.value) ||
+			std::holds_alternative<baregl::Texture*>(found->second.value);
+
+		if (texture && UniformTypeOf(p_material, p_name) == baregl::types::EUniformType::SAMPLER_CUBE)
+		{
+			OVLOG_WARNING(std::format("Material:Set: '{}' of {} takes a cube map, which a script cannot set", p_name, p_material.path.empty() ? "the material" : p_material.path));
 			return false;
 		}
 
@@ -419,6 +651,14 @@ namespace
 				std::is_same_v<T, OvMaths::FMatrix3> || std::is_same_v<T, OvMaths::FMatrix4>)
 			{
 				if (p_value.is<T>()) return p_value.as<T>();
+			}
+			else if constexpr (std::is_same_v<T, OvRendering::Resources::Texture*> || std::is_same_v<T, baregl::Texture*>)
+			{
+				// A nil passes as a null pointer: only a texture itself is taken
+				if (p_value.get_type() == sol::type::userdata && p_value.is<OvRendering::Resources::Texture*>())
+				{
+					return p_value.as<OvRendering::Resources::Texture*>();
+				}
 			}
 
 			return std::nullopt;
@@ -457,7 +697,15 @@ void BindLuaGlobal(sol::state& p_luaState)
 
 	using EFT = OvTools::Utils::PathParser::EFileType;
 	p_luaState["Model"]    = []() { return AssetRef{EFT::MODEL,    ""}; };
-	p_luaState["Texture"]  = []() { return AssetRef{EFT::TEXTURE,  ""}; };
+	// Texture() makes an asset reference too; a texture itself, from Resources.GetTexture or Resources.CreateTexture,
+	// tells its size, and one a script made has its pixels written by it
+	p_luaState.new_usertype<OvRendering::Resources::Texture>("Texture",
+		sol::call_constructor, sol::factories([]() { return AssetRef{EFT::TEXTURE, ""}; }),
+		"GetPath", [](OvRendering::Resources::Texture& p_this) { return p_this.path; },
+		"GetWidth", [](OvRendering::Resources::Texture& p_this) { return p_this.GetTexture().GetDesc().width; },
+		"GetHeight", [](OvRendering::Resources::Texture& p_this) { return p_this.GetTexture().GetDesc().height; },
+		"SetPixels", &SetTexturePixels
+	);
 	p_luaState["Shader"]   = []() { return AssetRef{EFT::SHADER,   ""}; };
 	// Material() makes an asset reference too; a material itself, from Resources.GetMaterial, has its properties read
 	// and written by a script: a change is the material's own, for every renderer drawing with it, and the editor gives
@@ -890,7 +1138,8 @@ void BindLuaGlobal(sol::state& p_luaState)
 		"GetMaterial", [](const std::string& p_resPath) { return OVSERVICE(MaterialManager).GetResource(p_resPath); },
 		"GetSound", [](const std::string& p_resPath) { return OVSERVICE(SoundManager).GetResource(p_resPath); },
 		"GetScript", [](const std::string& p_resPath) { return OVSERVICE(ScriptEngine).GetScript(p_resPath); },
-		"CreateModel", &CreateModel
+		"CreateModel", &CreateModel,
+		"CreateTexture", &CreateTexture
 	);
 
 	// The sandbox's own require: a module of the project's assets, or of the engine's with ":"
