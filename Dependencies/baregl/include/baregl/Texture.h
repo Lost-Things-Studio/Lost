@@ -88,6 +88,27 @@ namespace baregl
 		void Upload(const void* p_data, types::EFormat p_format, types::EPixelDataType p_type);
 
 		/**
+		* Uploads data to a region of a 2D texture's first level, rows tightly packed. A region that does not fit
+		* inside the texture is refused, and false returned. Mipmaps, if any, are left to GenerateMipmaps.
+		* @param p_x Column of the region's first pixel
+		* @param p_y Row of the region's first pixel
+		* @param p_width
+		* @param p_height
+		* @param p_data Pointer to the data to upload.
+		* @param p_format Format of the data.
+		* @param p_type Type of the pixel data.
+		*/
+		bool UploadRegion(
+			uint32_t p_x,
+			uint32_t p_y,
+			uint32_t p_width,
+			uint32_t p_height,
+			const void* p_data,
+			types::EFormat p_format,
+			types::EPixelDataType p_type
+		);
+
+		/**
 		* Resizes the texture.
 		* @param p_width
 		* @param p_height

@@ -205,6 +205,54 @@ namespace baregl
 		glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
 	}
 
+	bool Texture::UploadRegion(
+		uint32_t p_x,
+		uint32_t p_y,
+		uint32_t p_width,
+		uint32_t p_height,
+		const void* p_data,
+		types::EFormat p_format,
+		types::EPixelDataType p_type
+	)
+	{
+		BAREGL_ASSERT(IsValid(), "Cannot upload data to a texture before it has been allocated");
+		BAREGL_ASSERT(p_data, "Cannot upload texture data from a null pointer");
+
+		if (m_type != GL_TEXTURE_2D)
+		{
+			BAREGL_LOG_ERROR("Cannot upload a region of a texture that isn't 2D");
+			return false;
+		}
+
+		// Compared without adding, so that no sum wraps around
+		if (p_width == 0 || p_height == 0 ||
+			p_x >= m_desc.width || p_width > m_desc.width - p_x ||
+			p_y >= m_desc.height || p_height > m_desc.height - p_y)
+		{
+			BAREGL_LOG_ERROR("Cannot upload a region that doesn't fit inside the texture");
+			return false;
+		}
+
+		GLint previousUnpackAlignment = 4;
+		glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousUnpackAlignment);
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+		glTextureSubImage2D(
+			m_id,
+			0,
+			static_cast<GLint>(p_x),
+			static_cast<GLint>(p_y),
+			static_cast<GLsizei>(p_width),
+			static_cast<GLsizei>(p_height),
+			utils::EnumToValue<GLenum>(p_format),
+			utils::EnumToValue<GLenum>(p_type),
+			p_data
+		);
+
+		glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
+		return true;
+	}
+
 	void Texture::Resize(uint32_t p_width, uint32_t p_height)
 	{
 		BAREGL_ASSERT(IsValid(), "Cannot resize a texture before it has been allocated");

@@ -106,6 +106,38 @@ TEST_SUITE("Material properties from Lua")
 		OvCore::Resources::MaterialEdits::Restore(manager);
 	}
 
+	TEST_CASE("a texture property reads nil without a texture, and takes nothing but a texture")
+	{
+		OvTests::LogCapture logs;
+		OvCore::ResourceManagement::MaterialManager manager;
+		OvCore::Resources::MaterialEdits::Restore(manager); // starts clean
+		auto* material = MakeMaterial("Materials/Mapped.lomat");
+		const auto noTexture = static_cast<OvRendering::Resources::Texture*>(nullptr);
+		material->GetProperties()["u_Map"] = { noTexture, noTexture, false };
+		sol::state state = BoundState();
+		state["material"] = material;
+
+		state.script(R"(
+			none = material:Get("u_Map")
+			number = material:Set("u_Map", 1.0)
+			empty = material:Set("u_Map", nil)
+			reference = material:Set("u_Map", Texture())
+			other = material:Set("u_Map", material)
+		)");
+
+		// No texture reads nil; a number, nil, an asset reference and a userdata of another type are refused, and told
+		CHECK(state.get<sol::object>("none").get_type() == sol::type::lua_nil);
+		CHECK_FALSE(state.get<bool>("number"));
+		CHECK_FALSE(state.get<bool>("empty"));
+		CHECK_FALSE(state.get<bool>("reference"));
+		CHECK_FALSE(state.get<bool>("other"));
+		CHECK(std::get<OvRendering::Resources::Texture*>(material->GetProperties().at("u_Map").value) == nullptr);
+		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_WARNING, "Material:Set: 'u_Map' of Materials/Mapped.lomat takes a Texture"));
+		CHECK(OvCore::Resources::MaterialEdits::GetCount() == 0);
+		delete material;
+		OvCore::Resources::MaterialEdits::Restore(manager);
+	}
+
 	TEST_CASE("Material() still makes an asset reference")
 	{
 		sol::state state = BoundState();
