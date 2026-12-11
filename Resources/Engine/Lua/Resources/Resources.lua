@@ -14,7 +14,8 @@ function Resources.GetModel(path) end
 ---@return Shader|nil
 function Resources.GetShader(path) end
 
---- Loads (If not already loaded) and returns the Texture identified by the given path. Returns nil on failure
+--- Loads (If not already loaded) and returns the Texture identified by the given path, or one made by
+--- Resources.CreateTexture. Returns nil on failure
 ---@param path string
 ---@return Texture|nil
 function Resources.GetTexture(path) end
@@ -45,6 +46,23 @@ function Resources.GetSound(path) end
 ---@return Model|nil
 ---@return string|nil
 function Resources.CreateModel(path, geometry, materialName) end
+
+--- Makes a texture of black and opaque pixels and registers it under the given path, which needs no file
+--- (Resources.GetTexture(path) returns it too); its pixels are written by Texture:SetPixels. Making it again at the same
+--- path makes it again in place, at the new size and with the new options: every material using it draws the new
+--- one. Each side is 1 to 4096 pixels. Returns the texture, or nil and why (a size, an option, or a texture loaded from a
+--- file at this path)
+--- options.Filter: "Linear" (default) or "Nearest", how it is sampled between pixels
+--- options.Wrap: "Clamp" (default) or "Repeat", how it is sampled beyond its edges
+--- options.Mipmaps: true to make its mipmaps, again after each write (default false)
+--- options.Format: "RGBA" (default), four bytes a pixel, or "Red", one byte a pixel, sampled as grey
+---@param path string
+---@param width integer
+---@param height integer
+---@param options {Filter: "Linear"|"Nearest"|nil, Wrap: "Clamp"|"Repeat"|nil, Mipmaps: boolean|nil, Format: "RGBA"|"Red"|nil}|nil
+---@return Texture|nil
+---@return string|nil
+function Resources.CreateTexture(path, width, height, options) end
 
 --- Loads (If not already loaded) and returns the value returned by the script identified by the given path. Returns nil on failure
 --- The returned value is shared by every script. It is discarded whenever the script engine reloads, which happens when entering play mode, when refreshing scripts, and when a Behaviour is removed

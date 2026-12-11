@@ -220,11 +220,18 @@ OvRendering::Resources::Texture* OvCore::ResourceManagement::TextureManager::Cre
 
 void OvCore::ResourceManagement::TextureManager::DestroyResource(OvRendering::Resources::Texture* p_resource)
 {
+	m_pixelTextures.erase(p_resource);
 	OvRendering::Resources::Loaders::TextureLoader::Destroy(p_resource);
 }
 
 void OvCore::ResourceManagement::TextureManager::ReloadResource(OvRendering::Resources::Texture* p_resource, const std::filesystem::path& p_path)
 {
+	// A texture made from pixels has no file to be reloaded from
+	if (m_pixelTextures.contains(p_resource))
+	{
+		return;
+	}
+
 	if (const auto embeddedTextureContext = ResolveEmbeddedTextureContext(p_path))
 	{
 		ReloadEmbeddedTexture(*p_resource, embeddedTextureContext.value());
@@ -244,4 +251,133 @@ void OvCore::ResourceManagement::TextureManager::ReloadResource(OvRendering::Res
 		metadata.verticalWrap,
 		metadata.generateMipmap
 	);
+}
+
+std::optional<std::string> OvCore::ResourceManagement::TextureManager::CheckPixelTextureSize(int64_t p_width, int64_t p_height)
+{
+	if (p_width < 1 || p_height < 1 || p_width > kMaxPixelTextureSize || p_height > kMaxPixelTextureSize)
+	{
+		return std::format("a texture is 1 to {} pixels on each side, not {} by {}", kMaxPixelTextureSize, p_width, p_height);
+	}
+
+	return std::nullopt;
+}
+
+std::optional<std::string> OvCore::ResourceManagement::TextureManager::CheckPixelRegion(
+	uint32_t p_textureWidth,
+	uint32_t p_textureHeight,
+	uint32_t p_channels,
+	int64_t p_x,
+	int64_t p_y,
+	int64_t p_width,
+	int64_t p_height,
+	size_t p_size
+)
+{
+	if (p_width < 1 || p_height < 1)
+	{
+		return std::format("the region of {} by {} pixels is empty", p_width, p_height);
+	}
+
+	// Compared without adding, so that no sum wraps around
+	if (p_x < 0 || p_y < 0 ||
+		p_x >= p_textureWidth || p_width > p_textureWidth - p_x ||
+		p_y >= p_textureHeight || p_height > p_textureHeight - p_y)
+	{
+		return std::format("the region of {} by {} pixels at ({}, {}) goes out of the texture of {} by {}", p_width, p_height, p_x, p_y, p_textureWidth, p_textureHeight);
+	}
+
+	const auto expected = static_cast<size_t>(p_width) * static_cast<size_t>(p_height) * p_channels;
+
+	if (p_size != expected)
+	{
+		return std::format("{} by {} pixels of {} byte{} are {} bytes, not {}", p_width, p_height, p_channels, p_channels == 1 ? "" : "s", expected, p_size);
+	}
+
+	return std::nullopt;
+}
+
+OvRendering::Resources::Texture* OvCore::ResourceManagement::TextureManager::CreateFromPixels(
+	const std::filesystem::path& p_path,
+	int64_t p_width,
+	int64_t p_height,
+	const PixelTextureOptions& p_options
+)
+{
+	using namespace baregl::types;
+
+	if (CheckPixelTextureSize(p_width, p_height))
+	{
+		return nullptr;
+	}
+
+	const auto width = static_cast<uint32_t>(p_width);
+	const auto height = static_cast<uint32_t>(p_height);
+	const auto magFilter = p_options.nearest ? ETextureFilteringMode::NEAREST : ETextureFilteringMode::LINEAR;
+	const auto minFilter =
+		!p_options.mipmaps ? magFilter :
+		p_options.nearest ? ETextureFilteringMode::NEAREST_MIPMAP_NEAREST :
+		ETextureFilteringMode::LINEAR_MIPMAP_LINEAR;
+	const auto wrap = p_options.repeat ? ETextureWrapMode::REPEAT : ETextureWrapMode::CLAMP_TO_EDGE;
+
+	if (auto existing = GetResource(p_path, false))
+	{
+		if (!m_pixelTextures.contains(existing))
+		{
+			return nullptr;
+		}
+
+		// The texture keeps its address, but not its content: what caches its handle (UI images) learns it through the
+		// revision
+		OvRendering::Resources::Loaders::TextureLoader::ReloadBlank(*existing, width, height, p_options.singleChannel, minFilter, magFilter, wrap, wrap, p_options.mipmaps);
+		MarkResourcesChanged();
+		return existing;
+	}
+
+	auto texture = OvRendering::Resources::Loaders::TextureLoader::CreateBlank(p_path.string(), width, height, p_options.singleChannel, minFilter, magFilter, wrap, wrap, p_options.mipmaps);
+	m_pixelTextures.insert(texture);
+	return RegisterResource(p_path, texture);
+}
+
+bool OvCore::ResourceManagement::TextureManager::IsMadeFromPixels(const OvRendering::Resources::Texture* p_texture) const
+{
+	return m_pixelTextures.contains(p_texture);
+}
+
+std::optional<std::string> OvCore::ResourceManagement::TextureManager::WritePixels(
+	OvRendering::Resources::Texture& p_texture,
+	int64_t p_x,
+	int64_t p_y,
+	int64_t p_width,
+	int64_t p_height,
+	const uint8_t* p_data,
+	size_t p_size
+)
+{
+	if (!IsMadeFromPixels(&p_texture))
+	{
+		return std::string{ "it was not made from pixels (Resources.CreateTexture)" };
+	}
+
+	const auto& desc = p_texture.GetTexture().GetDesc();
+	const uint32_t channels = desc.internalFormat == baregl::types::EInternalFormat::R8 ? 1 : 4;
+
+	if (auto error = CheckPixelRegion(desc.width, desc.height, channels, p_x, p_y, p_width, p_height, p_size))
+	{
+		return error;
+	}
+
+	if (!OvRendering::Resources::Loaders::TextureLoader::WritePixels(
+		p_texture,
+		static_cast<uint32_t>(p_x),
+		static_cast<uint32_t>(p_y),
+		static_cast<uint32_t>(p_width),
+		static_cast<uint32_t>(p_height),
+		p_data
+	))
+	{
+		return std::string{ "its pixels could not be written" };
+	}
+
+	return std::nullopt;
 }

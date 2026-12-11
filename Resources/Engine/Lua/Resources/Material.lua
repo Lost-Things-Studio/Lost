@@ -17,16 +17,16 @@ function Material:GetPath() end
 ---@return boolean
 function Material:HasProperty(name) end
 
---- Returns the property's value: a boolean, a number, a Vector2, a Vector3, a Vector4, a Matrix3 or a Matrix4; nil for
---- a texture, or a name the material has no property of
+--- Returns the property's value: a boolean, a number, a Vector2, a Vector3, a Vector4, a Matrix3, a Matrix4 or a
+--- Texture; nil for no texture, or a name the material has no property of
 ---@param name string
----@return boolean|number|Vector2|Vector3|Vector4|Matrix3|Matrix4|nil
+---@return boolean|number|Vector2|Vector3|Vector4|Matrix3|Matrix4|Texture|nil
 function Material:Get(name) end
 
---- Sets the property, a value of its own kind (a whole number for an integer uniform), for every renderer drawing with
---- the material. Returns false, with a warning, for a name the material has no property of, a value of another kind or
---- a texture
+--- Sets the property, a value of its own kind (a whole number for an integer uniform, a Texture for a sampler2D), for
+--- every renderer drawing with the material. Returns false, with a warning, for a name the material has no property
+--- of, a value of another kind or a cube map
 ---@param name string
----@param value boolean|number|Vector2|Vector3|Vector4|Matrix3|Matrix4
+---@param value boolean|number|Vector2|Vector3|Vector4|Matrix3|Matrix4|Texture
 ---@return boolean
 function Material:Set(name, value) end
