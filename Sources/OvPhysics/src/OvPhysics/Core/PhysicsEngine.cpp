@@ -488,6 +488,11 @@ void OvPhysics::Core::PhysicsEngine::Interpolate()
 	}
 }
 
+float OvPhysics::Core::PhysicsEngine::GetTimeSinceStep() const
+{
+	return std::clamp(m_accumulatedTime, 0.0f, kFixedTimeStep);
+}
+
 std::optional<RaycastHit> OvPhysics::Core::PhysicsEngine::Raycast(OvMaths::FVector3 p_origin, OvMaths::FVector3 p_direction, float p_distance)
 {
 	if (p_direction == OvMaths::FVector3::Zero)

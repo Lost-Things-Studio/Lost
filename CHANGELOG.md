@@ -386,6 +386,16 @@ Lost's first version: Overload 1.9 and the changes below.
   keeps the animation's pose and says why. It applies after the looks and before the spring bones. In C++,
   `OvCore::Animation::TwoBoneIKSolver`; the editor's actor field is `GUIDrawer::DrawActor`. The Lua API is now 1.35.
   See [Docs/Animation.md](Docs/Animation.md#two-bone-ik).
+- **Driven ragdolls**: `StartRagdoll(parts, velocity, { Driven = true, Strength, RootStrength })` starts a ragdoll that
+  stays animated: motors pull each joint towards the rotation the pose gives it and the root towards where the pose puts
+  it in the world, the pose of the clips, the scripts and the constraints. The body takes a shove and comes back, sags
+  as it weakens, and falls when its root lets go; the constraints apply over the physics, so that two-bone IK keeps the
+  hands on their grips while the chest is pushed. `SetRagdollStrength(strength[, bone])`, for every part or a bone's
+  and those below it, `SetRagdollRootStrength`, `IsRagdollDriven`, and to read the body back
+  `GetRagdollCenterOfMass`, `GetRagdollPartVelocity` and `GetRagdollRootOffset`. The targets are taken at the frame's
+  time, and the bodies drawn at it; while it drives a ragdoll, the pose is worked out at every frame, whatever the
+  renderer's evaluation rate. In C++, `OvPhysics::Entities::Ragdoll::SetDriven` and its strengths and targets, and
+  `PhysicsEngine::GetTimeSinceStep`. The Lua API is now 1.36. See [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
 
 ### Changed
 

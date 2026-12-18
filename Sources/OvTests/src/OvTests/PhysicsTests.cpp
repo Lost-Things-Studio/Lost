@@ -5,8 +5,10 @@
 */
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -14,6 +16,7 @@
 #include <OvMaths/FTransform.h>
 #include <OvPhysics/Core/PhysicsEngine.h>
 #include <OvPhysics/Entities/PhysicalBox.h>
+#include <OvPhysics/Entities/Ragdoll.h>
 
 using OvMaths::FQuaternion;
 using OvMaths::FVector3;
@@ -574,5 +577,319 @@ TEST_SUITE("Physics engine")
 		const auto hits = second.engine.CastRay({ 0.0f, 0.0f, 0.0f }, kDown, 10.0f);
 		REQUIRE(hits.size() == 1);
 		CHECK(hits[0].object == &box);
+	}
+}
+
+namespace
+{
+	/**
+	* Two capsules standing one on the other in the air, the upper one joined to the lower one, the root
+	*/
+	struct Puppet : World
+	{
+		std::unique_ptr<OvPhysics::Entities::Ragdoll> ragdoll;
+
+		Puppet()
+		{
+			OvPhysics::Settings::RagdollPartSettings root;
+			root.position = { 0.0f, 10.0f, 0.0f };
+			root.capsuleEnd = { 0.0f, 0.4f, 0.0f };
+			root.radius = 0.08f;
+			root.mass = 5.0f;
+
+			OvPhysics::Settings::RagdollPartSettings upper = root;
+			upper.parent = 0;
+			upper.position = { 0.0f, 10.4f, 0.0f };
+			upper.radius = 0.06f;
+			upper.swingLimit = std::numbers::pi_v<float> / 3.0f;
+			upper.twistLimit = std::numbers::pi_v<float> / 6.0f;
+
+			ragdoll = engine.CreateRagdoll({ root, upper }, FVector3::Zero);
+		}
+
+		~Puppet()
+		{
+			ragdoll.reset();
+		}
+
+		/**
+		* The angle, in degrees, between the upper part's rotation over the root and the given one
+		*/
+		float JointError(const FQuaternion& p_rotation) const
+		{
+			const FQuaternion local = FQuaternion::Inverse(ragdoll->GetPartRotation(0)) * ragdoll->GetPartRotation(1);
+			const FQuaternion difference = FQuaternion::Normalize(FQuaternion::Inverse(p_rotation) * local);
+			return 2.0f * std::acos(std::min(std::abs(difference.w), 1.0f)) * 180.0f / std::numbers::pi_v<float>;
+		}
+	};
+
+	FQuaternion AboutZ(float p_degrees)
+	{
+		const float half = p_degrees * std::numbers::pi_v<float> / 360.0f;
+		return { 0.0f, 0.0f, std::sin(half), std::cos(half) };
+	}
+
+	bool IsFinite(const FVector3& p_vector)
+	{
+		return std::isfinite(p_vector.x) && std::isfinite(p_vector.y) && std::isfinite(p_vector.z);
+	}
+}
+
+TEST_SUITE("Driven ragdolls")
+{
+	TEST_CASE("a driven ragdoll's root follows a moving target without trailing behind, its joints holding the pose")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		CHECK_FALSE(puppet.ragdoll->IsDriven());
+		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) == 0.0f);
+
+		puppet.ragdoll->SetDriven(true);
+		CHECK(puppet.ragdoll->IsDriven());
+
+		float time = 0.0f;
+		for (int step = 0; step < 120; ++step)
+		{
+			puppet.ragdoll->SetRootTarget({ 2.0f * time, 10.0f, 0.0f }, FQuaternion::Identity);
+			puppet.Step(1.0f / 60.0f);
+			time += 1.0f / 60.0f;
+		}
+
+		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) < 0.01f);
+		CHECK(puppet.ragdoll->GetPartPosition(0).x == doctest::Approx(2.0f * time).epsilon(0.01));
+		CHECK(puppet.ragdoll->GetPartPosition(0).y == doctest::Approx(10.0f).epsilon(0.002));
+		CHECK(puppet.ragdoll->GetPartLinearVelocity(0).x == doctest::Approx(2.0f).epsilon(0.05));
+
+		// The upper part stands on the root as it was made, an inverted pendulum held up by its motors
+		CHECK(puppet.JointError(FQuaternion::Identity) < 3.0f);
+		CHECK(puppet.ragdoll->GetPartPosition(1).y == doctest::Approx(10.4f).epsilon(0.002));
+	}
+
+	TEST_CASE("a joint turns its part to its target, the closer the stronger, and a limp one falls over")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+
+		const FQuaternion target = AboutZ(40.0f);
+		puppet.ragdoll->SetPartTarget(1, target);
+
+		const auto Hold = [&](float p_seconds)
+		{
+			for (float time = 0.0f; time < p_seconds; time += 1.0f / 60.0f)
+			{
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+			}
+		};
+
+		Hold(1.0f);
+		const float stiff = puppet.JointError(target);
+		CHECK(stiff < 3.0f);
+
+		puppet.ragdoll->SetPartStrength(1, 0.2f);
+		Hold(1.0f);
+		const float soft = puppet.JointError(target);
+		CHECK(soft > stiff);
+
+		// Limp, the upper part falls to its joint's limit, 60 degrees from the root, past the target
+		puppet.ragdoll->SetPartStrength(1, 0.0f);
+		Hold(2.0f);
+		CHECK(puppet.JointError(target) > 10.0f);
+		CHECK(puppet.JointError(FQuaternion::Identity) > 50.0f);
+
+		puppet.ragdoll->SetPartStrength(1, 1.0f);
+		Hold(1.5f);
+		CHECK(puppet.JointError(target) < 3.0f);
+	}
+
+	TEST_CASE("a root let go falls with the ragdoll, and is pulled back once held again")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+		puppet.ragdoll->SetRootStrength(0.0f);
+		CHECK(puppet.ragdoll->GetRootStrength() == 0.0f);
+
+		const auto Hold = [&](float p_seconds)
+		{
+			for (float time = 0.0f; time < p_seconds; time += 1.0f / 60.0f)
+			{
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+			}
+		};
+
+		Hold(0.5f);
+		CHECK(puppet.ragdoll->GetPartPosition(0).y < 9.0f);
+		CHECK(puppet.ragdoll->GetRootOffset().y < -1.0f);
+
+		puppet.ragdoll->SetRootStrength(1.0f);
+		Hold(1.5f);
+		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) < 0.02f);
+
+		// No longer driven, it hangs loose again and falls
+		puppet.ragdoll->SetDriven(false);
+		CHECK_FALSE(puppet.ragdoll->IsDriven());
+		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) == 0.0f);
+		puppet.Step(0.5f);
+		CHECK(puppet.ragdoll->GetPartPosition(0).y < 9.0f);
+	}
+
+	TEST_CASE("a target that jumps is taken as still, not as a speed")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+
+		puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+		puppet.Step(1.0f / 60.0f);
+
+		const FVector3 far = { 100.0f, 10.0f, 0.0f };
+		puppet.ragdoll->SetRootTarget(far, FQuaternion::Identity);
+		puppet.Step(1.0f / 60.0f);
+
+		// Where the target stands now: the root's place less its offset from it
+		const FVector3 target = puppet.ragdoll->GetPartPosition(0) - puppet.ragdoll->GetRootOffset();
+		CHECK(target.x == doctest::Approx(far.x).epsilon(0.0001));
+		CHECK(target.y == doctest::Approx(far.y).epsilon(0.0001));
+	}
+
+	TEST_CASE("strengths are clamped, a value that is not a number counts as none, and bad targets are ignored")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+
+		puppet.ragdoll->SetPartStrength(1, 3.0f);
+		CHECK(puppet.ragdoll->GetPartStrength(1) == 1.0f);
+		puppet.ragdoll->SetPartStrength(1, -2.0f);
+		CHECK(puppet.ragdoll->GetPartStrength(1) == 0.0f);
+		puppet.ragdoll->SetPartStrength(1, nan);
+		CHECK(puppet.ragdoll->GetPartStrength(1) == 0.0f);
+		puppet.ragdoll->SetPartStrength(1, 0.5f);
+		CHECK(puppet.ragdoll->GetPartStrength(1) == 0.5f);
+		CHECK(puppet.ragdoll->GetPartStrength(7) == 0.0f);
+		puppet.ragdoll->SetPartStrength(7, 1.0f); // No such part: nothing happens
+
+		puppet.ragdoll->SetRootStrength(nan);
+		CHECK(puppet.ragdoll->GetRootStrength() == 0.0f);
+		puppet.ragdoll->SetRootStrength(4.0f);
+		CHECK(puppet.ragdoll->GetRootStrength() == 1.0f);
+
+		puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+		puppet.ragdoll->SetRootTarget({ nan, 10.0f, 0.0f }, FQuaternion::Identity);
+		puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, { nan, 0.0f, 0.0f, 1.0f });
+		puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 0.0f });
+		puppet.ragdoll->SetPartTarget(1, { nan, 0.0f, 0.0f, 1.0f });
+		puppet.ragdoll->SetPartTarget(1, { 0.0f, 0.0f, 0.0f, 0.0f });
+		puppet.ragdoll->SetPartTarget(0, AboutZ(90.0f)); // The root has no joint
+		puppet.Step(1.0f);
+
+		for (size_t part = 0; part < puppet.ragdoll->GetPartCount(); ++part)
+		{
+			CHECK(IsFinite(puppet.ragdoll->GetPartPosition(part)));
+			CHECK(IsFinite(puppet.ragdoll->GetPartLinearVelocity(part)));
+			CHECK(IsFinite(puppet.ragdoll->GetPartAngularVelocity(part)));
+		}
+
+		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) < 0.02f);
+		CHECK(puppet.JointError(FQuaternion::Identity) < 5.0f);
+	}
+
+	TEST_CASE("targets taken between two steps are met at their own time, and the parts are read at it")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+
+		// Frames drawn at 90 per second, between the steps: each sets the targets for its own time, which the
+		// simulation is behind of by the time gathered toward its next step
+		constexpr float frame = 1.0f / 90.0f;
+		float time = 0.0f;
+
+		// The upper part swings to and fro, 30 degrees each way, a step behind it would trail by some 3 degrees
+		const auto swing = [](float p_time) { return AboutZ(30.0f * std::sin(6.0f * p_time)); };
+		float worstRoot = 0.0f;
+		float worstJoint = 0.0f;
+
+		for (int index = 0; index < 180; ++index)
+		{
+			puppet.engine.Update(frame);
+			time += frame;
+
+			const float ahead = puppet.engine.GetTimeSinceStep();
+			CHECK(ahead >= 0.0f);
+			CHECK(ahead < 1.0f / 60.0f);
+
+			if (index >= 60)
+			{
+				// Where the frame shows the parts, against where the previous frame's targets have moved on to
+				const FVector3 root = puppet.ragdoll->GetPartPosition(0, ahead);
+				worstRoot = std::max(worstRoot, std::abs(root.x - 2.0f * time));
+
+				const FQuaternion local = FQuaternion::Inverse(puppet.ragdoll->GetPartRotation(0, ahead)) * puppet.ragdoll->GetPartRotation(1, ahead);
+				const FQuaternion difference = FQuaternion::Normalize(FQuaternion::Inverse(swing(time)) * local);
+				worstJoint = std::max(worstJoint, 2.0f * std::acos(std::min(std::abs(difference.w), 1.0f)) * 180.0f / std::numbers::pi_v<float>);
+			}
+
+			puppet.ragdoll->SetRootTarget({ 2.0f * time, 10.0f, 0.0f }, FQuaternion::Identity, ahead);
+			puppet.ragdoll->SetPartTarget(1, swing(time), ahead);
+		}
+
+		// A step behind, the root would trail by 2 m/s over up to a step: some 3 centimetres
+		CHECK(worstRoot < 0.002f);
+		CHECK(worstJoint < 1.0f);
+	}
+
+	TEST_CASE("a part read ahead of the last step moves on as it moves, within a step or so")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.Step(0.5f);
+
+		// Falling free: read a little ahead, the root has moved on with its velocity
+		const FVector3 position = puppet.ragdoll->GetPartPosition(0);
+		const FVector3 velocity = puppet.ragdoll->GetPartLinearVelocity(0);
+		REQUIRE(velocity.y < -1.0f);
+
+		const FVector3 ahead = puppet.ragdoll->GetPartPosition(0, 0.01f);
+		CHECK(ahead.y == doctest::Approx(position.y + velocity.y * 0.01f).epsilon(0.0001));
+
+		// Not a number, or behind the step, it is read at the step; far ahead, no further than a few steps
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		CHECK(FVector3::Length(puppet.ragdoll->GetPartPosition(0, nan) - position) == 0.0f);
+		CHECK(FVector3::Length(puppet.ragdoll->GetPartPosition(0, -1.0f) - position) == 0.0f);
+		CHECK(puppet.ragdoll->GetPartPosition(0, 100.0f).y == doctest::Approx(position.y + velocity.y * 0.1f).epsilon(0.0001));
+
+		const FQuaternion rotation = puppet.ragdoll->GetPartRotation(1, nan);
+		CHECK(std::isfinite(rotation.x));
+		CHECK(std::isfinite(rotation.w));
+		CHECK(FVector3::Length(puppet.ragdoll->GetPartPosition(9, 0.01f)) == 0.0f);
+
+		// Targets set ahead by what is not a number are taken as set at the step
+		puppet.ragdoll->SetDriven(true);
+		puppet.ragdoll->SetRootTarget(position, FQuaternion::Identity, nan);
+		puppet.ragdoll->SetPartTarget(1, FQuaternion::Identity, nan);
+		puppet.Step(1.0f);
+		CHECK(IsFinite(puppet.ragdoll->GetPartPosition(1)));
+		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) < 0.02f);
+	}
+
+	TEST_CASE("the centre of mass weighs the parts, and the mass adds them up")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+
+		CHECK(puppet.ragdoll->GetMass() == doctest::Approx(10.0f).epsilon(0.01));
+
+		// Two equal capsules, each with its centre 0.2 metres above its joint
+		const FVector3 center = puppet.ragdoll->GetCenterOfMass();
+		CHECK(center.x == doctest::Approx(0.0f).epsilon(0.001));
+		CHECK(center.y == doctest::Approx(10.4f).epsilon(0.001));
+		CHECK(FVector3::Length(puppet.ragdoll->GetPartLinearVelocity(9)) == 0.0f);
+		CHECK(FVector3::Length(puppet.ragdoll->GetPartAngularVelocity(9)) == 0.0f);
 	}
 }

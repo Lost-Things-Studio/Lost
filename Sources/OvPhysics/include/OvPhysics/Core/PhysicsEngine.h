@@ -71,6 +71,11 @@ namespace OvPhysics::Core
 		*/
 		void Interpolate();
 
+		/**
+		* Returns the time gathered since the last step, toward the next: how far a frame is ahead of the simulation
+		*/
+		float GetTimeSinceStep() const;
+
 		/* Casts a ray against all Physical Object in the Scene and returns information on what was hit
 		 * @param p_origin
 		 * @param p_end

@@ -71,8 +71,9 @@ sets.
   (`SetAnimationSourceModel`, the rendered model by default), with a bone map for clips of another rig (`SetBoneMap`, as
   for a layer, see [Clips on other rigs](#clips-on-other-rigs)). In a file: `graph`, `animation_source`, `bone_map`.
 - **While it plays**, the skinned mesh renderer samples the graph's clips instead of its own layers, which come back
-  when the animator is disabled or removed. Its pose is worked out at the renderer's evaluation rate, and at once when
-  a state changes or a script changes the graph.
+  when the animator is disabled or removed. Its pose is worked out at the renderer's evaluation rate (at every frame
+  while it drives a ragdoll, see [Driven ragdolls](Physics.md#driven-ragdolls)), and at once when a state changes or a
+  script changes the graph.
 - **When**: once a frame, after every `OnUpdate` and before every `OnLateUpdate`: a parameter set in `OnUpdate` shows in
   the same frame, and `OnLateUpdate`, the looks and the spring bones see the graph's pose.
 - **Parameters**: `SetFloat`, `SetBool`, `SetTrigger` (set until a transition uses it up) and `ResetTrigger`, each
