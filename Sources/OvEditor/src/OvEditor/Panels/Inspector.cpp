@@ -31,6 +31,7 @@
 #include <OvCore/ECS/Components/CPointLight.h>
 #include <OvCore/ECS/Components/CAnimator.h>
 #include <OvCore/ECS/Components/CLookAt.h>
+#include <OvCore/ECS/Components/CTwoBoneIK.h>
 #include <OvCore/ECS/Components/CParticleSystem.h>
 #include <OvCore/ECS/Components/CTerrain.h>
 #include <OvCore/ECS/Components/CVegetation.h>
@@ -132,6 +133,7 @@ namespace
 		CreateComponentInfo<CBoneAttachment>("Bone Attachment"),
 		CreateComponentInfo<CAnimator>("Animator"),
 		CreateComponentInfo<CLookAt>("Look At"),
+		CreateComponentInfo<CTwoBoneIK>("Two Bone IK"),
 		CreateComponentInfo<CSpringBones>("Spring Bones"),
 		CreateComponentInfo<CAudioSource>("Audio Source"),
 		CreateComponentInfo<CAudioListener>("Audio Listener"),

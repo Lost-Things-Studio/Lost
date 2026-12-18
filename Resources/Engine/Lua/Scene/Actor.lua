@@ -196,6 +196,10 @@ function Actor:GetAnimator() end
 ---@return LookAt|nil
 function Actor:GetLookAt() end
 
+--- Returns the TwoBoneIK attached to this actor (If any)
+---@return TwoBoneIK|nil
+function Actor:GetTwoBoneIK() end
+
 --- Returns the SpringBones attached to this actor (If any)
 ---@return SpringBones|nil
 function Actor:GetSpringBones() end
@@ -352,6 +356,10 @@ function Actor:AddAnimator() end
 ---@return LookAt
 function Actor:AddLookAt() end
 
+--- Adds a TwoBoneIK component to the actor and returns it
+---@return TwoBoneIK
+function Actor:AddTwoBoneIK() end
+
 --- Adds a SpringBones component to the actor and returns it
 ---@return SpringBones
 function Actor:AddSpringBones() end
@@ -439,6 +447,9 @@ function Actor:RemoveAnimator() end
 
 --- Removes the LookAt component from the actor
 function Actor:RemoveLookAt() end
+
+--- Removes the TwoBoneIK component from the actor
+function Actor:RemoveTwoBoneIK() end
 
 --- Removes the SpringBones component from the actor
 function Actor:RemoveSpringBones() end

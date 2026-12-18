@@ -546,84 +546,10 @@ void OvCore::ECS::Components::Behaviour::OnInspector(OvUI::Internal::WidgetConta
 				}
 				else if constexpr (std::is_same_v<T, OvCore::Scripting::ActorRef>)
 				{
-					// Determine display name and tooltip from the scene.
-					auto resolveDisplayName = [](uint64_t guid) -> std::string {
-						if (guid == 0) return "";
-						auto* scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene();
-						auto* actor = scene ? scene->FindActorByGUID(guid) : nullptr;
-						return actor ? actor->GetName() : "(Missing)";
-					};
-
-					const OvCore::Scripting::ActorRef initial = getter();
-					auto& w = p_root.CreateWidget<OvUI::Widgets::InputFields::ActorField>(initial.guid);
-					w.iconTextureID = OvCore::Helpers::GUIHelpers::GetActorIconID();
-					w.displayFormatter = [resolveDisplayName](uint64_t guid) { return resolveDisplayName(guid); };
-					w.tooltipFormatter = [](uint64_t guid) -> std::string {
-						return guid != 0 ? std::format("GUID: {:016X}", guid) : "";
-					};
-
-					auto widgetPtr = std::shared_ptr<OvUI::Widgets::InputFields::ActorField>(&w, [](void*) {});
-
-					w.template AddPlugin<OvUI::Plugins::DataDispatcher<uint64_t>>().RegisterGatherer(
-						[getter]() -> uint64_t { return getter().guid; }
+					auto& w = OvCore::Helpers::GUIDrawer::CreateActorField(p_root,
+						[getter]() -> uint64_t { return getter().guid; },
+						[setter](uint64_t p_guid) { setter(OvCore::Scripting::ActorRef{ p_guid }); }
 					);
-
-					// Drag-drop: accept an actor dropped from the hierarchy.
-					using ActorPayload = std::pair<OvCore::ECS::Actor*, OvUI::Widgets::Layout::TreeNode*>;
-					w.template AddPlugin<OvUI::Plugins::DDTarget<ActorPayload>>("Actor").DataReceivedEvent +=
-						[widgetPtr, setter](ActorPayload p_payload)
-					{
-						if (p_payload.first)
-						{
-							widgetPtr->content = p_payload.first->GetGUID();
-							setter(OvCore::Scripting::ActorRef{widgetPtr->content});
-						}
-					};
-
-					// Double-click: select the referenced actor in the hierarchy.
-					w.DoubleClickedEvent += [widgetPtr]()
-					{
-						OvCore::Helpers::GUIHelpers::SelectActor(widgetPtr->content);
-					};
-
-					// Picker button: list all scene actors.
-					auto token = std::make_shared<bool>(true);
-					w.ClickedEvent += [widgetPtr, setter, token]()
-					{
-						auto* scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene();
-						if (!scene) return;
-
-						std::weak_ptr<bool> weak = token;
-						OvCore::Helpers::GUIHelpers::PickerItemList items;
-						items.Add({ "__none__", "None", "Clear the current selection", 0u,
-							[widgetPtr, setter, weak]()
-							{
-								if (weak.expired()) return;
-								widgetPtr->content = 0;
-								setter(OvCore::Scripting::ActorRef{0});
-							}
-						});
-						for (auto& actor : scene->GetActors())
-						{
-							const uint64_t guid = actor->GetGUID();
-							items.Add({
-								std::to_string(guid),
-								actor->GetName(),
-								"GUID: " + std::format("{:016X}", guid),
-								OvCore::Helpers::GUIHelpers::GetActorIconID(),
-								[widgetPtr, setter, guid, weak]()
-								{
-									if (!weak.expired())
-									{
-										widgetPtr->content = guid;
-										setter(OvCore::Scripting::ActorRef{guid});
-									}
-								}
-							});
-						}
-
-						OvCore::Helpers::GUIHelpers::OpenPicker(std::move(items), "Select Actor");
-					};
 
 					inputPtr = &w;
 				}

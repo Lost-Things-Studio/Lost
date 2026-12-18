@@ -20,6 +20,7 @@
 #include <OvCore/ECS/Components/CLight.h>
 #include <OvCore/ECS/Components/CAnimator.h>
 #include <OvCore/ECS/Components/CLookAt.h>
+#include <OvCore/ECS/Components/CTwoBoneIK.h>
 #include <OvCore/ECS/Components/CModelRenderer.h>
 #include <OvCore/ECS/Components/CParticleSystem.h>
 #include <OvCore/ECS/Components/CTerrain.h>
@@ -58,6 +59,7 @@ namespace OvCore::SceneSystem
 			std::vector<ECS::Components::CSkinnedMeshRenderer*> skinnedMeshRenderers;
 			std::vector<ECS::Components::CAnimator*> animators;
 			std::vector<ECS::Components::CLookAt*> lookAts;
+			std::vector<ECS::Components::CTwoBoneIK*> twoBoneIKs;
 			std::vector<ECS::Components::CSpringBones*> springBones;
 		};
 
@@ -152,7 +154,8 @@ namespace OvCore::SceneSystem
 
 		/**
 		* Applies the animation constraints over the frame's pose, once the scripts have run: every look at, then every
-		* spring bones (whose chains hang from the looks' bones). Called by LateUpdate
+		* two-bone IK (whose chains start from the pose the looks left), then every spring bones (whose chains hang from
+		* the bones as both turned them). Called by LateUpdate
 		* @param p_deltaTime
 		*/
 		void UpdateAnimationConstraints(float p_deltaTime);
