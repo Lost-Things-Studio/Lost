@@ -22,6 +22,7 @@
 #include <OvUI/Widgets/Drags/DragMultipleScalars.h>
 #include <OvUI/Widgets/InputFields/InputText.h>
 #include <OvUI/Widgets/InputFields/AssetField.h>
+#include <OvUI/Widgets/InputFields/ActorField.h>
 #include <OvUI/Types/Color.h>
 
 namespace OvCore::Resources
@@ -80,6 +81,24 @@ namespace OvCore::Helpers
 		static std::string GetAssetTooltip(const std::string& p_path);
 
 		static OvUI::Widgets::InputFields::AssetField& DrawScene(OvUI::Internal::WidgetContainer& p_root, const std::string& p_name, std::function<std::string()> p_gatherer, std::function<void(std::string)> p_provider);
+
+		/**
+		* Creates a field that names an actor of the current scene: an actor dropped from the hierarchy, or picked from a
+		* list of the scene's actors, sets it; a double click selects it in the hierarchy
+		* @param p_root
+		* @param p_gatherer (the actor's GUID, 0 for none)
+		* @param p_provider
+		*/
+		static OvUI::Widgets::InputFields::ActorField& CreateActorField(OvUI::Internal::WidgetContainer& p_root, std::function<uint64_t()> p_gatherer, std::function<void(uint64_t)> p_provider);
+
+		/**
+		* Draws a title, then an actor field (see CreateActorField)
+		* @param p_root
+		* @param p_name
+		* @param p_gatherer (the actor's GUID, 0 for none)
+		* @param p_provider
+		*/
+		static OvUI::Widgets::InputFields::ActorField& DrawActor(OvUI::Internal::WidgetContainer& p_root, const std::string& p_name, std::function<uint64_t()> p_gatherer, std::function<void(uint64_t)> p_provider);
 
 		/**
 		* Creates a full-width search bar with an optional search icon

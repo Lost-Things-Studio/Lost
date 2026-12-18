@@ -378,6 +378,14 @@ Lost's first version: Overload 1.9 and the changes below.
   image. A texture tells its path and size (`GetPath`, `GetWidth`, `GetHeight`), and `Material:Get` and `Set` read and
   set it on a `sampler2D`. `baregl::Texture::UploadRegion` writes a region of a 2D texture. The Lua API is now 1.34. See
   [Docs/Rendering.md](Docs/Rendering.md#textures-made-from-lua).
+- **Two-bone IK**: the `TwoBoneIK` component bends named chains of three bones (arms, legs) so that their tips reach
+  a target, an actor or a point, over the animation: towards a hint (an elbow out, a knee forward) or in the plane the
+  animation gives the chain, the tip taking the target's rotation, with an offset in the target's space, weights for
+  the whole, the position, the rotation and the hint, faded in and out, a softness that slows the reach before the
+  chain straightens. Targets riding a bone are placed first, without a frame of lag; a chain that cannot be solved
+  keeps the animation's pose and says why. It applies after the looks and before the spring bones. In C++,
+  `OvCore::Animation::TwoBoneIKSolver`; the editor's actor field is `GUIDrawer::DrawActor`. The Lua API is now 1.35.
+  See [Docs/Animation.md](Docs/Animation.md#two-bone-ik).
 
 ### Changed
 

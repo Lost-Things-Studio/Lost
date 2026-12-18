@@ -263,11 +263,53 @@ a cape, a tail) as the body moves, over the animation.
 - **Reading it**: `GetChainCount()`, `GetJointPosition(chain, bone)` (the end of a bone as simulated, in the world),
   and `GetError()` (an unknown bone or collider, a chain of one bone), which the inspector shows too.
 
-## Look at and spring bones in the frame
+## Two-bone IK
 
-- They apply once a frame, after every script (and the animators) (`OnLateUpdate`, `Events.AddLateUpdate`) and before the skeleton is
-  worked out and the bone attachments placed: the looks first, then the spring bones, which hang from the bones as
-  the looks turned them.
+The `TwoBoneIK` component ("Two Bone IK" in the editor) bends chains of three bones of its actor's skinned mesh (an
+arm, a leg) so that the last one reaches a target, over the animation: hands on a rifle's grips, a foot on a step.
+
+- **Chains**: `SetChain(name, settings)` adds a chain or changes the settings given, the others keeping theirs. An
+  actor has one component and as many chains as it needs (`"LeftHand"`, `"RightHand"`), solved in the order they
+  were added.
+  - `tip` (the bone that reaches, a new chain needs it), `mid` and `root` (the bones that bend, by default the bone
+    above the tip and the one above that; the tip must hang under the mid and the mid under the root);
+  - `weight` (0 to 1, how much of the solved pose replaces the animation's, 1), `positionWeight` (how far the goal
+    goes from the animated tip to the target, 1), `rotationWeight` (how much the tip takes the target's rotation, 1),
+    `hintWeight` (how much the bend turns towards the hint, 1), `softness` (0 to 0.5, the share of the chain's length
+    over which it slows down before it straightens, 0), `fadeTime` (seconds to reach a new weight, 0.2), `enabled`;
+  - an unknown setting raises an error that names it, and so does a chain name no chain has.
+- **The target**: an actor (`SetChainTarget(name, actor)`), or a point in the world with a rotation or not
+  (`SetChainTargetPosition(name, position[, rotation])`), plus an offset in the target's space
+  (`SetChainTargetOffset(name, position, rotation)`, a hand's palm from the grip's marker). A target actor gives its
+  rotation; a point without one leaves the tip as the animation turns it. `ClearChainTarget` fades the chain out.
+- **The hint** (the pole): an actor (`SetChainHint`) or a point (`SetChainHintPosition`) the middle joint bends
+  towards (an elbow out, a knee forward). Without one, the chain bends in the plane the animation gives it; a chain
+  the animation holds straight bends about its mid bone's own axes. `ClearChainHint`.
+- **The solve** (`OvCore::Animation::TwoBoneIKSolver`): the analytic one, in the model's space. The middle joint opens
+  or closes to the distance of the goal by the law of cosines, then the root turns the tip onto the goal, then the
+  chain turns about the line to the goal to bring the middle joint towards the hint. The bones keep their lengths and
+  their twists; a target out of reach straightens the chain towards it. With a `softness`, the reach slows down
+  smoothly over the last part of the length (soft IK), so an arm never snaps straight.
+- **Targets on the body**: a target or a hint riding a bone (a bone attachment, or under one) is placed for the frame
+  before the chain is solved, so hands on a rifle carried by the chest follow it without a frame of lag.
+- **The weight**: `SetChainWeight(name, 0 to 1)` reached over the chain's `fadeTime`; a chain without a target, or
+  disabled, fades to 0. Below 1, the solved rotations are blended with the animation's, bone by bone in their
+  parents' space.
+- **Reading it**: `GetChainCurrentWeight` (where the fade is), `GetChainReachError` (metres between the tip and the
+  goal, in the world), `GetChainState` (`"REACHED"`, `"OUT_OF_REACH"`, `"DEGENERATE"`, `"IDLE"`), `GetChainError`
+  (an unknown bone, bones that make no chain, a target or a hint actor that is gone), `GetError` (no skinned mesh),
+  `GetChainNames`, `GetChainSettings`, `Reset()` (every chain at its weight at once). The inspector shows them too.
+- **What never breaks the pose**: a bone of no length, a goal on the root, a value that is not finite, a straight
+  chain without a hint: the chain keeps the animation's pose, its state `"DEGENERATE"`, never a NaN.
+- In a file: the chains with their bones, settings, target, hint and offsets; actors by GUID, which a prefab's
+  instances remap to their own copies.
+
+## Constraints in the frame
+
+- The looks, the two-bone IK chains and the spring bones apply once a frame, after every script (and the animators)
+  (`OnLateUpdate`, `Events.AddLateUpdate`) and before the skeleton is worked out and the bone attachments placed: the
+  looks first, then the two-bone IK chains (a chain solved from the bones as the looks and the chains before it left
+  them), then the spring bones, which hang from the bones as the others left them.
 - They start from the frame's pose, the clips' and the scripts', never from what they wrote the frame before: the
   renderer keeps their rotations apart from that pose, and a script reading a bone in its `OnUpdate` gets the bone
   as they left it the frame before.
@@ -278,8 +320,8 @@ a cape, a tail) as the body moves, over the animation.
 - **On demand, once per change**: the renderer samples its clips into a pose, then works the skeleton (global
   transforms, skinning matrices) out of it, only when something needs them:
   - a script reading a bone (`GetBoneLocal*`, `GetBoneGlobal*`);
-  - the scene, once a frame after every `OnLateUpdate` and `Events.AddLateUpdate` callback and the looks and spring
-    bones, before bone attachments are placed;
+  - the scene, once a frame after every `OnLateUpdate` and `Events.AddLateUpdate` callback and the constraints (the
+    looks, the two-bone IK chains, the spring bones), before bone attachments are placed;
   - the drawing, in the editor outside play.
 - **In the order a script makes its calls**: a write applies what was set before it. A weight changed and then a
   bone turned gives the bone turned; a bone turned and then a weight changed gives the clips' pose, as the weight's

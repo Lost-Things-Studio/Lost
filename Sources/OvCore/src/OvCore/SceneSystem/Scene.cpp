@@ -188,7 +188,10 @@ void OvCore::SceneSystem::Scene::UpdateAnimationConstraints(float p_deltaTime)
 {
 	ZoneScoped;
 
-	const bool constrained = !m_fastAccessComponents.lookAts.empty() || !m_fastAccessComponents.springBones.empty();
+	const bool constrained =
+		!m_fastAccessComponents.lookAts.empty() ||
+		!m_fastAccessComponents.twoBoneIKs.empty() ||
+		!m_fastAccessComponents.springBones.empty();
 
 	// Once the last constraint is gone, the bones it turned are let go one last time
 	if (!constrained && !m_constraintsApplied)
@@ -209,6 +212,15 @@ void OvCore::SceneSystem::Scene::UpdateAnimationConstraints(float p_deltaTime)
 		if (lookAt->owner.IsActive())
 		{
 			lookAt->Apply(*this, p_deltaTime);
+		}
+	}
+
+	// A two-bone chain may place a bone attachment its target rides, which adds or removes no component
+	for (auto twoBoneIK : m_fastAccessComponents.twoBoneIKs)
+	{
+		if (twoBoneIK->owner.IsActive())
+		{
+			twoBoneIK->Apply(*this, p_deltaTime);
 		}
 	}
 
@@ -739,6 +751,9 @@ void OvCore::SceneSystem::Scene::OnComponentAdded(ECS::Components::AComponent& p
 	if (auto result = dynamic_cast<ECS::Components::CLookAt*>(&p_compononent))
 		m_fastAccessComponents.lookAts.push_back(result);
 
+	if (auto result = dynamic_cast<ECS::Components::CTwoBoneIK*>(&p_compononent))
+		m_fastAccessComponents.twoBoneIKs.push_back(result);
+
 	if (auto result = dynamic_cast<ECS::Components::CSpringBones*>(&p_compononent))
 		m_fastAccessComponents.springBones.push_back(result);
 }
@@ -791,6 +806,9 @@ void OvCore::SceneSystem::Scene::OnComponentRemoved(ECS::Components::AComponent&
 
 	if (auto result = dynamic_cast<ECS::Components::CLookAt*>(&p_compononent))
 		m_fastAccessComponents.lookAts.erase(std::remove(m_fastAccessComponents.lookAts.begin(), m_fastAccessComponents.lookAts.end(), result), m_fastAccessComponents.lookAts.end());
+
+	if (auto result = dynamic_cast<ECS::Components::CTwoBoneIK*>(&p_compononent))
+		m_fastAccessComponents.twoBoneIKs.erase(std::remove(m_fastAccessComponents.twoBoneIKs.begin(), m_fastAccessComponents.twoBoneIKs.end(), result), m_fastAccessComponents.twoBoneIKs.end());
 
 	if (auto result = dynamic_cast<ECS::Components::CSpringBones*>(&p_compononent))
 		m_fastAccessComponents.springBones.erase(std::remove(m_fastAccessComponents.springBones.begin(), m_fastAccessComponents.springBones.end(), result), m_fastAccessComponents.springBones.end());

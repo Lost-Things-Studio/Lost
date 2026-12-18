@@ -32,6 +32,7 @@
 #include <OvCore/Rendering/UIRenderingUtils.h>
 #include <OvCore/ECS/Components/CLookAt.h>
 #include <OvCore/ECS/Components/CSpringBones.h>
+#include <OvCore/ECS/Components/CTwoBoneIK.h>
 #include <OvCore/ECS/Components/CCamera.h>  
 #include <OvCore/ECS/Components/CDirectionalLight.h>  
 #include <OvCore/ECS/Components/CMaterialRenderer.h>  
@@ -2055,6 +2056,205 @@ void BindLuaComponents(sol::state& p_luaState)
 		"GetChainCount", &CSpringBones::GetChainCount,
 		"GetJointPosition", &CSpringBones::GetJointPosition,
 		"GetError", [](CSpringBones& p_this) { return p_this.GetError(); }
+	);
+
+	// A two-bone chain's settings from a table, over the ones it has: a key it does not know raises an error
+	const auto readChain = [](const sol::table& p_table, CTwoBoneIK::Chain p_chain)
+	{
+		for (const auto& [key, value] : p_table)
+		{
+			const std::string name = key.is<std::string>() ? key.as<std::string>() : std::string{};
+			std::string* bone =
+				name == "tip" ? &p_chain.tip :
+				name == "mid" ? &p_chain.mid :
+				name == "root" ? &p_chain.root :
+				nullptr;
+			float* number =
+				name == "weight" ? &p_chain.settings.weight :
+				name == "positionWeight" ? &p_chain.settings.positionWeight :
+				name == "rotationWeight" ? &p_chain.settings.rotationWeight :
+				name == "hintWeight" ? &p_chain.settings.hintWeight :
+				name == "softness" ? &p_chain.settings.softness :
+				name == "fadeTime" ? &p_chain.fadeTime :
+				nullptr;
+
+			if (bone)
+			{
+				if (value.get_type() != sol::type::string)
+				{
+					throw sol::error("TwoBoneIK: setting '" + name + "' must be a bone name");
+				}
+				*bone = value.as<std::string>();
+			}
+			else if (number)
+			{
+				if (value.get_type() != sol::type::number)
+				{
+					throw sol::error("TwoBoneIK: setting '" + name + "' must be a number");
+				}
+				*number = value.as<float>();
+			}
+			else if (name == "enabled")
+			{
+				if (value.get_type() != sol::type::boolean)
+				{
+					throw sol::error("TwoBoneIK: setting 'enabled' must be a boolean");
+				}
+				p_chain.enabled = value.as<bool>();
+			}
+			else
+			{
+				throw sol::error("TwoBoneIK: unknown setting '" + name + "' (tip, mid, root, weight, positionWeight, rotationWeight, hintWeight, softness, fadeTime, enabled)");
+			}
+		}
+
+		return p_chain;
+	};
+
+	// Every call that names a chain raises an error for a name the component does not have: a typo is not lost
+	const auto requireChain = [](const CTwoBoneIK& p_this, const std::string& p_name) -> const CTwoBoneIK::Chain&
+	{
+		const auto* chain = p_this.FindChain(p_name);
+		if (!chain)
+		{
+			throw sol::error("TwoBoneIK: no chain '" + p_name + "'");
+		}
+		return *chain;
+	};
+
+	const auto requireStatus = [requireChain](const CTwoBoneIK& p_this, const std::string& p_name)
+	{
+		requireChain(p_this, p_name);
+		return *p_this.GetChainStatus(p_name);
+	};
+
+	p_luaState.new_usertype<CTwoBoneIK>("TwoBoneIK",
+		sol::base_classes, sol::bases<AComponent>(),
+		"SetChain", [readChain](CTwoBoneIK& p_this, const std::string& p_name, sol::optional<sol::table> p_settings)
+		{
+			if (p_name.empty())
+			{
+				throw sol::error("TwoBoneIK:SetChain: a chain needs a name");
+			}
+
+			const auto* existing = p_this.FindChain(p_name);
+			CTwoBoneIK::Chain chain = existing ? *existing : CTwoBoneIK::Chain{};
+			chain.name = p_name;
+
+			if (p_settings)
+			{
+				chain = readChain(*p_settings, chain);
+			}
+
+			if (chain.tip.empty())
+			{
+				throw sol::error("TwoBoneIK:SetChain: chain '" + p_name + "' needs a 'tip' bone");
+			}
+
+			p_this.SetChain(chain);
+		},
+		"GetChainSettings", [requireChain](CTwoBoneIK& p_this, const std::string& p_name, sol::this_state p_state)
+		{
+			const auto& chain = requireChain(p_this, p_name);
+			sol::state_view lua(p_state);
+			sol::table result = lua.create_table();
+			result["tip"] = chain.tip;
+			result["mid"] = chain.mid;
+			result["root"] = chain.root;
+			result["weight"] = chain.settings.weight;
+			result["positionWeight"] = chain.settings.positionWeight;
+			result["rotationWeight"] = chain.settings.rotationWeight;
+			result["hintWeight"] = chain.settings.hintWeight;
+			result["softness"] = chain.settings.softness;
+			result["fadeTime"] = chain.fadeTime;
+			result["enabled"] = chain.enabled;
+			return result;
+		},
+		"RemoveChain", &CTwoBoneIK::RemoveChain,
+		"HasChain", [](CTwoBoneIK& p_this, const std::string& p_name) { return p_this.FindChain(p_name) != nullptr; },
+		"GetChainNames", [writeNames](CTwoBoneIK& p_this, sol::this_state p_state)
+		{
+			std::vector<std::string> names;
+			for (const auto& chain : p_this.GetChains()) names.push_back(chain.name);
+			return writeNames(p_state, names);
+		},
+		"SetChainTarget", [requireChain](CTwoBoneIK& p_this, const std::string& p_name, std::optional<OvCore::Scripting::ActorRef> p_target)
+		{
+			requireChain(p_this, p_name);
+			p_this.SetChainTarget(p_name, p_target && p_target->guid != 0 ? &p_target->Resolve() : nullptr);
+		},
+		"GetChainTarget", [requireChain](CTwoBoneIK& p_this, const std::string& p_name) -> std::optional<OvCore::Scripting::ActorRef>
+		{
+			const auto& chain = requireChain(p_this, p_name);
+			if (chain.targetGUID == 0) return std::nullopt;
+			return OvCore::Scripting::ActorRef{ chain.targetGUID };
+		},
+		"SetChainTargetPosition", [requireChain](CTwoBoneIK& p_this, const std::string& p_name, const OvMaths::FVector3& p_position, sol::optional<OvMaths::FQuaternion> p_rotation)
+		{
+			requireChain(p_this, p_name);
+			p_this.SetChainTargetPosition(p_name, p_position, p_rotation ? std::optional<OvMaths::FQuaternion>{ *p_rotation } : std::nullopt);
+		},
+		"GetChainTargetPosition", [requireChain](CTwoBoneIK& p_this, const std::string& p_name) { return requireChain(p_this, p_name).targetPosition; },
+		"GetChainTargetRotation", [requireChain](CTwoBoneIK& p_this, const std::string& p_name) { return requireChain(p_this, p_name).targetRotation; },
+		"SetChainTargetOffset", [requireChain](CTwoBoneIK& p_this, const std::string& p_name, const OvMaths::FVector3& p_position, sol::optional<OvMaths::FQuaternion> p_rotation)
+		{
+			requireChain(p_this, p_name);
+			p_this.SetChainTargetOffset(p_name, p_position, p_rotation.value_or(OvMaths::FQuaternion::Identity));
+		},
+		"GetChainTargetOffset", [requireChain](CTwoBoneIK& p_this, const std::string& p_name)
+		{
+			const auto& chain = requireChain(p_this, p_name);
+			return std::make_tuple(chain.positionOffset, chain.rotationOffset);
+		},
+		"ClearChainTarget", [requireChain](CTwoBoneIK& p_this, const std::string& p_name)
+		{
+			requireChain(p_this, p_name);
+			p_this.ClearChainTarget(p_name);
+		},
+		"HasChainTarget", [requireChain](CTwoBoneIK& p_this, const std::string& p_name)
+		{
+			const auto& chain = requireChain(p_this, p_name);
+			return chain.targetGUID != 0 || chain.targetPosition.has_value();
+		},
+		"SetChainHint", [requireChain](CTwoBoneIK& p_this, const std::string& p_name, std::optional<OvCore::Scripting::ActorRef> p_hint)
+		{
+			requireChain(p_this, p_name);
+			p_this.SetChainHint(p_name, p_hint && p_hint->guid != 0 ? &p_hint->Resolve() : nullptr);
+		},
+		"GetChainHint", [requireChain](CTwoBoneIK& p_this, const std::string& p_name) -> std::optional<OvCore::Scripting::ActorRef>
+		{
+			const auto& chain = requireChain(p_this, p_name);
+			if (chain.hintGUID == 0) return std::nullopt;
+			return OvCore::Scripting::ActorRef{ chain.hintGUID };
+		},
+		"SetChainHintPosition", [requireChain](CTwoBoneIK& p_this, const std::string& p_name, const OvMaths::FVector3& p_position)
+		{
+			requireChain(p_this, p_name);
+			p_this.SetChainHintPosition(p_name, p_position);
+		},
+		"GetChainHintPosition", [requireChain](CTwoBoneIK& p_this, const std::string& p_name) { return requireChain(p_this, p_name).hintPosition; },
+		"ClearChainHint", [requireChain](CTwoBoneIK& p_this, const std::string& p_name)
+		{
+			requireChain(p_this, p_name);
+			p_this.ClearChainHint(p_name);
+		},
+		"HasChainHint", [requireChain](CTwoBoneIK& p_this, const std::string& p_name)
+		{
+			const auto& chain = requireChain(p_this, p_name);
+			return chain.hintGUID != 0 || chain.hintPosition.has_value();
+		},
+		"SetChainWeight", [requireChain](CTwoBoneIK& p_this, const std::string& p_name, float p_weight)
+		{
+			requireChain(p_this, p_name);
+			p_this.SetChainWeight(p_name, p_weight);
+		},
+		"GetChainWeight", [requireChain](CTwoBoneIK& p_this, const std::string& p_name) { return requireChain(p_this, p_name).settings.weight; },
+		"GetChainCurrentWeight", [requireStatus](CTwoBoneIK& p_this, const std::string& p_name) { return requireStatus(p_this, p_name).currentWeight; },
+		"GetChainReachError", [requireStatus](CTwoBoneIK& p_this, const std::string& p_name) { return requireStatus(p_this, p_name).reachError; },
+		"GetChainState", [requireStatus](CTwoBoneIK& p_this, const std::string& p_name) { return std::string{ ToString(requireStatus(p_this, p_name).state) }; },
+		"GetChainError", [requireStatus](CTwoBoneIK& p_this, const std::string& p_name) { return requireStatus(p_this, p_name).error; },
+		"Reset", &CTwoBoneIK::Reset,
+		"GetError", [](CTwoBoneIK& p_this) { return p_this.GetError(); }
 	);
 
 	// A layer given by its index (from 0) or its name; the first layer when none is given

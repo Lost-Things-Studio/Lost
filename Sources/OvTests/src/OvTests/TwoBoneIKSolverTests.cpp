@@ -1,0 +1,356 @@
+/**
+* @project: Overload
+* @author: Overload Tech.
+* @licence: MIT
+*/
+
+#include <cmath>
+#include <algorithm>
+#include <limits>
+#include <optional>
+#include <numbers>
+
+#include <doctest/doctest.h>
+
+#include <OvCore/Animation/TwoBoneIKSolver.h>
+
+using OvCore::Animation::ETwoBoneIKState;
+using OvCore::Animation::TwoBoneIKInput;
+using OvCore::Animation::TwoBoneIKResult;
+using OvCore::Animation::TwoBoneIKSettings;
+using OvCore::Animation::TwoBoneIKSolver;
+using OvMaths::FQuaternion;
+using OvMaths::FVector3;
+
+namespace
+{
+	constexpr float kPi = std::numbers::pi_v<float>;
+
+	// The angle between two rotations, radians
+	float Angle(const FQuaternion& p_a, const FQuaternion& p_b)
+	{
+		const float dot = std::abs(FQuaternion::DotProduct(FQuaternion::Normalize(p_a), FQuaternion::Normalize(p_b)));
+		return 2.0f * std::acos(std::min(dot, 1.0f));
+	}
+
+	bool SameRotation(const FQuaternion& p_a, const FQuaternion& p_b, float p_tolerance = 1e-4f)
+	{
+		return std::abs(std::abs(FQuaternion::DotProduct(FQuaternion::Normalize(p_a), FQuaternion::Normalize(p_b))) - 1.0f) <= p_tolerance;
+	}
+
+	bool Near(const FVector3& p_a, const FVector3& p_b, float p_tolerance)
+	{
+		return FVector3::Distance(p_a, p_b) <= p_tolerance;
+	}
+
+	bool Finite(const FVector3& p_value)
+	{
+		return std::isfinite(p_value.x) && std::isfinite(p_value.y) && std::isfinite(p_value.z);
+	}
+
+	bool Finite(const FQuaternion& p_value)
+	{
+		return std::isfinite(p_value.x) && std::isfinite(p_value.y) && std::isfinite(p_value.z) && std::isfinite(p_value.w);
+	}
+
+	// The angle at the mid, between the two bones: pi for a straight chain
+	float MidAngle(const FVector3& p_root, const FVector3& p_mid, const FVector3& p_tip)
+	{
+		return FVector3::AngleBetween(p_root - p_mid, p_tip - p_mid);
+	}
+
+	// An arm hanging down from the origin, a little bent forward at the elbow, each joint turned its own way
+	TwoBoneIKInput Arm()
+	{
+		TwoBoneIKInput input;
+		input.rootPosition = { 0.0f, 0.0f, 0.0f };
+		input.midPosition = { 0.0f, -0.3f, 0.05f };
+		input.tipPosition = { 0.0f, -0.55f, 0.0f };
+		input.rootRotation = FQuaternion(FVector3{ 10.0f, 20.0f, 30.0f });
+		input.midRotation = FQuaternion(FVector3{ -40.0f, 5.0f, 15.0f });
+		input.tipRotation = FQuaternion(FVector3{ 0.0f, 90.0f, -20.0f });
+		input.targetPosition = { 0.2f, -0.3f, 0.25f };
+		return input;
+	}
+
+	// The joints' positions must follow the bones' rotations: each bone's offset turns as its bone turned
+	void CheckRigid(const TwoBoneIKInput& p_input, const TwoBoneIKResult& p_result)
+	{
+		const FQuaternion rootTurn = p_result.rootRotation * FQuaternion::Inverse(p_input.rootRotation);
+		const FQuaternion midTurn = p_result.midRotation * FQuaternion::Inverse(p_input.midRotation);
+
+		CHECK(Near(p_result.midPosition, p_input.rootPosition + rootTurn * (p_input.midPosition - p_input.rootPosition), 1e-4f));
+		CHECK(Near(p_result.tipPosition, p_result.midPosition + midTurn * (p_input.tipPosition - p_input.midPosition), 1e-4f));
+	}
+}
+
+TEST_SUITE("Two-bone IK")
+{
+	TEST_CASE("SoftDistance is the distance up to the soft part, then slows down short of the length")
+	{
+		CHECK(TwoBoneIKSolver::SoftDistance(0.7f, 1.0f, 0.0f) == doctest::Approx(0.7f));
+		CHECK(TwoBoneIKSolver::SoftDistance(2.0f, 1.0f, 0.0f) == doctest::Approx(2.0f));
+		CHECK(TwoBoneIKSolver::SoftDistance(0.75f, 1.0f, 0.2f) == doctest::Approx(0.75f));
+		CHECK(TwoBoneIKSolver::SoftDistance(0.85f, 1.0f, 0.2f) == doctest::Approx(0.8f + 0.2f * (1.0f - std::exp(-0.25f))));
+		CHECK(TwoBoneIKSolver::SoftDistance(0.8f, 1.0f, 0.2f) == doctest::Approx(0.8f));
+
+		// Continuous where it starts, rising all the way, and never at the full length
+		float previous = 0.0f;
+		for (int i = 0; i <= 300; ++i)
+		{
+			const float distance = static_cast<float>(i) / 100.0f;
+			const float soft = TwoBoneIKSolver::SoftDistance(distance, 1.0f, 0.2f);
+			CHECK(soft >= previous - 1e-6f);
+			CHECK(soft <= std::min(distance, 1.0f) + 1e-6f);
+			previous = soft;
+		}
+
+		CHECK(TwoBoneIKSolver::SoftDistance(0.8001f, 1.0f, 0.2f) == doctest::Approx(0.8001f).epsilon(1e-4));
+		CHECK(TwoBoneIKSolver::SoftDistance(1.0f, 1.0f, 0.2f) < 1.0f);
+		CHECK(TwoBoneIKSolver::SoftDistance(1.0f, 1.0f, 0.2f) > 0.9f);
+	}
+
+	TEST_CASE("FromToRotation turns one direction onto another, opposite ones included")
+	{
+		const FVector3 from = FVector3::Normalize({ 1.0f, 2.0f, -0.5f });
+		const FVector3 to = FVector3::Normalize({ -0.3f, 0.1f, 1.0f });
+		CHECK(Near(TwoBoneIKSolver::FromToRotation(from, to) * from, to, 1e-5f));
+		CHECK(Near(TwoBoneIKSolver::FromToRotation(from * 3.0f, to * 0.2f) * from, to, 1e-5f));
+		CHECK(SameRotation(TwoBoneIKSolver::FromToRotation(from, from), FQuaternion::Identity));
+		CHECK(Near(TwoBoneIKSolver::FromToRotation(from, -from) * from, -from, 1e-5f));
+		CHECK(Near(TwoBoneIKSolver::FromToRotation({ 0.0f, 1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }) * FVector3{ 0.0f, 1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, 1e-5f));
+		CHECK(SameRotation(TwoBoneIKSolver::FromToRotation({ 0.0f, 0.0f, 0.0f }, to), FQuaternion::Identity));
+	}
+
+	TEST_CASE("a target within reach gets the tip, and the bones keep their lengths")
+	{
+		const TwoBoneIKInput input = Arm();
+		const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+
+		CHECK(result.state == ETwoBoneIKState::REACHED);
+		CHECK(result.reachError < 1e-4f);
+		CHECK(Near(result.tipPosition, input.targetPosition, 1e-4f));
+		CHECK(FVector3::Distance(result.midPosition, input.rootPosition) == doctest::Approx(FVector3::Distance(input.midPosition, input.rootPosition)).epsilon(1e-4));
+		CHECK(FVector3::Distance(result.tipPosition, result.midPosition) == doctest::Approx(FVector3::Distance(input.tipPosition, input.midPosition)).epsilon(1e-4));
+		CheckRigid(input, result);
+
+		// Without a rotation to go to, the tip keeps its turn over the mid
+		CHECK(SameRotation(FQuaternion::Inverse(result.midRotation) * result.tipRotation, FQuaternion::Inverse(input.midRotation) * input.tipRotation));
+	}
+
+	TEST_CASE("the chain bends in the plane the animation gives it")
+	{
+		const TwoBoneIKInput input = Arm();
+		const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+
+		// The arm bends about X: its elbow stays in front of the line from the shoulder to the wrist
+		const FVector3 axis = FVector3::Normalize(FVector3::Cross(input.midPosition - input.rootPosition, input.tipPosition - input.midPosition));
+		const FVector3 solvedAxis = FVector3::Normalize(FVector3::Cross(result.midPosition - input.rootPosition, result.tipPosition - result.midPosition));
+		CHECK(FVector3::Dot(result.bendAxis, solvedAxis) > 0.999f);
+		CHECK(std::abs(FVector3::Dot(axis, { 1.0f, 0.0f, 0.0f })) > 0.999f);
+	}
+
+	TEST_CASE("a target out of reach leaves the chain straight towards it")
+	{
+		TwoBoneIKInput input = Arm();
+		input.targetPosition = { 0.0f, -2.0f, 1.0f };
+		const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+
+		const float length = FVector3::Distance(input.midPosition, input.rootPosition) + FVector3::Distance(input.tipPosition, input.midPosition);
+		const FVector3 direction = FVector3::Normalize(input.targetPosition - input.rootPosition);
+
+		CHECK(result.state == ETwoBoneIKState::OUT_OF_REACH);
+		CHECK(Near(result.tipPosition, input.rootPosition + direction * length, 1e-3f));
+		CHECK(result.reachError == doctest::Approx(FVector3::Length(input.targetPosition - input.rootPosition) - length).epsilon(1e-3));
+		CHECK(MidAngle(input.rootPosition, result.midPosition, result.tipPosition) > kPi - 0.02f);
+		CheckRigid(input, result);
+	}
+
+	TEST_CASE("the softness stops the chain short of straight, smoothly")
+	{
+		TwoBoneIKInput input = Arm();
+		const float length = FVector3::Distance(input.midPosition, input.rootPosition) + FVector3::Distance(input.tipPosition, input.midPosition);
+		input.targetPosition = FVector3{ 0.0f, -1.0f, 0.0f } * length;
+
+		TwoBoneIKSettings settings;
+		settings.softness = 0.1f;
+		const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, settings);
+
+		CHECK(result.state == ETwoBoneIKState::OUT_OF_REACH);
+		CHECK(FVector3::Length(result.tipPosition - input.rootPosition) == doctest::Approx(TwoBoneIKSolver::SoftDistance(length, length, 0.1f)).epsilon(1e-3));
+		CHECK(MidAngle(input.rootPosition, result.midPosition, result.tipPosition) < kPi - 0.1f);
+
+		// Well within reach, the softness changes nothing
+		input.targetPosition = { 0.1f, -0.3f, 0.1f };
+		CHECK(TwoBoneIKSolver::Solve(input, settings).state == ETwoBoneIKState::REACHED);
+
+		// The tip's distance never jumps as the target goes out along a line
+		std::optional<float> previous;
+		for (int i = 0; i <= 100; ++i)
+		{
+			input.targetPosition = FVector3{ 0.0f, -1.0f, 0.2f } * (0.3f + 0.01f * static_cast<float>(i));
+			const float reach = FVector3::Length(TwoBoneIKSolver::Solve(input, settings).tipPosition - input.rootPosition);
+			if (previous)
+			{
+				CHECK(reach >= *previous - 1e-4f);
+				CHECK(reach - *previous < 0.02f);
+			}
+			previous = reach;
+		}
+	}
+
+	TEST_CASE("the mid bends towards its hint, on either side")
+	{
+		TwoBoneIKInput input = Arm();
+		input.targetPosition = { 0.0f, -0.35f, 0.2f };
+
+		input.hintPosition = FVector3{ -1.0f, -0.2f, 0.0f };
+		const TwoBoneIKResult left = TwoBoneIKSolver::Solve(input, {});
+		input.hintPosition = FVector3{ 1.0f, -0.2f, 0.0f };
+		const TwoBoneIKResult right = TwoBoneIKSolver::Solve(input, {});
+
+		CHECK(left.state == ETwoBoneIKState::REACHED);
+		CHECK(right.state == ETwoBoneIKState::REACHED);
+		CHECK(left.midPosition.x < -0.05f);
+		CHECK(right.midPosition.x > 0.05f);
+		CHECK(Near(left.tipPosition, input.targetPosition, 1e-4f));
+		CHECK(Near(right.tipPosition, input.targetPosition, 1e-4f));
+		CheckRigid(input, left);
+		CheckRigid(input, right);
+
+		// Half the hint's weight turns the chain half way
+		TwoBoneIKSettings half;
+		half.hintWeight = 0.5f;
+		input.hintPosition = FVector3{ -1.0f, -0.2f, 0.0f };
+		const TwoBoneIKResult partly = TwoBoneIKSolver::Solve(input, half);
+		CHECK(partly.midPosition.x > left.midPosition.x);
+		CHECK(Near(partly.tipPosition, input.targetPosition, 1e-4f));
+	}
+
+	TEST_CASE("a straight chain bends without a NaN, towards its hint, else about its fallback axis")
+	{
+		TwoBoneIKInput input = Arm();
+		input.midPosition = { 0.0f, -0.3f, 0.0f };
+		input.tipPosition = { 0.0f, -0.6f, 0.0f };
+		input.targetPosition = { 0.0f, -0.4f, 0.0f };
+
+		const TwoBoneIKResult plain = TwoBoneIKSolver::Solve(input, {});
+		CHECK(plain.state == ETwoBoneIKState::REACHED);
+		CHECK(Finite(plain.midPosition));
+		CHECK(Finite(plain.rootRotation));
+		CHECK(Near(plain.tipPosition, input.targetPosition, 1e-4f));
+		CHECK(FVector3::Distance(plain.midPosition, FVector3{ 0.0f, -0.2f, 0.0f }) > 0.05f);
+
+		// The same input gives the same answer
+		const TwoBoneIKResult again = TwoBoneIKSolver::Solve(input, {});
+		CHECK(Near(again.midPosition, plain.midPosition, 1e-6f));
+
+		input.hintPosition = FVector3{ 0.0f, -0.3f, 1.0f };
+		const TwoBoneIKResult hinted = TwoBoneIKSolver::Solve(input, {});
+		CHECK(hinted.midPosition.z > 0.1f);
+		CHECK(Near(hinted.tipPosition, input.targetPosition, 1e-4f));
+
+		input.hintPosition.reset();
+		input.fallbackAxis = FVector3{ 0.0f, 0.0f, 1.0f };
+		const TwoBoneIKResult fallback = TwoBoneIKSolver::Solve(input, {});
+		CHECK(std::abs(fallback.midPosition.z) < 1e-4f);
+		CHECK(std::abs(fallback.midPosition.x) > 0.1f);
+		CHECK(std::abs(FVector3::Dot(fallback.bendAxis, { 0.0f, 0.0f, 1.0f })) > 0.999f);
+	}
+
+	TEST_CASE("the tip turns to the target's rotation by the rotation weight")
+	{
+		TwoBoneIKInput input = Arm();
+		input.targetRotation = FQuaternion(FVector3{ 30.0f, -60.0f, 10.0f });
+
+		const TwoBoneIKResult full = TwoBoneIKSolver::Solve(input, {});
+		CHECK(SameRotation(full.tipRotation, *input.targetRotation));
+
+		TwoBoneIKSettings none;
+		none.rotationWeight = 0.0f;
+		const TwoBoneIKResult kept = TwoBoneIKSolver::Solve(input, none);
+		CHECK(SameRotation(FQuaternion::Inverse(kept.midRotation) * kept.tipRotation, FQuaternion::Inverse(input.midRotation) * input.tipRotation));
+
+		TwoBoneIKSettings half;
+		half.rotationWeight = 0.5f;
+		const TwoBoneIKResult partly = TwoBoneIKSolver::Solve(input, half);
+		const float fromKept = Angle(partly.tipRotation, kept.tipRotation);
+		const float toTarget = Angle(partly.tipRotation, *input.targetRotation);
+		CHECK(fromKept == doctest::Approx(toTarget).epsilon(0.02));
+	}
+
+	TEST_CASE("the weights blend the solve over the animation")
+	{
+		const TwoBoneIKInput input = Arm();
+
+		TwoBoneIKSettings none;
+		none.weight = 0.0f;
+		const TwoBoneIKResult idle = TwoBoneIKSolver::Solve(input, none);
+		CHECK(idle.state == ETwoBoneIKState::IDLE);
+		CHECK(SameRotation(idle.rootRotation, input.rootRotation));
+		CHECK(SameRotation(idle.midRotation, input.midRotation));
+		CHECK(Near(idle.tipPosition, input.tipPosition, 1e-6f));
+
+		const TwoBoneIKResult full = TwoBoneIKSolver::Solve(input, {});
+
+		TwoBoneIKSettings half;
+		half.weight = 0.5f;
+		const TwoBoneIKResult partly = TwoBoneIKSolver::Solve(input, half);
+		CHECK(Angle(partly.rootRotation, input.rootRotation) == doctest::Approx(Angle(partly.rootRotation, full.rootRotation)).epsilon(0.02));
+		CHECK(FVector3::Distance(partly.tipPosition, input.targetPosition) > 0.01f);
+		CHECK(FVector3::Distance(partly.tipPosition, input.tipPosition) > 0.01f);
+		CHECK(partly.reachError < 1e-4f);
+		CheckRigid(input, partly);
+
+		// The position weight sends the tip part of the way from where it was
+		TwoBoneIKSettings halfway;
+		halfway.positionWeight = 0.5f;
+		const TwoBoneIKResult between = TwoBoneIKSolver::Solve(input, halfway);
+		CHECK(Near(between.tipPosition, FVector3::Lerp(input.tipPosition, input.targetPosition, 0.5f), 1e-4f));
+	}
+
+	TEST_CASE("what cannot be solved leaves the pose alone")
+	{
+		SUBCASE("a target on the root")
+		{
+			TwoBoneIKInput input = Arm();
+			input.targetPosition = input.rootPosition;
+			const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+			CHECK(result.state == ETwoBoneIKState::DEGENERATE);
+			CHECK(SameRotation(result.rootRotation, input.rootRotation));
+			CHECK(Near(result.tipPosition, input.tipPosition, 1e-6f));
+		}
+
+		SUBCASE("a bone of no length")
+		{
+			TwoBoneIKInput input = Arm();
+			input.midPosition = input.rootPosition;
+			CHECK(TwoBoneIKSolver::Solve(input, {}).state == ETwoBoneIKState::DEGENERATE);
+		}
+
+		SUBCASE("a number that is not finite")
+		{
+			TwoBoneIKInput input = Arm();
+			input.targetPosition.x = std::numeric_limits<float>::quiet_NaN();
+			const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+			CHECK(result.state == ETwoBoneIKState::DEGENERATE);
+			CHECK(Finite(result.rootRotation));
+			CHECK(Finite(result.tipPosition));
+
+			TwoBoneIKSettings settings;
+			settings.softness = std::numeric_limits<float>::infinity();
+			CHECK(TwoBoneIKSolver::Solve(Arm(), settings).state == ETwoBoneIKState::DEGENERATE);
+		}
+
+		SUBCASE("a target nearer than the bones can fold")
+		{
+			TwoBoneIKInput input = Arm();
+			input.tipPosition = { 0.0f, -0.4f, 0.05f };
+			input.targetPosition = { 0.0f, -0.01f, 0.0f };
+			const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+			CHECK(result.state == ETwoBoneIKState::OUT_OF_REACH);
+			CHECK(Finite(result.midPosition));
+			CHECK(Finite(result.tipPosition));
+		}
+	}
+}

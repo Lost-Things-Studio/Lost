@@ -1,0 +1,89 @@
+<root>
+    <prefab>
+        <actors>
+            <actor>
+                <name>Rig</name>
+                <tag></tag>
+                <active>true</active>
+                <id>1</id>
+                <guid>7201</guid>
+                <prefab_source>Prefabs/TwoBoneIK.loprefab</prefab_source>
+                <prefab_node_guid>7201</prefab_node_guid>
+                <parent>0</parent>
+                <components>
+                    <component>
+                        <type>class OvCore::ECS::Components::CTransform</type>
+                        <data>
+                            <position><x>0</x><y>0</y><z>0</z></position>
+                            <rotation><x>0</x><y>0</y><z>0</z><w>1</w></rotation>
+                            <scale><x>1</x><y>1</y><z>1</z></scale>
+                        </data>
+                    </component>
+                    <component>
+                        <type>class OvCore::ECS::Components::CTwoBoneIK</type>
+                        <data>
+                            <chains>
+                                <chain name="Hand" tip="hand.r" mid="" root="" enabled="true" weight="1" position_weight="1" rotation_weight="1" hint_weight="1" softness="0" fade_time="0.2">
+                                    <target type="actor">7202</target>
+                                    <position_offset><x>0</x><y>0.05</y><z>0</z></position_offset>
+                                    <rotation_offset><x>0</x><y>0.70710678</y><z>0</z><w>0.70710678</w></rotation_offset>
+                                    <hint type="actor">7203</hint>
+                                </chain>
+                                <chain name="Foot" tip="foot.l" mid="calf.l" root="thigh.l" enabled="false" weight="0.5" position_weight="1" rotation_weight="1" hint_weight="1" softness="0.1" fade_time="0.3">
+                                    <target_position><x>0.1</x><y>0</y><z>0.3</z></target_position>
+                                    <target_rotation><x>0.08715574</x><y>0</y><z>0</z><w>0.9961947</w></target_rotation>
+                                    <position_offset><x>0</x><y>0</y><z>0</z></position_offset>
+                                    <rotation_offset><x>0</x><y>0</y><z>0</z><w>1</w></rotation_offset>
+                                    <hint type="actor">9999</hint>
+                                </chain>
+                            </chains>
+                        </data>
+                    </component>
+                </components>
+                <behaviours/>
+            </actor>
+            <actor>
+                <name>Grip</name>
+                <tag></tag>
+                <active>true</active>
+                <id>2</id>
+                <guid>7202</guid>
+                <prefab_source></prefab_source>
+                <prefab_node_guid>7202</prefab_node_guid>
+                <parent>1</parent>
+                <components>
+                    <component>
+                        <type>class OvCore::ECS::Components::CTransform</type>
+                        <data>
+                            <position><x>0</x><y>0</y><z>0</z></position>
+                            <rotation><x>0</x><y>0</y><z>0</z><w>1</w></rotation>
+                            <scale><x>1</x><y>1</y><z>1</z></scale>
+                        </data>
+                    </component>
+                </components>
+                <behaviours/>
+            </actor>
+            <actor>
+                <name>Elbow</name>
+                <tag></tag>
+                <active>true</active>
+                <id>3</id>
+                <guid>7203</guid>
+                <prefab_source></prefab_source>
+                <prefab_node_guid>7203</prefab_node_guid>
+                <parent>1</parent>
+                <components>
+                    <component>
+                        <type>class OvCore::ECS::Components::CTransform</type>
+                        <data>
+                            <position><x>0</x><y>0</y><z>0</z></position>
+                            <rotation><x>0</x><y>0</y><z>0</z><w>1</w></rotation>
+                            <scale><x>1</x><y>1</y><z>1</z></scale>
+                        </data>
+                    </component>
+                </components>
+                <behaviours/>
+            </actor>
+        </actors>
+    </prefab>
+</root>

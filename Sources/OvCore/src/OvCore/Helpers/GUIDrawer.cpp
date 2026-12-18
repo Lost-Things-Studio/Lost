@@ -6,6 +6,7 @@
 
 #include <array>
 #include <filesystem>
+#include <format>
 #include <memory>
 
 #include <OvTools/Utils/PathParser.h>
@@ -17,6 +18,8 @@
 #include <OvUI/Widgets/Drags/DragMultipleScalars.h>
 #include <OvUI/Widgets/InputFields/InputText.h>
 #include <OvUI/Widgets/InputFields/AssetField.h>
+#include <OvUI/Widgets/InputFields/ActorField.h>
+#include <OvUI/Widgets/Layout/TreeNode.h>
 #include <OvUI/Widgets/Selection/ColorEdit.h>
 #include <OvUI/Widgets/Layout/Group.h>
 #include <OvUI/Widgets/Layout/Columns.h>
@@ -26,7 +29,9 @@
 #include <OvUI/Plugins/DDTarget.h>
 #include <OvUI/Styling/Style.h>
 
+#include <OvCore/ECS/Actor.h>
 #include <OvCore/Global/ServiceLocator.h>
+#include <OvCore/SceneSystem/SceneManager.h>
 #include <OvCore/ResourceManagement/ModelManager.h>
 #include <OvCore/ResourceManagement/TextureManager.h>
 #include <OvCore/ResourceManagement/ShaderManager.h>
@@ -606,6 +611,95 @@ void OvCore::Helpers::GUIDrawer::DrawColor(OvUI::Internal::WidgetContainer & p_r
 	auto& dispatcher = widget.AddPlugin<OvUI::Plugins::DataDispatcher<OvUI::Types::Color>>();
 	dispatcher.RegisterGatherer(p_gatherer);
 	dispatcher.RegisterProvider(p_provider);
+}
+
+OvUI::Widgets::InputFields::ActorField& OvCore::Helpers::GUIDrawer::CreateActorField(OvUI::Internal::WidgetContainer& p_root, std::function<uint64_t()> p_gatherer, std::function<void(uint64_t)> p_provider)
+{
+	// The actor's name, as the current scene has it
+	const auto displayName = [](uint64_t p_guid) -> std::string
+	{
+		if (p_guid == 0) return "";
+		auto* scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene();
+		auto* actor = scene ? scene->FindActorByGUID(p_guid) : nullptr;
+		return actor ? actor->GetName() : "(Missing)";
+	};
+
+	auto& widget = p_root.CreateWidget<OvUI::Widgets::InputFields::ActorField>(p_gatherer());
+	widget.iconTextureID = GUIHelpers::GetActorIconID();
+	widget.displayFormatter = displayName;
+	widget.tooltipFormatter = [](uint64_t p_guid) -> std::string
+	{
+		return p_guid != 0 ? std::format("GUID: {:016X}", p_guid) : "";
+	};
+
+	auto widgetPtr = std::shared_ptr<OvUI::Widgets::InputFields::ActorField>(&widget, [](void*) {});
+
+	widget.AddPlugin<OvUI::Plugins::DataDispatcher<uint64_t>>().RegisterGatherer(p_gatherer);
+
+	// An actor dropped from the hierarchy
+	using ActorPayload = std::pair<OvCore::ECS::Actor*, OvUI::Widgets::Layout::TreeNode*>;
+	widget.AddPlugin<OvUI::Plugins::DDTarget<ActorPayload>>("Actor").DataReceivedEvent += [widgetPtr, p_provider](ActorPayload p_payload)
+	{
+		if (p_payload.first)
+		{
+			widgetPtr->content = p_payload.first->GetGUID();
+			p_provider(widgetPtr->content);
+		}
+	};
+
+	// A double click selects the actor in the hierarchy
+	widget.DoubleClickedEvent += [widgetPtr]
+	{
+		GUIHelpers::SelectActor(widgetPtr->content);
+	};
+
+	// The picker lists the scene's actors
+	auto token = std::make_shared<bool>(true);
+	widget.ClickedEvent += [widgetPtr, p_provider, token]
+	{
+		auto* scene = OVSERVICE(OvCore::SceneSystem::SceneManager).GetCurrentScene();
+		if (!scene) return;
+
+		std::weak_ptr<bool> weak = token;
+		GUIHelpers::PickerItemList items;
+		items.Add({ "__none__", "None", "Clear the current selection", 0u,
+			[widgetPtr, p_provider, weak]
+			{
+				if (weak.expired()) return;
+				widgetPtr->content = 0;
+				p_provider(0);
+			}
+		});
+
+		for (auto& actor : scene->GetActors())
+		{
+			const uint64_t guid = actor->GetGUID();
+			items.Add({
+				std::to_string(guid),
+				actor->GetName(),
+				"GUID: " + std::format("{:016X}", guid),
+				GUIHelpers::GetActorIconID(),
+				[widgetPtr, p_provider, guid, weak]
+				{
+					if (!weak.expired())
+					{
+						widgetPtr->content = guid;
+						p_provider(guid);
+					}
+				}
+			});
+		}
+
+		GUIHelpers::OpenPicker(std::move(items), "Select Actor");
+	};
+
+	return widget;
+}
+
+OvUI::Widgets::InputFields::ActorField& OvCore::Helpers::GUIDrawer::DrawActor(OvUI::Internal::WidgetContainer& p_root, const std::string& p_name, std::function<uint64_t()> p_gatherer, std::function<void(uint64_t)> p_provider)
+{
+	CreateTitle(p_root, p_name);
+	return CreateActorField(p_root, std::move(p_gatherer), std::move(p_provider));
 }
 
 OvUI::Widgets::InputFields::InputText& OvCore::Helpers::GUIDrawer::DrawSearchBar(OvUI::Internal::WidgetContainer& p_root, uint32_t p_searchIconTextureID)

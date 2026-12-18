@@ -37,6 +37,7 @@
 #include <OvCore/ECS/Components/CTerrain.h>
 #include <OvCore/ECS/Components/CVegetation.h>
 #include <OvCore/ECS/Components/CSpringBones.h>
+#include <OvCore/ECS/Components/CTwoBoneIK.h>
 #include <OvCore/ECS/Components/CReflectionProbe.h>
 #include <OvCore/ECS/Components/CSkinnedMeshRenderer.h>
 #include <OvCore/ECS/Components/CSpotLight.h>
@@ -198,6 +199,7 @@ void BindLuaActor(sol::state& p_luaState)
 		"GetVegetation", [](ActorRef& r) { return r.Resolve().GetComponent<CVegetation>(); },
 		"GetAnimator", [](ActorRef& r) { return r.Resolve().GetComponent<CAnimator>(); },
 		"GetLookAt", [](ActorRef& r) { return r.Resolve().GetComponent<CLookAt>(); },
+		"GetTwoBoneIK", [](ActorRef& r) { return r.Resolve().GetComponent<CTwoBoneIK>(); },
 		"GetSpringBones", [](ActorRef& r) { return r.Resolve().GetComponent<CSpringBones>(); },
 		"GetCanvas", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CCanvas>(); },
 		"GetHorizontalLayout", [](ActorRef& r) { return r.Resolve().GetComponent<UI::CHorizontalLayout>(); },
@@ -268,6 +270,7 @@ void BindLuaActor(sol::state& p_luaState)
 		"AddVegetation", [](ActorRef& r) -> CVegetation& { return r.Resolve().AddComponent<CVegetation>(); },
 		"AddAnimator", [](ActorRef& r) -> CAnimator& { return r.Resolve().AddComponent<CAnimator>(); },
 		"AddLookAt", [](ActorRef& r) -> CLookAt& { return r.Resolve().AddComponent<CLookAt>(); },
+		"AddTwoBoneIK", [](ActorRef& r) -> CTwoBoneIK& { return r.Resolve().AddComponent<CTwoBoneIK>(); },
 		"AddSpringBones", [](ActorRef& r) -> CSpringBones& { return r.Resolve().AddComponent<CSpringBones>(); },
 		"AddCanvas", [](ActorRef& r) -> UI::CCanvas& { return r.Resolve().AddComponent<UI::CCanvas>(); },
 		"AddHorizontalLayout", [](ActorRef& r) -> UI::CHorizontalLayout& { return r.Resolve().AddComponent<UI::CHorizontalLayout>(); },
@@ -303,6 +306,7 @@ void BindLuaActor(sol::state& p_luaState)
 		"RemoveVegetation", [](ActorRef& r) { return r.Resolve().RemoveComponent<CVegetation>(); },
 		"RemoveAnimator", [](ActorRef& r) { return r.Resolve().RemoveComponent<CAnimator>(); },
 		"RemoveLookAt", [](ActorRef& r) { return r.Resolve().RemoveComponent<CLookAt>(); },
+		"RemoveTwoBoneIK", [](ActorRef& r) { return r.Resolve().RemoveComponent<CTwoBoneIK>(); },
 		"RemoveSpringBones", [](ActorRef& r) { return r.Resolve().RemoveComponent<CSpringBones>(); },
 		"RemoveCanvas", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CCanvas>(); },
 		"RemoveHorizontalLayout", [](ActorRef& r) { return r.Resolve().RemoveComponent<UI::CHorizontalLayout>(); },
