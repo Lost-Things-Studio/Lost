@@ -17,6 +17,7 @@
 #include <OvCore/Rendering/PostProcess/TonemappingEffect.h>
 #include <OvCore/Rendering/PostProcess/AutoExposureEffect.h>
 #include <OvCore/Rendering/FogSettings.h>
+#include <OvCore/Rendering/WorldSettings.h>
 
 namespace OvCore::ECS { class Actor; }
 namespace OvCore::Resources { class Material; }
@@ -126,6 +127,17 @@ namespace OvCore::ECS::Components
 		void SetFogSettings(const OvCore::Rendering::FogSettings& p_settings);
 
 		/**
+		* Returns the world's weather and daylight values, carried to every shader (not saved: a script sets them)
+		*/
+		const OvCore::Rendering::WorldSettings& GetWorldSettings() const;
+
+		/**
+		* Sets the world's weather and daylight values
+		* @param p_settings
+		*/
+		void SetWorldSettings(const OvCore::Rendering::WorldSettings& p_settings);
+
+		/**
 		* Returns the material of a custom effect slot (0 to kMaxCustomEffects - 1), or nothing
 		* @param p_index
 		*/
@@ -146,6 +158,7 @@ namespace OvCore::ECS::Components
 	private:
 		OvCore::Rendering::PostProcess::PostProcessStack m_settings;
 		OvCore::Rendering::FogSettings m_fog;
+		OvCore::Rendering::WorldSettings m_world;
 		std::array<OvCore::Resources::Material*, kMaxCustomEffects> m_customEffects{};
 	};
 

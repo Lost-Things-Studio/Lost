@@ -252,6 +252,16 @@ void OvCore::ECS::Components::CPostProcessStack::SetFogSettings(const OvCore::Re
 	m_fog = p_settings;
 }
 
+const OvCore::Rendering::WorldSettings& OvCore::ECS::Components::CPostProcessStack::GetWorldSettings() const
+{
+	return m_world;
+}
+
+void OvCore::ECS::Components::CPostProcessStack::SetWorldSettings(const OvCore::Rendering::WorldSettings& p_settings)
+{
+	m_world = p_settings;
+}
+
 OvCore::Resources::Material* OvCore::ECS::Components::CPostProcessStack::GetCustomEffect(size_t p_index) const
 {
 	return p_index < kMaxCustomEffects ? m_customEffects[p_index] : nullptr;

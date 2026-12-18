@@ -6,8 +6,9 @@ the `Standard` shader's stages and extension points. Together they make the shad
 
 ## Version
 
-`Common/ShaderApi.lofxh` defines `SHADER_API_VERSION_MAJOR` and `SHADER_API_VERSION_MINOR`, now 1.2: 1.1 added
-`Common/Particles.lofxh`, 1.2 `Common/SceneDepth.lofxh`. The engine buffer includes it, so every shader can test them:
+`Common/ShaderApi.lofxh` defines `SHADER_API_VERSION_MAJOR` and `SHADER_API_VERSION_MINOR`, now 1.3: 1.1 added
+`Common/Particles.lofxh`, 1.2 `Common/SceneDepth.lofxh`, 1.3 the engine buffer's `ubo_Weather` and `ubo_Sky`. The engine
+buffer includes it, so every shader can test them:
 
 ```glsl
 #if SHADER_API_VERSION_MAJOR != 1 || SHADER_API_VERSION_MINOR < 2
@@ -32,7 +33,7 @@ this table against the files: a name added to a public include must be listed he
 | Include | Declares | Internal |
 | --- | --- | --- |
 | `Common/ShaderApi.lofxh` | `SHADER_API_VERSION_MAJOR`, `SHADER_API_VERSION_MINOR` | |
-| `Common/Buffers/EngineUBO.lofxh` | `ubo_Model`, `ubo_View`, `ubo_Projection`, `ubo_ViewProjection`, `ubo_ViewPos`, `ubo_NormalMatrix`, `ubo_UserMatrix`, `ubo_Time`, `ubo_GameTime`, `ubo_DepthOnly`, `ubo_InstanceCount`, `ubo_FogStart`, `ubo_FogDensity`, `ubo_FogMax`, `ubo_FogColor` | |
+| `Common/Buffers/EngineUBO.lofxh` | `ubo_Model`, `ubo_View`, `ubo_Projection`, `ubo_ViewProjection`, `ubo_ViewPos`, `ubo_NormalMatrix`, `ubo_UserMatrix`, `ubo_Time`, `ubo_GameTime`, `ubo_DepthOnly`, `ubo_InstanceCount`, `ubo_FogStart`, `ubo_FogDensity`, `ubo_FogMax`, `ubo_FogColor`, `ubo_Weather`, `ubo_Sky` | |
 | `Common/Constants.lofxh` | `PI` | |
 | `Common/Fog.lofxh` | `FogAmount(fragPos)`, `ApplyFog(color, fragPos)`, `FogFade(alpha, fragPos)` | |
 | `Common/Utils.lofxh` | `TileAndOffsetTexCoords(texCoords, tiling, offset)`, `IsOrthographic(projection)`, `DistanceFadeAlpha(fragPos, viewPos, fadeStart, fadeLength)`, `Dithering(alpha, fragCoord)`, `ApplyParallaxOcclusionMapping(texCoords, heightMap, tangentViewPos, tangentFragPos, heightScale, minLayers, maxLayers)`, `ApplyParallaxMapping(texCoords, heightMap, tangentViewPos, tangentFragPos, heightScale)`, `IsParallaxOutOfBounds(texCoords, tiling, offset, projection)`, `ConstructTBN(model, normal, tangent, bitangent)`, `ComputeNormal(texCoords, normal, normalMap, TBN)`, `UnPack(packedFloat)` | `IsMasked` (deprecated) |
@@ -47,7 +48,7 @@ this table against the files: a name added to a public include must be listed he
 
 - **The engine buffer** (`binding = 0`): the model, view and projection matrices, the eye's position, the renderer's
   user matrix (see [Rendering](Rendering.md)), real time and game time in seconds, the depth pre-pass flag, the number
-  of instances of an instanced draw, and the scene's fog.
+  of instances of an instanced draw, the scene's fog, and its world values (see [The world](#the-world)).
 - **The engine binds** `_ShadowMap`, `_LightSpaceMatrix` and `_EnvironmentMap` to a material that receives shadows and
   reflections: a lit shader declares them and passes them to `PBRLightingModel`.
 - `Lighting/Light.lofxh`, `Lighting/Shadow.lofxh`, `Lighting/IBL.lofxh` and the other buffers of `Common/Buffers/`
@@ -133,6 +134,27 @@ process stack sets (see [Rendering](Rendering.md)).
 - A custom shader includes `Common/Fog.lofxh` after the engine buffer, and calls `ApplyFog(color, fragPos)` on a
   surface's final colour, or `FogFade(alpha, fragPos)` on a blended effect's opacity, which fades out instead of
   turning into a patch of fog. A shader that forgets it shows as a sharp shape against the haze.
+
+## The world
+
+The engine buffer carries the world's weather and daylight, which a script sets on the scene's post process stack
+(`PostProcessStack:SetWorldSettings`, see [Rendering](Rendering.md)), so that every shader of a scene follows the same
+wind, rain, snow and night without a material to set on each:
+
+| Field | Value | Default |
+| --- | --- | --- |
+| `ubo_Weather.x` | The wind's strength (`WindStrength`) | 0.45 |
+| `ubo_Weather.y` | A clock, in seconds, for what sways in the wind (`WindSway`); below 0, use `ubo_GameTime` | -1 |
+| `ubo_Weather.z` | A clock, in seconds, for how far the gusts have travelled (`WindTravel`); below 0, use `ubo_GameTime` | -1 |
+| `ubo_Weather.w` | How wet the ground is, 0 to 1 (`Wetness`) | 0 |
+| `ubo_Sky.x` | The share of the ambient light, 1 by day (`Daylight`) | 1 |
+| `ubo_Sky.y` | How much snow covers the cold ground, 0 to 1 (`Snow`) | 0 |
+| `ubo_Sky.z` | A lightning flash, 0 to 1 (`Flash`) | 0 |
+| `ubo_Sky.w` | How far into the night, 0 to 1 (`Night`) | 0 |
+
+The engine's shaders read none of them: what each value does is up to a project's shaders. The clocks are there for a
+wind that changes speed: a sway written `sin(time * pace)` jumps when its pace changes, so a script that changes the
+wind integrates the clocks itself and the shaders read them as time.
 
 ## Custom shaders
 

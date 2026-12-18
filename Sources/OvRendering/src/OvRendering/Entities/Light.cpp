@@ -83,14 +83,16 @@ namespace
 			"Cannot create a camera for the light, no camera found in the frame descriptor!"
 		);
 
+		// Following the camera, the light's camera stands back from it along the light, by the area's size: the camera
+		// is then at the centre of the box the shadows are drawn in, whatever the light's height (a low sun included)
 		const auto lightPosition =
 			p_light.shadowFollowCamera ?
-			p_frameDescriptor.camera->transform->GetWorldPosition() + OvMaths::FVector3::Up * p_light.shadowAreaSize :  // offsets the camera position be positioned on the top plane of the effect area
+			p_frameDescriptor.camera->transform->GetWorldPosition() - p_light.transform->GetWorldForward() * p_light.shadowAreaSize :
 			p_light.transform->GetWorldPosition();
 
 		OvRendering::Entities::Camera lightCamera;
 		lightCamera.SetNear(0.1f);
-		lightCamera.SetFar(p_light.shadowAreaSize * 2.0f); // x2 because the light will be positioned on the top plane of the effect area (above the camera)
+		lightCamera.SetFar(p_light.shadowAreaSize * 2.0f); // x2: the box reaches as far past the camera as before it
 		lightCamera.SetSize(p_light.shadowAreaSize);
 		lightCamera.SetProjectionMode(OvRendering::Settings::EProjectionMode::ORTHOGRAPHIC);
 		lightCamera.SetPosition(lightPosition);
