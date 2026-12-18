@@ -372,6 +372,12 @@ Lost's first version: Overload 1.9 and the changes below.
   `Flash`, `Night`), which the engine buffer carries to every shader as `ubo_Weather` and `ubo_Sky`. They are not
   saved with the scene: a script sets them. Without a stack, the defaults (a light breeze, dry, by day, no snow). The
   Lua API is now 1.33 and the shader API 1.3. See [Docs/Shaders.md](Docs/Shaders.md#the-world).
+- **Textures made from Lua**: `Resources.CreateTexture(path, width, height, options)` makes a texture, in RGBA or one
+  byte a pixel (`Format = "Red"`), registered under a path that needs no file, or made again there in place;
+  `Texture:SetPixels(x, y, width, height, bytes)` writes a region of it from a binary string, rows from the top of the
+  image. A texture tells its path and size (`GetPath`, `GetWidth`, `GetHeight`), and `Material:Get` and `Set` read and
+  set it on a `sampler2D`. `baregl::Texture::UploadRegion` writes a region of a 2D texture. The Lua API is now 1.34. See
+  [Docs/Rendering.md](Docs/Rendering.md#textures-made-from-lua).
 
 ### Changed
 

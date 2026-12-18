@@ -15,8 +15,9 @@
 - `Resources.GetMaterial(path)` gives the material itself: `GetPath()`, `HasProperty(name)`, `Get(name)` and
   `Set(name, value)` read and write its properties, the uniforms its shader declares. A value keeps its property's
   kind: a boolean, a number (a whole number for an integer uniform), a `Vector2`, `Vector3` or `Vector4`, a `Matrix3`
-  or `Matrix4`. A texture is neither read nor set, and `Set` returns false with a warning for a value of another kind
-  or a name the material has no uniform of.
+  or `Matrix4`, a `Texture` for a `sampler2D` (from `Resources.GetTexture` or `Resources.CreateTexture`, below). `Get`
+  returns nil for no texture; a cube map is neither read nor set. `Set` returns false with a warning for a value of
+  another kind or a name the material has no uniform of.
 - A change is the material's own: every renderer drawing with it sees it, as with a material edited in the editor.
   For one renderer only, use its user matrix (above).
 - In the editor, the game draws with the editor's own materials: the properties its scripts changed get their values
@@ -126,6 +127,25 @@ rules of a custom shader are in [Shaders](Shaders.md).
   under a path that needs no file. Built again at the same path, it is replaced in place under every renderer using it.
 - The arrays are read through Lua's C API, about twice as fast as through sol: a mesh of 50 000 vertices with normals
   and texture coordinates takes 7 ms instead of 15 ms, uploading included.
+
+## Textures made from Lua
+
+- `Resources.CreateTexture(path, width, height, options)` makes a texture of black and opaque pixels, 1 to 4096 on
+  each side, registered under a path that needs no file (`Resources.GetTexture(path)` returns it too), or returns nil
+  and why. Made again at the same path, it is made again in place, at the new size and with the new options: every
+  material using it draws the new one. A path held by a texture loaded from a file is refused.
+- Its options, each optional: `Filter`, `"Linear"` or `"Nearest"`; `Wrap`, `"Clamp"` or `"Repeat"`; `Mipmaps`, made
+  again after each write; `Format`, `"RGBA"` (four bytes a pixel) or `"Red"` (one, sampled as grey and opaque, as a
+  grey image is). By default: linear, clamped, without mipmaps, in RGBA.
+- `Texture:SetPixels(x, y, width, height, bytes)` writes a region of it: `x` and `y` from 0 at the top-left corner of
+  the image, as an image file's (at texture coordinates (0, 1)), and its pixels in a binary string, row by row from its
+  top (`string.char`, `string.pack`, or `table.concat` of their pieces). It returns false with a warning for a texture
+  loaded from a file, a region out of the texture, or bytes of another count. The bytes are read where Lua keeps them,
+  their rows turned over (a texture's rows go up from the bottom of the image) and uploaded with `glTextureSubImage2D`
+  (`baregl::Texture::UploadRegion`).
+- `GetPath()`, `GetWidth()` and `GetHeight()` work on every texture; `Texture()` still makes an asset reference.
+- `Material:Set(name, texture)` puts it on a material (above). A texture made from Lua is never saved to a file; in
+  the editor, the materials the game gave one get their own texture back when it stops, as their other values.
 
 ## UI text
 
