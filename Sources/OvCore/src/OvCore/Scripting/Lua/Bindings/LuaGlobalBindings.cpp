@@ -1190,10 +1190,11 @@ void BindLuaGlobal(sol::state& p_luaState)
 		"Lerp", [](float a, float b, float t) -> float { return a + t * (b - a); }
 	);
 
+	// Its objects are given as a copy, as the vectors of a PhysicsHit are below
 	p_luaState.new_usertype<PhysicsWrapper::RaycastHit>("RaycastHit",
 		sol::no_constructor,
 		"FirstResultObject", &PhysicsWrapper::RaycastHit::FirstResultObject,
-		"ResultObjects", &PhysicsWrapper::RaycastHit::ResultObjects
+		"ResultObjects", sol::readonly_property([](const PhysicsWrapper::RaycastHit& p_hit) { return p_hit.ResultObjects; })
 	);
 
 	// A layer from Lua is an index (0 to PhysicsSettings::kLayerCount - 1), as in the files and the project settings
@@ -1246,11 +1247,13 @@ void BindLuaGlobal(sol::state& p_luaState)
 		return settings;
 	};
 
+	// The vectors of a hit are given as copies: a member bound as such hands out a reference into the hit, that a
+	// script could change, and that points into freed memory once the hit is collected
 	p_luaState.new_usertype<PhysicsWrapper::Hit>("PhysicsHit",
 		sol::no_constructor,
 		"Object", sol::readonly(&PhysicsWrapper::Hit::Object),
-		"Point", sol::readonly(&PhysicsWrapper::Hit::Point),
-		"Normal", sol::readonly(&PhysicsWrapper::Hit::Normal),
+		"Point", sol::readonly_property([](const PhysicsWrapper::Hit& p_hit) { return p_hit.Point; }),
+		"Normal", sol::readonly_property([](const PhysicsWrapper::Hit& p_hit) { return p_hit.Normal; }),
 		"Distance", sol::readonly(&PhysicsWrapper::Hit::Distance)
 	);
 
