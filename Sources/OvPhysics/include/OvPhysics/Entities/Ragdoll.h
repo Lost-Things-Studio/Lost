@@ -61,16 +61,20 @@ namespace OvPhysics::Entities
 		size_t GetPartCount() const;
 
 		/**
-		* Returns where a part's body stands (world space)
+		* Returns where a part's body stands (world space), or where it will stand a while past the last step, moving
+		* on as it moves: a frame drawn between two steps shows the body where it is at the frame's time
 		* @param p_part
+		* @param p_ahead (seconds past the last step)
 		*/
-		OvMaths::FVector3 GetPartPosition(size_t p_part) const;
+		OvMaths::FVector3 GetPartPosition(size_t p_part, float p_ahead = 0.0f) const;
 
 		/**
-		* Returns how a part's body is turned (world space)
+		* Returns how a part's body is turned (world space), or how it will be a while past the last step, turning on
+		* as it turns
 		* @param p_part
+		* @param p_ahead (seconds past the last step)
 		*/
-		OvMaths::FQuaternion GetPartRotation(size_t p_part) const;
+		OvMaths::FQuaternion GetPartRotation(size_t p_part, float p_ahead = 0.0f) const;
 
 		/**
 		* Pushes a part, waking the ragdoll up
@@ -78,6 +82,91 @@ namespace OvPhysics::Entities
 		* @param p_impulse
 		*/
 		void AddImpulse(size_t p_part, const OvMaths::FVector3& p_impulse);
+
+		/**
+		* Returns how fast a part's body moves (world space)
+		* @param p_part
+		*/
+		OvMaths::FVector3 GetPartLinearVelocity(size_t p_part) const;
+
+		/**
+		* Returns how fast a part's body turns, in radians per second about each axis (world space)
+		* @param p_part
+		*/
+		OvMaths::FVector3 GetPartAngularVelocity(size_t p_part) const;
+
+		/**
+		* Returns the centre of mass of every part together (world space)
+		*/
+		OvMaths::FVector3 GetCenterOfMass() const;
+
+		/**
+		* Returns the mass of every part together, in kilograms
+		*/
+		float GetMass() const;
+
+		/**
+		* Starts or stops driving the ragdoll towards the targets: each joint's motors turn its part towards its target
+		* rotation over its parent part, and the root is pulled towards its target in the world. A driven ragdoll never
+		* sleeps; one that is not driven hangs loose, its motors off
+		* @param p_driven
+		*/
+		void SetDriven(bool p_driven);
+
+		/**
+		* Returns true while the ragdoll is driven
+		*/
+		bool IsDriven() const;
+
+		/**
+		* Sets how hard a part's motors turn it towards its target, from 0 (limp) to 1 (stiff), clamped. The root has no
+		* joint: its pull is set by SetRootStrength
+		* @param p_part
+		* @param p_strength
+		*/
+		void SetPartStrength(size_t p_part, float p_strength);
+
+		/**
+		* Returns how hard a part's motors turn it towards its target
+		* @param p_part
+		*/
+		float GetPartStrength(size_t p_part) const;
+
+		/**
+		* Sets how hard the root is pulled towards its target, from 0 (free, the ragdoll falls) to 1 (held there),
+		* clamped
+		* @param p_strength
+		*/
+		void SetRootStrength(float p_strength);
+
+		/**
+		* Returns how hard the root is pulled towards its target
+		*/
+		float GetRootStrength() const;
+
+		/**
+		* Sets the rotation a part is turned towards, over its parent part's body. Ignored for the root. The target is
+		* taken to turn on as it turned since the previous one, as the root's
+		* @param p_part
+		* @param p_rotation
+		* @param p_ahead (seconds past the last step: the time of a pose taken between two steps)
+		*/
+		void SetPartTarget(size_t p_part, const OvMaths::FQuaternion& p_rotation, float p_ahead = 0.0f);
+
+		/**
+		* Sets where the root is pulled towards (world space). The target is taken to move on as it moved since the
+		* previous one, over the simulation time between them, so that a root following a moving target does not trail
+		* behind it. A target that jumps further than a body could move is taken as still
+		* @param p_position
+		* @param p_rotation
+		* @param p_ahead (seconds past the last step: the time of a pose taken between two steps)
+		*/
+		void SetRootTarget(const OvMaths::FVector3& p_position, const OvMaths::FQuaternion& p_rotation, float p_ahead = 0.0f);
+
+		/**
+		* Returns how far the root stands from its target, and in which direction (world space), or zero without one
+		*/
+		OvMaths::FVector3 GetRootOffset() const;
 
 	private:
 		struct Implementation;

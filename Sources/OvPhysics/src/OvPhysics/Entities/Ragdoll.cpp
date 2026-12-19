@@ -5,15 +5,19 @@
 */
 
 #include <algorithm>
+#include <cmath>
 #include <numbers>
 #include <string>
 
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+#include <Jolt/Physics/Constraints/SixDOFConstraint.h>
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
+#include <Jolt/Physics/PhysicsStepListener.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Ragdoll/Ragdoll.h>
 #include <Jolt/Skeleton/Skeleton.h>
@@ -33,6 +37,82 @@ namespace
 	constexpr float kMinimumAxisLength = 0.0001f;
 	constexpr float kFriction = 0.8f;
 	constexpr float kRestitution = 0.0f;
+
+	// A joint's motors at full strength: a critically damped spring that brings a part back within a few steps, made
+	// for the part's inertia about its joint
+	constexpr float kMotorFrequency = 15.0f;
+	constexpr float kMotorDamping = 1.0f;
+
+	// The root's pull at full strength, stiffer still: it carries the whole body along with its target. It is a joint
+	// to the world, solved with the ragdoll's own: the root holds against what its parts do to it
+	constexpr float kRootFrequency = 20.0f;
+	constexpr float kRootDamping = 1.0f;
+
+	// The root's pull is made for the whole body's mass and inertia, up to this many times the root's own: stiffer,
+	// the solver would not keep it steady
+	constexpr float kMaxRootLoad = 4.0f;
+
+	// The iterations the ragdoll's joints are solved with while driven, more than the world's: their stiff springs on
+	// a chain of light parts need them to settle
+	constexpr unsigned kDrivenVelocitySteps = 30;
+
+	// A target that moves faster than this jumped (a teleport): it is taken as still from there
+	constexpr float kMaxTargetSpeed = 30.0f;
+	constexpr float kMaxTargetTurnRate = 60.0f;
+
+	// How far past the last step a pose is taken at most: a frame is less than a step ahead of the simulation
+	constexpr float kMaxAhead = 0.1f;
+
+	/**
+	* A time past the last step, within reason: none if it is not a number
+	*/
+	float ClampAhead(float p_ahead)
+	{
+		return std::isfinite(p_ahead) ? std::clamp(p_ahead, 0.0f, kMaxAhead) : 0.0f;
+	}
+
+	/**
+	* The rotation turning one way by another, as an axis scaled by its angle, the shorter way round
+	*/
+	JPH::Vec3 RotationVector(const JPH::Quat& p_rotation)
+	{
+		JPH::Quat rotation = p_rotation.Normalized();
+		if (rotation.GetW() < 0.0f)
+		{
+			rotation = -rotation;
+		}
+
+		JPH::Vec3 axis;
+		float angle = 0.0f;
+		rotation.GetAxisAngle(axis, angle);
+		return angle > 0.0f ? axis * angle : JPH::Vec3::sZero();
+	}
+
+	/**
+	* A rotation turned on at an angular velocity for a while, or back for a time below zero
+	*/
+	JPH::Quat TurnOn(const JPH::Quat& p_rotation, const JPH::Vec3& p_angularVelocity, float p_time)
+	{
+		const float rate = p_angularVelocity.Length();
+		if (std::abs(rate * p_time) <= 1.0e-6f)
+		{
+			return p_rotation;
+		}
+
+		return (JPH::Quat::sRotation(p_angularVelocity / rate, rate * p_time) * p_rotation).Normalized();
+	}
+
+	/**
+	* Sets a motor's spring to a frequency for a mass or an inertia it moves: the spring's own stiffness and damping,
+	* which do not depend on the two bodies of its joint alone
+	*/
+	void SetSpring(JPH::MotorSettings& p_motor, float p_inertia, float p_frequency, float p_damping)
+	{
+		const float pulsation = 2.0f * std::numbers::pi_v<float> * p_frequency;
+		p_motor.mSpringSettings.mMode = JPH::ESpringMode::StiffnessAndDamping;
+		p_motor.mSpringSettings.mStiffness = p_inertia * pulsation * pulsation;
+		p_motor.mSpringSettings.mDamping = 2.0f * p_damping * p_inertia * pulsation;
+	}
 
 	/**
 	* A capsule along the segment between two points of the body's space
@@ -84,13 +164,250 @@ namespace
 	}
 }
 
-struct OvPhysics::Entities::Ragdoll::Implementation
+struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsStepListener
 {
 	explicit Implementation(JPH::PhysicsSystem& p_system) : system(p_system) {}
+
+	/**
+	* Sets a joint's motors from its part's strength, off while the ragdoll is not driven
+	* @param p_part
+	*/
+	void ApplyMotor(size_t p_part)
+	{
+		const int constraintIndex = p_part < strengths.size() ? settings->GetConstraintIndexForBodyIndex(static_cast<int>(p_part)) : -1;
+		if (constraintIndex < 0)
+		{
+			return;
+		}
+
+		auto* constraint = static_cast<JPH::SwingTwistConstraint*>(ragdoll->GetConstraint(constraintIndex));
+		const float strength = driven ? strengths[p_part] : 0.0f;
+
+		if (strength <= 0.0f)
+		{
+			constraint->SetSwingMotorState(JPH::EMotorState::Off);
+			constraint->SetTwistMotorState(JPH::EMotorState::Off);
+			return;
+		}
+
+		SetJointSprings(p_part, system.GetBodyInterface());
+		constraint->SetSwingMotorState(JPH::EMotorState::PositionAndVelocity);
+		constraint->SetTwistMotorState(JPH::EMotorState::PositionAndVelocity);
+	}
+
+	/**
+	* The inertia of a part about an axis through a point: its own, and its mass's away from the axis
+	* @param p_bodies
+	* @param p_part
+	* @param p_pivot
+	* @param p_axis (normalized)
+	*/
+	float GetInertia(const JPH::BodyInterface& p_bodies, size_t p_part, JPH::RVec3Arg p_pivot, JPH::Vec3Arg p_axis) const
+	{
+		const JPH::BodyID body = ragdoll->GetBodyID(static_cast<int>(p_part));
+		const JPH::Mat44 inverseInertia = p_bodies.GetInverseInertia(body);
+		const JPH::Vec3 arm = JPH::Vec3(p_bodies.GetCenterOfMassPosition(body) - p_pivot);
+		const float along = arm.Dot(p_axis);
+		const float own = inverseInertia.GetDeterminant3x3() > 0.0f ? p_axis.Dot(inverseInertia.Inversed3x3().Multiply3x3(p_axis)) : 0.0f;
+
+		return own + masses[p_part] * std::max(arm.LengthSq() - along * along, 0.0f);
+	}
+
+	/**
+	* Sets a joint's springs from its part's strength, for the part's inertia about the joint in the pose it is in
+	* @param p_part
+	* @param p_bodies
+	*/
+	void SetJointSprings(size_t p_part, const JPH::BodyInterface& p_bodies)
+	{
+		const int constraintIndex = settings->GetConstraintIndexForBodyIndex(static_cast<int>(p_part));
+		auto* constraint = static_cast<JPH::SwingTwistConstraint*>(ragdoll->GetConstraint(constraintIndex));
+		const JPH::RMat44 frame = p_bodies.GetCenterOfMassTransform(ragdoll->GetBodyID(static_cast<int>(p_part)));
+		const JPH::RVec3 pivot = frame * constraint->GetLocalSpacePosition2();
+
+		// The joint twists about its frame's first axis and swings about the two others
+		const JPH::Quat axes = frame.GetQuaternion() * constraint->GetConstraintToBody2();
+		const float twist = GetInertia(p_bodies, p_part, pivot, axes.RotateAxisX());
+		const float swing = 0.5f * (GetInertia(p_bodies, p_part, pivot, axes.RotateAxisY()) + GetInertia(p_bodies, p_part, pivot, axes.RotateAxisZ()));
+		const float frequency = kMotorFrequency * strengths[p_part];
+
+		SetSpring(constraint->GetTwistMotorSettings(), twist, frequency, kMotorDamping);
+		SetSpring(constraint->GetSwingMotorSettings(), swing, frequency, kMotorDamping);
+	}
+
+	/**
+	* Sets the root's springs from its strength, for the whole body's mass and its inertia about the root in the pose
+	* it is in, up to a few times the root's own
+	* @param p_bodies
+	*/
+	void SetRootSprings(const JPH::BodyInterface& p_bodies)
+	{
+		const JPH::RMat44 frame = p_bodies.GetCenterOfMassTransform(ragdoll->GetBodyID(0));
+		const JPH::Mat44 toRoot = rootAnchor->GetConstraintToBody2Matrix();
+		const JPH::RVec3 pivot = frame * toRoot.GetTranslation();
+		const float frequency = kRootFrequency * rootStrength;
+
+		float mass = 0.0f;
+		for (const float partMass : masses)
+		{
+			mass += partMass;
+		}
+
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			const auto translation = static_cast<JPH::SixDOFConstraint::EAxis>(JPH::SixDOFConstraint::EAxis::TranslationX + axis);
+			SetSpring(rootAnchor->GetMotorSettings(translation), std::min(mass, masses[0] * kMaxRootLoad), frequency, kRootDamping);
+
+			// The rotation motors turn about the root's own frame
+			const JPH::Vec3 direction = frame.Multiply3x3(toRoot.GetColumn3(axis)).Normalized();
+			float inertia = 0.0f;
+			for (size_t part = 0; part < masses.size(); ++part)
+			{
+				inertia += GetInertia(p_bodies, part, pivot, direction);
+			}
+
+			const auto rotation = static_cast<JPH::SixDOFConstraint::EAxis>(JPH::SixDOFConstraint::EAxis::RotationX + axis);
+			SetSpring(rootAnchor->GetMotorSettings(rotation), std::min(inertia, GetInertia(p_bodies, 0, pivot, direction) * kMaxRootLoad), frequency, kRootDamping);
+		}
+	}
+
+	/**
+	* Sets the root's joint to the world from the root's strength, off while the ragdoll is not driven
+	*/
+	void ApplyRootMotor()
+	{
+		if (!rootAnchor)
+		{
+			return;
+		}
+
+		const bool held = driven && rootStrength > 0.0f;
+		if (held)
+		{
+			SetRootSprings(system.GetBodyInterface());
+		}
+
+		for (int axis = 0; axis < JPH::SixDOFConstraint::EAxis::Num; ++axis)
+		{
+			rootAnchor->SetMotorState(static_cast<JPH::SixDOFConstraint::EAxis>(axis), held ? JPH::EMotorState::PositionAndVelocity : JPH::EMotorState::Off);
+		}
+	}
+
+	/**
+	* Where the root's target stands a while after it was set, moving on as it moved before
+	* @param p_time
+	* @param p_position
+	* @param p_rotation
+	*/
+	void GetRootTargetAt(float p_time, JPH::RVec3& p_position, JPH::Quat& p_rotation) const
+	{
+		p_position = rootPosition + JPH::RVec3(rootLinearVelocity * p_time);
+		p_rotation = TurnOn(rootRotation, rootAngularVelocity, p_time);
+	}
+
+	/**
+	* Before each step, while the ragdoll is driven: holds each part up against gravity as much as the body holds
+	* itself (the root's strength) and the part is strong, moves each joint's target and the root's on to the time of
+	* the step, with the velocity they move at, and stiffens each spring for the pose. Called from a job of the
+	* simulation, which touches no other ragdoll's bodies
+	* @param p_context
+	*/
+	void OnStep(const JPH::PhysicsStepListenerContext& p_context) override
+	{
+		const float step = p_context.mDeltaTime;
+		if (step <= 0.0f)
+		{
+			return;
+		}
+
+		JPH::BodyInterface& bodies = p_context.mPhysicsSystem->GetBodyInterfaceNoLock();
+		const JPH::Vec3 gravity = p_context.mPhysicsSystem->GetGravity();
+
+		for (size_t part = 1; part < strengths.size(); ++part)
+		{
+			const float elapsed = sincePartTarget[part];
+			sincePartTarget[part] += step;
+
+			if (strengths[part] <= 0.0f)
+			{
+				continue;
+			}
+
+			const JPH::BodyID body = ragdoll->GetBodyID(static_cast<int>(part));
+			bodies.SetLinearVelocity(body, bodies.GetLinearVelocity(body) - gravity * (step * rootStrength * strengths[part]));
+
+			const int constraintIndex = settings->GetConstraintIndexForBodyIndex(static_cast<int>(part));
+			if (constraintIndex < 0)
+			{
+				continue;
+			}
+
+			SetJointSprings(part, bodies);
+
+			// The target where it stands now, turning on: the spring pulls to it and to its velocity together. The
+			// velocity is in the parent's space, which the joint wants in the part's own
+			if (hasPartTarget[part])
+			{
+				auto* constraint = static_cast<JPH::SwingTwistConstraint*>(ragdoll->GetConstraint(constraintIndex));
+				const JPH::Quat target = TurnOn(partTargets[part], partTargetVelocities[part], elapsed);
+				constraint->SetTargetOrientationBS(target);
+				constraint->SetTargetAngularVelocityBS(target.Conjugated() * partTargetVelocities[part]);
+			}
+		}
+
+		const float elapsed = sinceRootTarget;
+		sinceRootTarget += step;
+
+		if (!hasRootTarget || rootStrength <= 0.0f || !rootAnchor)
+		{
+			return;
+		}
+
+		const JPH::BodyID root = ragdoll->GetBodyID(0);
+		bodies.SetLinearVelocity(root, bodies.GetLinearVelocity(root) - gravity * (step * rootStrength));
+
+		JPH::RVec3 targetPosition;
+		JPH::Quat targetRotation;
+		GetRootTargetAt(elapsed, targetPosition, targetRotation);
+		SetRootSprings(bodies);
+
+		// The joint's frame is the world's, standing where the root was when it was made. It turns the root in the
+		// root's own frame
+		const JPH::Quat toRoot = rootAnchor->GetConstraintToBody2Matrix().GetQuaternion();
+		rootAnchor->SetTargetPositionCS(JPH::Vec3(targetPosition - anchorOrigin));
+		rootAnchor->SetTargetVelocityCS(rootLinearVelocity);
+		rootAnchor->SetTargetOrientationBS(targetRotation);
+		rootAnchor->SetTargetAngularVelocityCS((targetRotation * toRoot).Conjugated() * rootAngularVelocity);
+	}
 
 	JPH::PhysicsSystem& system;
 	JPH::Ref<JPH::RagdollSettings> settings;
 	JPH::Ref<JPH::Ragdoll> ragdoll;
+
+	// Each part's mass
+	std::vector<float> masses;
+
+	bool driven = false;
+	std::vector<float> strengths;
+	float rootStrength = 1.0f;
+
+	// Each joint's target as last set, how fast it turned since the one before, and the simulation time since
+	std::vector<uint8_t> hasPartTarget;
+	std::vector<JPH::Quat> partTargets;
+	std::vector<JPH::Vec3> partTargetVelocities;
+	std::vector<float> sincePartTarget;
+
+	// The root's joint to the world while driven, and where it was made
+	JPH::Ref<JPH::SixDOFConstraint> rootAnchor;
+	JPH::RVec3 anchorOrigin = JPH::RVec3::sZero();
+
+	// The root's target as last set, how it moved since the one before, and the simulation time since it was set
+	bool hasRootTarget = false;
+	JPH::RVec3 rootPosition = JPH::RVec3::sZero();
+	JPH::Quat rootRotation = JPH::Quat::sIdentity();
+	JPH::Vec3 rootLinearVelocity = JPH::Vec3::sZero();
+	JPH::Vec3 rootAngularVelocity = JPH::Vec3::sZero();
+	float sinceRootTarget = 0.0f;
 };
 
 OvPhysics::Entities::Ragdoll::Ragdoll(
@@ -173,12 +490,40 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 
 	m_implementation->settings = settings;
 	m_implementation->ragdoll = ragdoll;
+
+	// Stabilized, the masses may not be the ones asked for
+	m_implementation->masses.assign(p_parts.size(), 0.0f);
+
+	for (size_t index = 0; index < p_parts.size(); ++index)
+	{
+		const JPH::BodyLockRead lock(p_system.GetBodyLockInterface(), ragdoll->GetBodyID(static_cast<int>(index)));
+		if (lock.Succeeded() && lock.GetBody().IsDynamic())
+		{
+			const float inverseMass = lock.GetBody().GetMotionProperties()->GetInverseMass();
+			m_implementation->masses[index] = inverseMass > 0.0f ? 1.0f / inverseMass : 0.0f;
+		}
+	}
+	m_implementation->strengths.assign(p_parts.size(), 1.0f);
+	m_implementation->hasPartTarget.assign(p_parts.size(), 0);
+	m_implementation->partTargets.assign(p_parts.size(), JPH::Quat::sIdentity());
+	m_implementation->partTargetVelocities.assign(p_parts.size(), JPH::Vec3::sZero());
+	m_implementation->sincePartTarget.assign(p_parts.size(), 0.0f);
 }
 
 OvPhysics::Entities::Ragdoll::~Ragdoll()
 {
 	if (m_implementation->ragdoll)
 	{
+		if (m_implementation->driven)
+		{
+			m_implementation->system.RemoveStepListener(m_implementation.get());
+		}
+
+		if (m_implementation->rootAnchor)
+		{
+			m_implementation->system.RemoveConstraint(m_implementation->rootAnchor);
+		}
+
 		m_implementation->ragdoll->RemoveFromPhysicsSystem();
 	}
 }
@@ -193,7 +538,7 @@ size_t OvPhysics::Entities::Ragdoll::GetPartCount() const
 	return IsValid() ? m_implementation->ragdoll->GetBodyCount() : 0;
 }
 
-OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartPosition(size_t p_part) const
+OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartPosition(size_t p_part, float p_ahead) const
 {
 	if (p_part >= GetPartCount())
 	{
@@ -201,10 +546,15 @@ OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartPosition(size_t p_part) c
 	}
 
 	const auto bodyID = m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part));
-	return Conversion::ToOvVector3(m_implementation->system.GetBodyInterface().GetPosition(bodyID));
+	const JPH::BodyInterface& bodies = m_implementation->system.GetBodyInterface();
+	const JPH::RVec3 position = bodies.GetPosition(bodyID);
+	const float ahead = ClampAhead(p_ahead);
+
+	// The body's origin moves as its centre of mass does, and around it as the body turns
+	return Conversion::ToOvVector3(ahead > 0.0f ? position + JPH::RVec3(bodies.GetPointVelocity(bodyID, position) * ahead) : position);
 }
 
-OvMaths::FQuaternion OvPhysics::Entities::Ragdoll::GetPartRotation(size_t p_part) const
+OvMaths::FQuaternion OvPhysics::Entities::Ragdoll::GetPartRotation(size_t p_part, float p_ahead) const
 {
 	if (p_part >= GetPartCount())
 	{
@@ -212,7 +562,8 @@ OvMaths::FQuaternion OvPhysics::Entities::Ragdoll::GetPartRotation(size_t p_part
 	}
 
 	const auto bodyID = m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part));
-	return Conversion::ToOvQuaternion(m_implementation->system.GetBodyInterface().GetRotation(bodyID));
+	const JPH::BodyInterface& bodies = m_implementation->system.GetBodyInterface();
+	return Conversion::ToOvQuaternion(TurnOn(bodies.GetRotation(bodyID), bodies.GetAngularVelocity(bodyID), ClampAhead(p_ahead)));
 }
 
 void OvPhysics::Entities::Ragdoll::AddImpulse(size_t p_part, const OvMaths::FVector3& p_impulse)
@@ -224,4 +575,292 @@ void OvPhysics::Entities::Ragdoll::AddImpulse(size_t p_part, const OvMaths::FVec
 
 	const auto bodyID = m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part));
 	m_implementation->system.GetBodyInterface().AddImpulse(bodyID, Conversion::ToJoltVector3(p_impulse));
+}
+
+OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartLinearVelocity(size_t p_part) const
+{
+	if (p_part >= GetPartCount())
+	{
+		return OvMaths::FVector3::Zero;
+	}
+
+	const auto bodyID = m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part));
+	return Conversion::ToOvVector3(m_implementation->system.GetBodyInterface().GetLinearVelocity(bodyID));
+}
+
+OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartAngularVelocity(size_t p_part) const
+{
+	if (p_part >= GetPartCount())
+	{
+		return OvMaths::FVector3::Zero;
+	}
+
+	const auto bodyID = m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part));
+	return Conversion::ToOvVector3(m_implementation->system.GetBodyInterface().GetAngularVelocity(bodyID));
+}
+
+OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetCenterOfMass() const
+{
+	JPH::RVec3 sum = JPH::RVec3::sZero();
+	float total = 0.0f;
+
+	for (size_t part = 0; part < GetPartCount(); ++part)
+	{
+		const JPH::BodyLockRead lock(m_implementation->system.GetBodyLockInterface(), m_implementation->ragdoll->GetBodyID(static_cast<int>(part)));
+		if (!lock.Succeeded() || !lock.GetBody().IsDynamic())
+		{
+			continue;
+		}
+
+		const JPH::Body& body = lock.GetBody();
+		const float inverseMass = body.GetMotionProperties()->GetInverseMass();
+		const float mass = inverseMass > 0.0f ? 1.0f / inverseMass : 0.0f;
+		sum += body.GetCenterOfMassPosition() * mass;
+		total += mass;
+	}
+
+	return total > 0.0f ? Conversion::ToOvVector3(sum / total) : OvMaths::FVector3::Zero;
+}
+
+float OvPhysics::Entities::Ragdoll::GetMass() const
+{
+	float total = 0.0f;
+
+	for (size_t part = 0; part < GetPartCount(); ++part)
+	{
+		const JPH::BodyLockRead lock(m_implementation->system.GetBodyLockInterface(), m_implementation->ragdoll->GetBodyID(static_cast<int>(part)));
+		if (lock.Succeeded() && lock.GetBody().IsDynamic())
+		{
+			const float inverseMass = lock.GetBody().GetMotionProperties()->GetInverseMass();
+			total += inverseMass > 0.0f ? 1.0f / inverseMass : 0.0f;
+		}
+	}
+
+	return total;
+}
+
+void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
+{
+	auto& implementation = *m_implementation;
+
+	if (!IsValid() || implementation.driven == p_driven)
+	{
+		return;
+	}
+
+	implementation.driven = p_driven;
+
+	// The first targets after this hold still: no velocity is made up from targets set long ago
+	implementation.hasRootTarget = false;
+	implementation.rootLinearVelocity = JPH::Vec3::sZero();
+	implementation.rootAngularVelocity = JPH::Vec3::sZero();
+	implementation.sinceRootTarget = 0.0f;
+	std::fill(implementation.hasPartTarget.begin(), implementation.hasPartTarget.end(), uint8_t{ 0 });
+	std::fill(implementation.partTargetVelocities.begin(), implementation.partTargetVelocities.end(), JPH::Vec3::sZero());
+	std::fill(implementation.sincePartTarget.begin(), implementation.sincePartTarget.end(), 0.0f);
+
+	const JPH::BodyID root = implementation.ragdoll->GetBodyID(0);
+
+	if (p_driven)
+	{
+		implementation.system.AddStepListener(&implementation);
+
+		// The root's joint to the world: free on every axis, its motors alone pulling the root
+		JPH::SixDOFConstraintSettings anchor;
+		anchor.mSpace = JPH::EConstraintSpace::WorldSpace;
+		anchor.mPosition1 = anchor.mPosition2 = implementation.system.GetBodyInterface().GetPosition(root);
+		implementation.anchorOrigin = anchor.mPosition1;
+		implementation.rootAnchor = static_cast<JPH::SixDOFConstraint*>(implementation.system.GetBodyInterface().CreateConstraint(&anchor, JPH::BodyID(), root));
+
+		if (implementation.rootAnchor)
+		{
+			implementation.rootAnchor->SetNumVelocityStepsOverride(kDrivenVelocitySteps);
+			implementation.system.AddConstraint(implementation.rootAnchor);
+
+			// Until a target is set, it holds the root where it stands
+			implementation.rootAnchor->SetTargetOrientationBS(implementation.system.GetBodyInterface().GetRotation(root));
+		}
+	}
+	else
+	{
+		implementation.system.RemoveStepListener(&implementation);
+
+		if (implementation.rootAnchor)
+		{
+			implementation.system.RemoveConstraint(implementation.rootAnchor);
+			implementation.rootAnchor = nullptr;
+		}
+	}
+
+	// A sleeping body would not follow its target
+	for (size_t part = 0; part < GetPartCount(); ++part)
+	{
+		const JPH::BodyLockWrite lock(implementation.system.GetBodyLockInterface(), implementation.ragdoll->GetBodyID(static_cast<int>(part)));
+		if (lock.Succeeded())
+		{
+			lock.GetBody().SetAllowSleeping(!p_driven);
+		}
+	}
+
+	// Passive, the joints go back to the world's iterations
+	for (size_t constraint = 0; constraint < implementation.ragdoll->GetConstraintCount(); ++constraint)
+	{
+		implementation.ragdoll->GetConstraint(static_cast<int>(constraint))->SetNumVelocityStepsOverride(p_driven ? kDrivenVelocitySteps : 0);
+	}
+
+	for (size_t part = 0; part < GetPartCount(); ++part)
+	{
+		implementation.ApplyMotor(part);
+	}
+
+	implementation.ApplyRootMotor();
+	implementation.ragdoll->Activate();
+}
+
+bool OvPhysics::Entities::Ragdoll::IsDriven() const
+{
+	return m_implementation->driven;
+}
+
+void OvPhysics::Entities::Ragdoll::SetPartStrength(size_t p_part, float p_strength)
+{
+	auto& implementation = *m_implementation;
+
+	if (p_part >= implementation.strengths.size() || !IsValid())
+	{
+		return;
+	}
+
+	// A strength that is not a number is taken as none
+	const float strength = std::isfinite(p_strength) ? std::clamp(p_strength, 0.0f, 1.0f) : 0.0f;
+
+	if (implementation.strengths[p_part] != strength)
+	{
+		implementation.strengths[p_part] = strength;
+		implementation.ApplyMotor(p_part);
+	}
+}
+
+float OvPhysics::Entities::Ragdoll::GetPartStrength(size_t p_part) const
+{
+	return p_part < m_implementation->strengths.size() ? m_implementation->strengths[p_part] : 0.0f;
+}
+
+void OvPhysics::Entities::Ragdoll::SetRootStrength(float p_strength)
+{
+	const float strength = std::isfinite(p_strength) ? std::clamp(p_strength, 0.0f, 1.0f) : 0.0f;
+
+	if (m_implementation->rootStrength != strength)
+	{
+		m_implementation->rootStrength = strength;
+		m_implementation->ApplyRootMotor();
+	}
+}
+
+float OvPhysics::Entities::Ragdoll::GetRootStrength() const
+{
+	return m_implementation->rootStrength;
+}
+
+void OvPhysics::Entities::Ragdoll::SetPartTarget(size_t p_part, const OvMaths::FQuaternion& p_rotation, float p_ahead)
+{
+	const int constraintIndex = p_part < GetPartCount() ? m_implementation->settings->GetConstraintIndexForBodyIndex(static_cast<int>(p_part)) : -1;
+	if (constraintIndex < 0)
+	{
+		return;
+	}
+
+	JPH::Quat rotation = Conversion::ToJoltQuaternion(p_rotation);
+	if (rotation.IsNaN() || rotation.LengthSq() <= 0.0f)
+	{
+		return;
+	}
+
+	rotation = rotation.Normalized();
+
+	// Measured over the simulation time between two targets, as the root's
+	auto& implementation = *m_implementation;
+	const float ahead = ClampAhead(p_ahead);
+	const float between = implementation.sincePartTarget[p_part] + ahead;
+	JPH::Vec3 velocity = implementation.partTargetVelocities[p_part];
+
+	if (!implementation.hasPartTarget[p_part])
+	{
+		velocity = JPH::Vec3::sZero();
+	}
+	else if (between > 0.0f)
+	{
+		velocity = RotationVector(rotation * implementation.partTargets[p_part].Conjugated()) / between;
+		if (velocity.Length() > kMaxTargetTurnRate)
+		{
+			velocity = JPH::Vec3::sZero();
+		}
+	}
+
+	// The time since the target is the simulation's past the target's: ahead of it, the time starts behind
+	implementation.partTargets[p_part] = rotation;
+	implementation.partTargetVelocities[p_part] = velocity;
+	implementation.sincePartTarget[p_part] = -ahead;
+	implementation.hasPartTarget[p_part] = 1;
+
+	static_cast<JPH::SwingTwistConstraint*>(implementation.ragdoll->GetConstraint(constraintIndex))->SetTargetOrientationBS(rotation);
+}
+
+void OvPhysics::Entities::Ragdoll::SetRootTarget(const OvMaths::FVector3& p_position, const OvMaths::FQuaternion& p_rotation, float p_ahead)
+{
+	auto& implementation = *m_implementation;
+
+	const JPH::RVec3 position = Conversion::ToJoltVector3(p_position);
+	JPH::Quat rotation = Conversion::ToJoltQuaternion(p_rotation);
+
+	if (!IsValid() || position.IsNaN() || rotation.IsNaN() || rotation.LengthSq() <= 0.0f)
+	{
+		return;
+	}
+
+	rotation = rotation.Normalized();
+
+	// The target's velocity is measured over the simulation time between two targets: none passed, it keeps the last
+	const float ahead = ClampAhead(p_ahead);
+	const float between = implementation.sinceRootTarget + ahead;
+
+	if (implementation.hasRootTarget && between > 0.0f)
+	{
+		const float elapsed = between;
+		implementation.rootLinearVelocity = JPH::Vec3(position - implementation.rootPosition) / elapsed;
+		implementation.rootAngularVelocity = RotationVector(rotation * implementation.rootRotation.Conjugated()) / elapsed;
+
+		if (implementation.rootLinearVelocity.Length() > kMaxTargetSpeed || implementation.rootAngularVelocity.Length() > kMaxTargetTurnRate)
+		{
+			implementation.rootLinearVelocity = JPH::Vec3::sZero();
+			implementation.rootAngularVelocity = JPH::Vec3::sZero();
+		}
+	}
+	else if (!implementation.hasRootTarget)
+	{
+		implementation.rootLinearVelocity = JPH::Vec3::sZero();
+		implementation.rootAngularVelocity = JPH::Vec3::sZero();
+	}
+
+	implementation.rootPosition = position;
+	implementation.rootRotation = rotation;
+	implementation.sinceRootTarget = -ahead;
+	implementation.hasRootTarget = true;
+}
+
+OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetRootOffset() const
+{
+	const auto& implementation = *m_implementation;
+
+	if (!IsValid() || !implementation.hasRootTarget)
+	{
+		return OvMaths::FVector3::Zero;
+	}
+
+	JPH::RVec3 targetPosition;
+	JPH::Quat targetRotation;
+	implementation.GetRootTargetAt(implementation.sinceRootTarget, targetPosition, targetRotation);
+
+	const JPH::RVec3 position = implementation.system.GetBodyInterface().GetPosition(implementation.ragdoll->GetBodyID(0));
+	return Conversion::ToOvVector3(position - targetPosition);
 }

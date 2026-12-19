@@ -819,7 +819,7 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetBoneLocalPosition", &CSkinnedMeshRenderer::SetBoneLocalPosition,
 		"SetBoneLocalRotation", &CSkinnedMeshRenderer::SetBoneLocalRotation,
 		"SetBoneLocalScale", &CSkinnedMeshRenderer::SetBoneLocalScale,
-		"StartRagdoll", [](CSkinnedMeshRenderer& p_this, sol::table p_parts, sol::optional<FVector3> p_linearVelocity)
+		"StartRagdoll", [](CSkinnedMeshRenderer& p_this, sol::table p_parts, sol::optional<FVector3> p_linearVelocity, sol::optional<sol::object> p_drive)
 		{
 			std::vector<CSkinnedMeshRenderer::RagdollPart> parts;
 
@@ -842,11 +842,64 @@ void BindLuaComponents(sol::state& p_luaState)
 				parts.push_back(std::move(part));
 			}
 
-			return p_this.StartRagdoll(parts, p_linearVelocity.value_or(FVector3::Zero));
+			// The drive is a table of known keys, each of its type, or nothing
+			CSkinnedMeshRenderer::RagdollDrive drive;
+			const sol::type driveType = p_drive.has_value() ? p_drive->get_type() : sol::type::lua_nil;
+
+			if (driveType != sol::type::lua_nil && driveType != sol::type::none)
+			{
+				if (driveType != sol::type::table)
+				{
+					throw sol::error("SkinnedMeshRenderer:StartRagdoll: the drive is a table { Driven, Strength, RootStrength }");
+				}
+
+				for (const auto& [key, value] : p_drive->as<sol::table>())
+				{
+					const std::string name = key.is<std::string>() ? key.as<std::string>() : std::string{};
+					const sol::type type = value.get_type();
+
+					if (name == "Driven" && type == sol::type::boolean) drive.driven = value.as<bool>();
+					else if (name == "Strength" && type == sol::type::number) drive.strength = value.as<float>();
+					else if (name == "RootStrength" && type == sol::type::number) drive.rootStrength = value.as<float>();
+					else if (name == "Driven") throw sol::error("SkinnedMeshRenderer:StartRagdoll: 'Driven' must be a boolean");
+					else if (name == "Strength" || name == "RootStrength") throw sol::error(std::format("SkinnedMeshRenderer:StartRagdoll: '{}' must be a number", name));
+					else throw sol::error(std::format("SkinnedMeshRenderer:StartRagdoll: unknown drive setting '{}' (Driven, Strength, RootStrength)", name));
+				}
+			}
+
+			return p_this.StartRagdoll(parts, p_linearVelocity.value_or(FVector3::Zero), drive);
 		},
 		"StopRagdoll", &CSkinnedMeshRenderer::StopRagdoll,
 		"IsRagdoll", &CSkinnedMeshRenderer::IsRagdoll,
-		"AddRagdollImpulse", &CSkinnedMeshRenderer::AddRagdollImpulse
+		"AddRagdollImpulse", &CSkinnedMeshRenderer::AddRagdollImpulse,
+		"IsRagdollDriven", &CSkinnedMeshRenderer::IsRagdollDriven,
+		// Lua would take a string of digits for a number: a strength is refused unless it is one
+		"SetRagdollStrength", [](CSkinnedMeshRenderer& p_this, sol::object p_strength, sol::object p_boneName)
+		{
+			if (p_strength.get_type() != sol::type::number)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollStrength: the strength must be a number");
+			}
+
+			if (p_boneName.valid() && p_boneName.get_type() != sol::type::lua_nil && p_boneName.get_type() != sol::type::string)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollStrength: the bone must be a name");
+			}
+
+			return p_this.SetRagdollStrength(p_strength.as<float>(), p_boneName.is<std::string>() ? p_boneName.as<std::string>() : std::string{});
+		},
+		"SetRagdollRootStrength", [](CSkinnedMeshRenderer& p_this, sol::object p_strength)
+		{
+			if (p_strength.get_type() != sol::type::number)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollRootStrength: the strength must be a number");
+			}
+
+			return p_this.SetRagdollRootStrength(p_strength.as<float>());
+		},
+		"GetRagdollCenterOfMass", &CSkinnedMeshRenderer::GetRagdollCenterOfMass,
+		"GetRagdollPartVelocity", &CSkinnedMeshRenderer::GetRagdollPartVelocity,
+		"GetRagdollRootOffset", &CSkinnedMeshRenderer::GetRagdollRootOffset
 	);
 
 	p_luaState.new_enum<OvPhysics::Entities::PhysicalObject::ECollisionDetectionMode>("CollisionDetectionMode", {

@@ -267,13 +267,25 @@ function SkinnedMeshRenderer:SetBoneLocalScale(boneIndex, scale) end
 ---@field Swing number|nil
 ---@field Twist number|nil
 
+--- How a ragdoll is driven towards the pose the animation asks: Driven (false by default), Strength, every joint's from
+--- 0 (limp) to 1 (stiff), and RootStrength, the root's pull towards where the animation has it, from 0 (free) to 1
+--- (held), both 1 by default
+---@class RagdollDrive
+---@field Driven boolean|nil
+---@field Strength number|nil
+---@field RootStrength number|nil
+
 --- Hands the skeleton over to physics from the current pose: every part becomes a capsule joined to the nearest part
 --- above it, and the animation stops driving the skeleton until StopRagdoll. The ragdoll falls on everything but the
---- dynamic bodies, which it goes through, and raycasts never see it. Returns false when a bone is unknown
+--- dynamic bodies, which it goes through, and raycasts never see it. Returns false when a bone is unknown.
+--- A driven ragdoll (drive.Driven) leaves the skeleton to the animation instead: its parts are driven towards the pose
+--- the clips, the scripts and the constraints ask, and the pose is drawn from where they stand, the constraints
+--- applying on top of them
 ---@param parts RagdollPart[]
 ---@param linearVelocity Vector3|nil Of every part at the start, world space
+---@param drive RagdollDrive|nil
 ---@return boolean
-function SkinnedMeshRenderer:StartRagdoll(parts, linearVelocity) end
+function SkinnedMeshRenderer:StartRagdoll(parts, linearVelocity, drive) end
 
 --- Removes the ragdoll from the simulation and gives the skeleton back to the animation
 function SkinnedMeshRenderer:StopRagdoll() end
@@ -287,3 +299,36 @@ function SkinnedMeshRenderer:IsRagdoll() end
 ---@param impulse Vector3 World space
 ---@return boolean
 function SkinnedMeshRenderer:AddRagdollImpulse(boneName, impulse) end
+
+--- Returns true while a driven ragdoll moves the skeleton
+---@return boolean
+function SkinnedMeshRenderer:IsRagdollDriven() end
+
+--- Sets how hard a driven ragdoll's joints turn its parts towards the pose, from 0 (limp) to 1 (stiff): every part's,
+--- or, given a bone, the part that moves it (or the nearest part above it) and every part below that one. Returns false
+--- without a ragdoll, or when no part moves the bone
+---@param strength number
+---@param boneName string|nil
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollStrength(strength, boneName) end
+
+--- Sets how hard a driven ragdoll's root is pulled towards where the animation has it, from 0 (free: the body falls) to
+--- 1 (held). Returns false without a ragdoll
+---@param strength number
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollRootStrength(strength) end
+
+--- Returns the centre of mass of the ragdoll's parts (world space), or nil without a ragdoll
+---@return Vector3|nil
+function SkinnedMeshRenderer:GetRagdollCenterOfMass() end
+
+--- Returns how fast the ragdoll's part that moves the given bone (or the nearest part above it) moves (world space), or
+--- nil without one
+---@param boneName string
+---@return Vector3|nil
+function SkinnedMeshRenderer:GetRagdollPartVelocity(boneName) end
+
+--- Returns how far a driven ragdoll's root stands from where the animation has it (world space), or nil without a
+--- driven ragdoll
+---@return Vector3|nil
+function SkinnedMeshRenderer:GetRagdollRootOffset() end

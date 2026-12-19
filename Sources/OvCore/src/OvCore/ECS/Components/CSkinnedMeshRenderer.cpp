@@ -857,6 +857,12 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::UpdatePose()
 	m_drawnSinceUpdate = false;
 
 	ResolvePoseForDrawing();
+
+	// Once a frame, the clips, the scripts and the constraints done: the parts are sent where they now ask
+	if (m_ragdoll && m_ragdoll->IsDriven())
+	{
+		DriveRagdoll();
+	}
 }
 
 const OvRendering::Animation::Skeleton* OvCore::ECS::Components::CSkinnedMeshRenderer::GetSkeleton() const
@@ -971,11 +977,15 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::OnUpdate(float p_deltaTime)
 		return;
 	}
 
-	// The ragdoll moves on every simulation step, and the animation waits for it to stop
+	// The ragdoll moves on every simulation step, and the animation waits for it to stop, unless it drives the ragdoll
 	if (m_ragdoll)
 	{
 		m_skeletonDirty = true;
-		return;
+
+		if (!m_ragdoll->IsDriven())
+		{
+			return;
+		}
 	}
 
 	// An animator plays its own layers (SetDrivenPose), and the component's wait
@@ -1013,7 +1023,9 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::ConsumePoseEvaluationTime(fl
 	const float clampedPoseEvaluationRate = std::max(0.0f, m_poseEvaluationRate);
 	const bool hasRateLimit = clampedPoseEvaluationRate > std::numeric_limits<float>::epsilon();
 
-	if (!hasRateLimit)
+	// A driven ragdoll's motors are sent the pose of each frame, dated at it: a frame left out would send the last one
+	// again, as if the animation had stopped, so the pose is worked out at every frame while one follows it
+	if (!hasRateLimit || (m_ragdoll && m_ragdoll->IsDriven()))
 	{
 		m_poseEvaluationAccumulator = 0.0f;
 		return true;
@@ -1115,6 +1127,11 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::OnDestroy()
 
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vector<RagdollPart>& p_parts, const OvMaths::FVector3& p_linearVelocity)
 {
+	return StartRagdoll(p_parts, p_linearVelocity, RagdollDrive{});
+}
+
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vector<RagdollPart>& p_parts, const OvMaths::FVector3& p_linearVelocity, const RagdollDrive& p_drive)
+{
 	StopRagdoll();
 
 	if (!HasCompatibleModel() || p_parts.empty())
@@ -1178,8 +1195,12 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 
 	std::vector<OvPhysics::Settings::RagdollPartSettings> settings;
 	std::vector<OvMaths::FVector3> scales;
+	std::vector<uint32_t> nodeByPart;
+	std::vector<int32_t> parentPart;
 	settings.reserve(parts.size());
 	scales.reserve(parts.size());
+	nodeByPart.reserve(parts.size());
+	parentPart.reserve(parts.size());
 
 	for (const auto& [nodeIndex, part] : parts)
 	{
@@ -1237,6 +1258,8 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 
 		settings.push_back(partSettings);
 		scales.push_back(scale);
+		nodeByPart.push_back(nodeIndex);
+		parentPart.push_back(partSettings.parent);
 	}
 
 	auto ragdoll = OVSERVICE(OvPhysics::Core::PhysicsEngine).CreateRagdoll(settings, p_linearVelocity);
@@ -1248,6 +1271,24 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 	m_ragdoll = std::move(ragdoll);
 	m_ragdollPartByNode = std::move(partByNode);
 	m_ragdollPartScales = std::move(scales);
+	m_ragdollNodeByPart = std::move(nodeByPart);
+	m_ragdollParentPart = std::move(parentPart);
+
+	if (p_drive.driven)
+	{
+		for (size_t part = 0; part < m_ragdoll->GetPartCount(); ++part)
+		{
+			m_ragdoll->SetPartStrength(part, p_drive.strength);
+		}
+
+		m_ragdoll->SetRootStrength(p_drive.rootStrength);
+		m_ragdoll->SetDriven(true);
+
+		// The parts hold the pose they start in from the first step on
+		m_skeletonDirty = true;
+		ResolvePose();
+		DriveRagdoll();
+	}
 
 	m_skeletonDirty = true;
 	return true;
@@ -1263,6 +1304,10 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::StopRagdoll()
 	m_ragdoll.reset();
 	m_ragdollPartByNode.clear();
 	m_ragdollPartScales.clear();
+	m_ragdollNodeByPart.clear();
+	m_ragdollParentPart.clear();
+	m_ragdollPhysicsPose.clear();
+	m_ragdollTargetPose.clear();
 
 	MarkPoseDirty();
 }
@@ -1289,6 +1334,148 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::AddRagdollImpulse(const std:
 
 	m_ragdoll->AddImpulse(static_cast<size_t>(part), p_impulse);
 	return true;
+}
+
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::IsRagdollDriven() const
+{
+	return m_ragdoll && m_ragdoll->IsDriven();
+}
+
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollStrength(float p_strength, const std::string& p_boneName)
+{
+	if (!m_ragdoll || !HasCompatibleModel())
+	{
+		return false;
+	}
+
+	if (p_boneName.empty())
+	{
+		for (size_t part = 0; part < m_ragdoll->GetPartCount(); ++part)
+		{
+			m_ragdoll->SetPartStrength(part, p_strength);
+		}
+
+		return true;
+	}
+
+	const auto nodeIndex = m_model->GetSkeleton()->FindNodeIndex(p_boneName);
+	const int32_t first = nodeIndex.has_value() ? FindRagdollPart(*nodeIndex) : -1;
+
+	if (first < 0)
+	{
+		return false;
+	}
+
+	// A part comes after the part it hangs from: one pass finds every part below the first
+	std::vector<uint8_t> below(m_ragdollParentPart.size(), 0);
+	below[static_cast<size_t>(first)] = 1;
+
+	for (size_t part = static_cast<size_t>(first); part < m_ragdollParentPart.size(); ++part)
+	{
+		const int32_t parent = m_ragdollParentPart[part];
+
+		if (below[part] || (parent >= 0 && below[static_cast<size_t>(parent)]))
+		{
+			below[part] = 1;
+			m_ragdoll->SetPartStrength(part, p_strength);
+		}
+	}
+
+	return true;
+}
+
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRootStrength(float p_strength)
+{
+	if (!m_ragdoll)
+	{
+		return false;
+	}
+
+	m_ragdoll->SetRootStrength(p_strength);
+	return true;
+}
+
+std::optional<OvMaths::FVector3> OvCore::ECS::Components::CSkinnedMeshRenderer::GetRagdollCenterOfMass() const
+{
+	if (!m_ragdoll)
+	{
+		return std::nullopt;
+	}
+
+	return m_ragdoll->GetCenterOfMass();
+}
+
+std::optional<OvMaths::FVector3> OvCore::ECS::Components::CSkinnedMeshRenderer::GetRagdollPartVelocity(const std::string& p_boneName) const
+{
+	if (!m_ragdoll || !HasCompatibleModel())
+	{
+		return std::nullopt;
+	}
+
+	const auto nodeIndex = m_model->GetSkeleton()->FindNodeIndex(p_boneName);
+	const int32_t part = nodeIndex.has_value() ? FindRagdollPart(*nodeIndex) : -1;
+
+	if (part < 0)
+	{
+		return std::nullopt;
+	}
+
+	return m_ragdoll->GetPartLinearVelocity(static_cast<size_t>(part));
+}
+
+std::optional<OvMaths::FVector3> OvCore::ECS::Components::CSkinnedMeshRenderer::GetRagdollRootOffset() const
+{
+	if (!m_ragdoll || !m_ragdoll->IsDriven())
+	{
+		return std::nullopt;
+	}
+
+	return m_ragdoll->GetRootOffset();
+}
+
+void OvCore::ECS::Components::CSkinnedMeshRenderer::DriveRagdoll()
+{
+	if (!m_ragdoll || !HasCompatibleModel())
+	{
+		return;
+	}
+
+	ResolvePose();
+
+	if (m_ragdollTargetPose.size() != m_model->GetSkeleton()->nodes.size())
+	{
+		return;
+	}
+
+	OvMaths::FVector3 position;
+	OvMaths::FQuaternion rotation;
+	OvMaths::FVector3 scale;
+
+	// The pose is the frame's, ahead of the simulation by the time gathered toward its next step
+	const float ahead = OVSERVICE(OvPhysics::Core::PhysicsEngine).GetTimeSinceStep();
+
+	for (size_t part = 0; part < m_ragdollNodeByPart.size() && part < m_ragdoll->GetPartCount(); ++part)
+	{
+		DecomposeTransform(m_ragdollTargetPose[m_ragdollNodeByPart[part]], position, rotation, scale);
+
+		const int32_t parent = m_ragdollParentPart[part];
+
+		if (parent < 0)
+		{
+			// The root is pulled to where the animation has it in the world
+			OvMaths::FVector3 worldPosition;
+			OvMaths::FQuaternion worldRotation;
+			DecomposeTransform(owner.transform.GetWorldMatrix() * m_ragdollTargetPose[m_ragdollNodeByPart[part]], worldPosition, worldRotation, scale);
+			m_ragdoll->SetRootTarget(worldPosition, worldRotation, ahead);
+			continue;
+		}
+
+		// Each other part is turned to its rotation over its parent part's, as the animation has them
+		OvMaths::FVector3 parentPosition;
+		OvMaths::FQuaternion parentRotation;
+		DecomposeTransform(m_ragdollTargetPose[m_ragdollNodeByPart[static_cast<size_t>(parent)]], parentPosition, parentRotation, scale);
+		m_ragdoll->SetPartTarget(part, OvMaths::FQuaternion::Normalize(OvMaths::FQuaternion::Inverse(parentRotation) * rotation), ahead);
+	}
 }
 
 int32_t OvCore::ECS::Components::CSkinnedMeshRenderer::FindRagdollPart(uint32_t p_nodeIndex) const
@@ -1722,6 +1909,10 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::RebuildRuntimeData(bool p_mo
 		m_ragdoll.reset();
 		m_ragdollPartByNode.clear();
 		m_ragdollPartScales.clear();
+		m_ragdollNodeByPart.clear();
+		m_ragdollParentPart.clear();
+		m_ragdollPhysicsPose.clear();
+		m_ragdollTargetPose.clear();
 	}
 
 	m_localPose.clear();
@@ -1904,8 +2095,8 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::EvaluatePose()
 
 	m_skeletonDirty = true;
 
-	// The nodes the ragdoll does not move keep the pose they had when it started
-	if (m_ragdoll)
+	// The nodes the ragdoll does not move keep the pose they had when it started, unless the animation drives it
+	if (m_ragdoll && !m_ragdoll->IsDriven())
 	{
 		return;
 	}
@@ -2217,36 +2408,79 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::RecomputeBoneMatricesFromLoc
 	}
 
 	const bool hasRagdoll = m_ragdoll && m_ragdollPartByNode.size() == skeleton.nodes.size();
+	const bool drivenRagdoll = hasRagdoll && m_ragdoll->IsDriven();
 
 	// The ragdoll's bodies stand in the world: they are brought back into the model's space
 	const OvMaths::FMatrix4 worldToModel = hasRagdoll ?
 		OvMaths::FMatrix4::Inverse(owner.transform.GetWorldMatrix()) :
 		OvMaths::FMatrix4::Identity;
 
+	// A driven ragdoll is drawn at the frame's time, as its animation is: its bodies moved on from the last step
+	const float ahead = drivenRagdoll ? OVSERVICE(OvPhysics::Core::PhysicsEngine).GetTimeSinceStep() : 0.0f;
+
+	if (drivenRagdoll)
+	{
+		m_ragdollPhysicsPose.resize(skeleton.nodes.size());
+		m_ragdollTargetPose.resize(skeleton.nodes.size());
+	}
+
 	for (size_t nodeIndex = 0; nodeIndex < skeleton.nodes.size(); ++nodeIndex)
 	{
+		const bool constrained = nodeIndex < m_constrainedNodes.size() && m_constrainedNodes[nodeIndex];
+		const auto parentIndex = skeleton.nodes[nodeIndex].parentIndex;
+		const auto parent = static_cast<size_t>(std::max(parentIndex, 0));
+
+		// A constraint's rotation stands in for the pose's
+		const auto& local = constrained ? m_constraintPose[nodeIndex] : m_localPose[nodeIndex];
+
 		if (hasRagdoll && m_ragdollPartByNode[nodeIndex] >= 0)
 		{
 			const auto part = static_cast<size_t>(m_ragdollPartByNode[nodeIndex]);
 
-			m_globalPose[nodeIndex] = worldToModel *
-				OvMaths::FMatrix4::Translation(m_ragdoll->GetPartPosition(part)) *
-				OvMaths::FQuaternion::ToMatrix4(OvMaths::FQuaternion::Normalize(m_ragdoll->GetPartRotation(part))) *
+			const OvMaths::FMatrix4 body = worldToModel *
+				OvMaths::FMatrix4::Translation(m_ragdoll->GetPartPosition(part, ahead)) *
+				OvMaths::FQuaternion::ToMatrix4(OvMaths::FQuaternion::Normalize(m_ragdoll->GetPartRotation(part, ahead))) *
 				OvMaths::FMatrix4::Scaling(m_ragdollPartScales[part]);
 
+			if (!drivenRagdoll)
+			{
+				m_globalPose[nodeIndex] = body;
+				continue;
+			}
+
+			// A driven part stands over its parent as the physics has them both, under its parent as it is drawn: what
+			// a constraint turned above it turns it too, and a constraint on it turns it in place of the physics
+			m_ragdollTargetPose[nodeIndex] = parentIndex >= 0 ? m_ragdollTargetPose[parent] * local : local;
+			m_ragdollPhysicsPose[nodeIndex] = body;
+
+			OvMaths::FMatrix4 physicsLocal = parentIndex >= 0 ? OvMaths::FMatrix4::Inverse(m_ragdollPhysicsPose[parent]) * body : body;
+
+			if (constrained)
+			{
+				OvMaths::FVector3 position;
+				OvMaths::FQuaternion rotation;
+				OvMaths::FVector3 scale;
+				OvMaths::FVector3 constraintPosition;
+				OvMaths::FQuaternion constraintRotation;
+				OvMaths::FVector3 constraintScale;
+				DecomposeTransform(physicsLocal, position, rotation, scale);
+				DecomposeTransform(m_constraintPose[nodeIndex], constraintPosition, constraintRotation, constraintScale);
+				physicsLocal = OvMaths::FTransform(position, constraintRotation, scale).GetLocalMatrix();
+			}
+
+			m_globalPose[nodeIndex] = parentIndex >= 0 ? m_globalPose[parent] * physicsLocal : physicsLocal;
 			continue;
 		}
 
-		// A constraint's rotation stands in for the pose's
-		const auto& local =
-			nodeIndex < m_constrainedNodes.size() && m_constrainedNodes[nodeIndex] ?
-			m_constraintPose[nodeIndex] :
-			m_localPose[nodeIndex];
+		if (drivenRagdoll)
+		{
+			m_ragdollTargetPose[nodeIndex] = parentIndex >= 0 ? m_ragdollTargetPose[parent] * local : local;
+			m_ragdollPhysicsPose[nodeIndex] = parentIndex >= 0 ? m_ragdollPhysicsPose[parent] * m_localPose[nodeIndex] : m_localPose[nodeIndex];
+		}
 
-		const auto parentIndex = skeleton.nodes[nodeIndex].parentIndex;
 		m_globalPose[nodeIndex] =
 			parentIndex >= 0 ?
-			m_globalPose[static_cast<size_t>(parentIndex)] * local :
+			m_globalPose[parent] * local :
 			local;
 	}
 

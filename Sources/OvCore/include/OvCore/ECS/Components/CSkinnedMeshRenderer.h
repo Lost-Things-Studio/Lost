@@ -62,6 +62,16 @@ namespace OvCore::ECS::Components
 		};
 
 		/**
+		* Whether a ragdoll is driven towards the pose the animation asks, and how hard
+		*/
+		struct RagdollDrive
+		{
+			bool driven = false;
+			float strength = 1.0f;		// Every joint's, from 0 (limp) to 1 (stiff)
+			float rootStrength = 1.0f;	// The root's pull towards where the animation has it, from 0 (free) to 1 (held)
+		};
+
+		/**
 		* Constructor
 		* @param p_owner
 		*/
@@ -505,8 +515,8 @@ namespace OvCore::ECS::Components
 
 		/**
 		* Sets the clips the driven layers sample and each layer's weight over the layers before it. The pose is worked
-		* out from them at most at the pose evaluation rate, as for the component's own layers, or at once when forced
-		* (a state changed, a script set a parameter)
+		* out from them at most at the pose evaluation rate, as for the component's own layers (at every frame while it
+		* drives a ragdoll), or at once when forced (a state changed, a script set a parameter)
 		* @param p_samples
 		* @param p_layerWeights
 		* @param p_deltaTime
@@ -530,6 +540,17 @@ namespace OvCore::ECS::Components
 		* part above it, and its bone follows the capsule while the others keep their pose relative to their parent.
 		* The animation stops driving the skeleton until StopRagdoll. Returns false when a bone is unknown or the
 		* ragdoll cannot be made
+		* A driven ragdoll leaves the skeleton to the animation instead: its parts are driven towards the pose the
+		* clips, the scripts and the constraints ask, and the pose is drawn from where they stand, the constraints
+		* applying on top of them
+		* @param p_parts
+		* @param p_linearVelocity (of every part at the start, world space)
+		* @param p_drive
+		*/
+		bool StartRagdoll(const std::vector<RagdollPart>& p_parts, const OvMaths::FVector3& p_linearVelocity, const RagdollDrive& p_drive);
+
+		/**
+		* Hands the skeleton over to a ragdoll that is not driven (see the overload above)
 		* @param p_parts
 		* @param p_linearVelocity (of every part at the start, world space)
 		*/
@@ -551,6 +572,45 @@ namespace OvCore::ECS::Components
 		* @param p_impulse (world space)
 		*/
 		bool AddRagdollImpulse(const std::string& p_boneName, const OvMaths::FVector3& p_impulse);
+
+		/**
+		* Returns true while a driven ragdoll moves the skeleton
+		*/
+		bool IsRagdollDriven() const;
+
+		/**
+		* Sets how hard a driven ragdoll's joints turn its parts towards the pose, from 0 (limp) to 1 (stiff): every
+		* part's, or, given a bone, the part that moves it (or the nearest part above it) and every part below that one.
+		* Returns false without a ragdoll, or when no part moves the bone
+		* @param p_strength
+		* @param p_boneName
+		*/
+		bool SetRagdollStrength(float p_strength, const std::string& p_boneName = {});
+
+		/**
+		* Sets how hard a driven ragdoll's root is pulled towards where the animation has it, from 0 (free: the body
+		* falls) to 1 (held). Returns false without a ragdoll
+		* @param p_strength
+		*/
+		bool SetRagdollRootStrength(float p_strength);
+
+		/**
+		* Returns the centre of mass of the ragdoll's parts (world space), or nothing without a ragdoll
+		*/
+		std::optional<OvMaths::FVector3> GetRagdollCenterOfMass() const;
+
+		/**
+		* Returns how fast the ragdoll's part that moves the given bone (or the nearest part above it) moves (world
+		* space), or nothing without one
+		* @param p_boneName
+		*/
+		std::optional<OvMaths::FVector3> GetRagdollPartVelocity(const std::string& p_boneName) const;
+
+		/**
+		* Returns how far a driven ragdoll's root stands from where the animation has it (world space), or nothing
+		* without a driven ragdoll
+		*/
+		std::optional<OvMaths::FVector3> GetRagdollRootOffset() const;
 
 		/**
 		* Called each frame by the actor
@@ -642,6 +702,7 @@ namespace OvCore::ECS::Components
 		bool ConsumePoseEvaluationTime(float p_deltaTime, bool p_force);
 		std::optional<uint32_t> GetNodeIndexFromBoneIndex(uint32_t p_boneIndex) const;
 		int32_t FindRagdollPart(uint32_t p_nodeIndex) const;
+		void DriveRagdoll();
 		void RecomputeBoneMatricesFromLocalPose();
 		float GetAnimationDurationSeconds(uint32_t p_layer) const;
 		void UpdatePlayback(AnimationLayer& p_layer, float p_deltaTime);
@@ -697,6 +758,13 @@ namespace OvCore::ECS::Components
 		std::unique_ptr<OvPhysics::Entities::Ragdoll> m_ragdoll;
 		std::vector<int32_t> m_ragdollPartByNode;
 		std::vector<OvMaths::FVector3> m_ragdollPartScales;
+
+		// A driven ragdoll's parts in order (their node, and the part each hangs from, -1 for the root), the pose as
+		// the physics alone has it, and the pose the animation and the constraints ask, which the parts are driven to
+		std::vector<uint32_t> m_ragdollNodeByPart;
+		std::vector<int32_t> m_ragdollParentPart;
+		std::vector<OvMaths::FMatrix4> m_ragdollPhysicsPose;
+		std::vector<OvMaths::FMatrix4> m_ragdollTargetPose;
 	};
 
 	template<>

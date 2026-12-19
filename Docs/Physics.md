@@ -170,8 +170,54 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
   controller, so that a falling body never pushes nor trips a living one; they still fall on static and kinematic bodies
   and on each other. The option is off by default.
 - While a ragdoll drives a skeleton, the animation does not; the bones it does not move keep their pose relative to
-  their parent.
+  their parent. A driven ragdoll is the exception: see below.
 - A part's `Radius` and `Length` are in metres in the world, whatever the scale of the actor and its bones: a smaller
   character passes smaller values.
 - A ragdoll collides with the kinematic body of its own character, which still stands where the character fell: turn
   that body off, or make it a trigger, before starting the ragdoll.
+
+## Driven ragdolls
+
+A driven ragdoll stays animated: its motors pull each part towards the pose the animation asks, and the physics moves
+the parts from there. The body takes a shove and comes back, sags as it weakens, and falls when its root lets go.
+
+- `StartRagdoll(parts, velocity, { Driven = true, Strength = 1, RootStrength = 1 })` starts one; the three settings
+  are optional, and a setting of the wrong type, or an unknown one, is an error that names it. `IsRagdollDriven` tells
+  one from a passive ragdoll, which goes on as before.
+- **The targets**: each joint turns its part towards the rotation the pose gives it over its parent part; the root, the
+  first part, is pulled towards where the pose puts it in the world, in position and rotation. The pose is the one drawn
+  without the ragdoll: the clips, the rotations a script sets in `OnLateUpdate`, the look-ats and the two-bone IK.
+- **The drawing**: each part's bone is drawn where its body stands, and the constraints apply over that pose. A bone a
+  constraint turns is drawn as the constraint has it, under its parent as the physics has it: the IK keeps the hands on
+  their grips and the feet on the ground while the pelvis and the chest take the shove. The bones no part moves keep the
+  animation's pose under their parent.
+- **The strengths**, from 0 to 1, clamped, and numbers only (a string of digits is an error):
+  - `SetRagdollStrength(strength[, bone])` sets every joint's, or that of the part moving the bone (or the nearest part
+    above it) and of every part below. At 1, a joint's motor is a critically damped spring of 15 Hz for the part's
+    inertia about its joint; the strength scales the frequency, and 0 turns the motor off: the part is limp.
+  - `SetRagdollRootStrength(strength)`: at 1, a 20 Hz spring for the whole body's mass, scaled the same way. At 0 the
+    root is free, and the body falls, its joints still holding the pose as hard as they are strong.
+  - A part is held up against its weight as much as it is strong and the root holds: a strong body standing at its
+    target does not sag; a limp part, or a body whose root is let go, does.
+  - Both return false without a ragdoll, and `SetRagdollStrength` also when no part moves the bone.
+- **Reading it back**: `GetRagdollCenterOfMass()` and `GetRagdollPartVelocity(bone)` (world space, nil without a
+  ragdoll), and `GetRagdollRootOffset()`, how far the root stands from its target (nil unless driven). The offset grows
+  as the body is pushed, sags or falls: a balance can be read from it and from the centre of mass.
+- **In time**: a target is taken to move on as it moved since the previous one, so that a part following a moving pose
+  does not trail behind it, and one that jumps further than a body could move (a teleport) is taken as still. The pose
+  is the frame's, ahead of the simulation by the time gathered toward its next step: the targets are set for that time,
+  and the bodies are drawn at it, moved on from the last step by their velocities. A camera on the head moves smoothly
+  at any frame rate, and the drawn body stays with its animation. While it drives a ragdoll, the pose is worked out at
+  every frame, whatever the renderer's pose evaluation rate: a frame left out would send the last pose again, as if
+  the animation had stopped.
+- **The joint limits** stand around the pose the ragdoll starts in, as for a passive one. A motion that would take a
+  joint past its limit, measured from there, cannot be followed: limits for a driven ragdoll allow both ends of the
+  motions it plays, from wherever it starts (a walk twists the chest over the pelvis both ways).
+- **In a character**: a driven ragdoll inside its own character controller would push it and be pushed by it, as by
+  the character's kinematic body. Set `physics_ragdoll_ignores_dynamic_bodies=true`, so that the ragdolls and the
+  characters go through each other.
+- **The cost**: while driven, the ragdoll's joints are solved with 30 velocity iterations, against the world's 10:
+  stiff springs along a chain of light parts need them to settle.
+- `StopRagdoll` gives the skeleton back to the animation at once.
+- In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetPartTarget`,
+  `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.
