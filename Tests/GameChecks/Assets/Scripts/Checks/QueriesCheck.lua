@@ -34,6 +34,25 @@ local function SortedNames(tObjects)
 	return table.concat(tNames, ",")
 end
 
+-- What a script keeps of results it lets go: in a call of its own, whose frame the collector no longer sees once it
+-- returns
+local function KeptResults(vFrom, vDown)
+	local tFloor = Physics.CastRay(vFrom, vDown, 30, Physics.GetLayerMask("Floor"))
+	local oRay = Physics.Raycast(vFrom, vDown, 30)
+	return tFloor[1] and tFloor[1].Point, tFloor[1] and tFloor[1].Normal, oRay and oRay.ResultObjects
+end
+
+-- Results made and let go, to take the memory of those collected: short rays up into the floor alone, whose hits differ
+-- from the kept ones (a point under the floor, a normal down, one object)
+local function Churn()
+	local vUnder, vUp = Vector3.new(0, -25, 0), Vector3.new(0, 1, 0)
+	for _ = 1, 50 do
+		Physics.CastRay(vUnder, vUp, 5)
+		Physics.CastRay(vUnder, vUp, 30, Physics.GetLayerMask("Floor"))
+		Physics.Raycast(vUnder, vUp, 5)
+	end
+end
+
 function QueriesCheck:OnUpdate(nDelta)
 	nFrame = nFrame + 1
 
@@ -78,8 +97,31 @@ function QueriesCheck:OnUpdate(nDelta)
 		oCheck:Equal(SortedNames(Physics.OverlapBox(Vector3.new(1.2, -15, 0), Vector3.new(0.8, 0.05, 0.05))), "Wall", "box overlap")
 		oCheck:Equal(SortedNames(Physics.OverlapBox(Vector3.new(1.2, -15, 0), Vector3.new(0.8, 0.05, 0.05), Quaternion.new(Vector3.new(0, 90, 0)))), "", "turned box overlap")
 
+		-- A hit's vectors are copies: changing one leaves the hit as it was, and one kept outlives the hits
+		local tFloor = Physics.CastRay(vFrom, vDown, 30, Physics.GetLayerMask("Floor"))
+		if oCheck:Equal(Names(tFloor), "Floor", "ray on the floor") then
+			local vPoint, vNormal = tFloor[1].Point, tFloor[1].Normal
+			vPoint.y, vNormal.y = 7, 0.5
+			oCheck:Near(tFloor[1].Point.y, -19.5, "hit point changed through a copy")
+			oCheck:Near(tFloor[1].Normal.y, 1, "hit normal changed through a copy")
+		end
+
+		local vKeptPoint, vKeptNormal, tKeptObjects = KeptResults(vFrom, vDown)
+		-- Twice: a result with a finalizer is finalized by a first collection and freed by the next
+		collectgarbage("collect")
+		collectgarbage("collect")
+		Churn()
+		oCheck:Near(vKeptPoint and vKeptPoint.y, -19.5, "hit point kept after the hits are collected")
+		oCheck:Near(vKeptNormal and vKeptNormal.y, 1, "hit normal kept after the hits are collected")
+		oCheck:Equal(tKeptObjects and #tKeptObjects, 4, "former Raycast's objects kept after the result is collected")
+
 		local oOld = Physics.Raycast(vFrom, vDown, 30)
 		oCheck:Equal(oOld and #oOld.ResultObjects, 4, "former Raycast, triggers included")
+		if oOld then
+			-- Its objects are a copy too
+			oOld.ResultObjects:clear()
+			oCheck:Equal(#oOld.ResultObjects, 4, "former Raycast's objects cleared through a copy")
+		end
 
 		oCheck:Finish()
 	end

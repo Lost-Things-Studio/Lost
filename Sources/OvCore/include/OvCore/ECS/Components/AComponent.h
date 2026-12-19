@@ -66,8 +66,8 @@ namespace OvCore::ECS::Components
 		virtual void OnUpdate(float p_deltaTime) {}
 
 		/**
-		* Called every physics frame
-		* @param p_deltaTime
+		* Called after the physics steps, once in a frame that stepped it
+		* @param p_deltaTime the time the physics simulated, a whole number of its fixed steps
 		*/
 		virtual void OnFixedUpdate(float p_deltaTime) {}
 

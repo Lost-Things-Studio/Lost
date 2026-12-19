@@ -397,17 +397,18 @@ void OvEditor::Core::Editor::UpdateCurrentEditorMode(float p_deltaTime)
 void OvEditor::Core::Editor::UpdatePlayMode(float p_deltaTime)
 {
 	auto currentScene = m_context.sceneManager.GetCurrentScene();
-	bool simulationApplied = false;
+	float simulatedTime = 0.0f;
 
 	{
 		ZoneScopedN("Physics Update");
-		simulationApplied = m_context.physicsEngine->Update(p_deltaTime);
+		simulatedTime = m_context.physicsEngine->Update(p_deltaTime);
 	}
 
-	if (simulationApplied)
+	// The fixed update is given the time the physics simulated, whole steps, not the frame's
+	if (simulatedTime > 0.0f)
 	{
 		ZoneScopedN("Fixed Update");
-		currentScene->FixedUpdate(p_deltaTime);
+		currentScene->FixedUpdate(simulatedTime);
 	}
 
 	// The rest of the frame sees the interpolated bodies between their last two steps

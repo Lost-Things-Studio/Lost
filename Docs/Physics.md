@@ -1,6 +1,9 @@
 # Physics
 
-The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` runs after each step.
+The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s, as many steps in a frame as the time gathered makes,
+ten at most (the rest is dropped, so that a slow frame does not make the next slower). `OnFixedUpdate` runs once in a
+frame that stepped, after its steps, and is given the time they simulated: a whole number of steps, not the frame's
+time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below, a frame can make two or more.
 
 ## Bodies
 
@@ -60,8 +63,8 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
 
 - A trigger has no collision response. A collider can be switched to a trigger and back at run time
   (`PhysicalObject:SetTrigger`).
-- `OnTriggerStay` comes once per physics step, so not every frame above 60 FPS, for every collider in the trigger that
-  is not itself a trigger: a test of who stands in a trigger must allow for gaps.
+- `OnTriggerStay` comes once in a frame that steps the physics, so not every frame above 60 FPS, for every collider
+  in the trigger that is not itself a trigger: a test of who stands in a trigger must allow for gaps.
 
 ## Moving bodies
 
@@ -142,8 +145,8 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
 
 - `Physics.CastRay(origin, direction, distance[, layerMask, includeTriggers])` returns the objects the ray meets,
   nearest first, each once, as a table of `PhysicsHit`: `Object`, `Point`, `Normal` (out of the object) and
-  `Distance`. Nothing met gives an empty table. A ray that starts inside a box, a sphere or a capsule meets it at
-  distance 0. A distance of `math.huge` reaches 100 km.
+  `Distance`. `Point` and `Normal` are copies, to keep or change freely. Nothing met gives an empty table. A ray that
+  starts inside a box, a sphere or a capsule meets it at distance 0. A distance of `math.huge` reaches 100 km.
 - `Physics.CastSphere(origin, radius, direction, distance[, layerMask, includeTriggers])` sweeps a sphere the same way.
   A box, a sphere or a capsule that the sphere overlaps at its origin is met at distance 0, whichever way it goes.
 - A mesh or a height field is met only by a ray or a sphere that goes into the side its faces look to: a ray cast up
@@ -158,7 +161,8 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
 - Queries never return a ragdoll's bodies, nor debris.
 - `Physics.Raycast(origin, direction, distance)`, the older query, returns `nil` or a `RaycastHit` with
   `FirstResultObject` and `ResultObjects`: every object crossed, triggers included, in no particular order and without
-  distances. It does not normalize its direction: it reaches the direction's length times `distance`.
+  distances. `ResultObjects` is a copy, as a hit's vectors are. It does not normalize its direction: it reaches the
+  direction's length times `distance`.
 
 ## Ragdolls
 

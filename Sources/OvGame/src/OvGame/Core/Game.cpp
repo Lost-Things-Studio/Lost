@@ -135,8 +135,9 @@ void OvGame::Core::Game::Update(float p_deltaTime)
 		{
 			ZoneScopedN("Physics Update");
 
-			if (m_context.physicsEngine->Update(p_deltaTime))
-				currentScene->FixedUpdate(p_deltaTime);
+			// The fixed update is given the time the physics simulated, whole steps, not the frame's
+			if (const float simulatedTime = m_context.physicsEngine->Update(p_deltaTime); simulatedTime > 0.0f)
+				currentScene->FixedUpdate(simulatedTime);
 
 			// The rest of the frame sees the interpolated bodies between their last two steps
 			m_context.physicsEngine->Interpolate();

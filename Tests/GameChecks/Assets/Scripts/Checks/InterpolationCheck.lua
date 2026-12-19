@@ -1,10 +1,14 @@
 -- Two boxes falling side by side, one interpolated (from the scene file) and one not: the fixed update sees the same
--- physics for both; the rest of the frame sees the interpolated one between its last two steps; moving it teleports it
+-- physics for both, and is given the time it simulated; the rest of the frame sees the interpolated one between its
+-- last two steps; moving it teleports it
 local Check = require("Scripts/Checks/Check")
 
 local InterpolationCheck = {}
 local oCheck = Check.New("Interpolation")
+local STEP = 1 / 60
 local nStep = 0
+local nFirstClock, nSimulated = nil, 0
+local nUneven, nOffClock = 0, 0
 local tSteps = {}
 local nFrames, nOutside, nPlainOff = 0, 0, 0
 local nTeleportStep = nil
@@ -15,6 +19,23 @@ end
 
 function InterpolationCheck:OnFixedUpdate(nDelta)
 	nStep = nStep + 1
+
+	-- Its time is the physics's: whole steps, however long the frame, adding up to the game's time (the project's
+	-- max_frame_delta of 0.05 s drops none). The time gathered toward the next step keeps the two a step apart at most
+	local nSteps = nDelta / STEP
+	if nSteps < 0.5 or math.abs(nSteps - math.floor(nSteps + 0.5)) > 1e-3 then
+		nUneven = nUneven + 1
+	end
+
+	local nClock = Time.GetGameTime()
+	if nFirstClock == nil then
+		nFirstClock = nClock
+	else
+		nSimulated = nSimulated + nDelta
+		if math.abs(nSimulated - (nClock - nFirstClock)) > STEP + 1e-4 then
+			nOffClock = nOffClock + 1
+		end
+	end
 
 	local oScene = Scenes.GetCurrentScene()
 	local oSmooth = oScene:FindActorByName("Smooth")
@@ -41,6 +62,8 @@ function InterpolationCheck:OnFixedUpdate(nDelta)
 		oCheck:Expect(nFrames > 0, "frames between the steps were seen")
 		oCheck:Equal(nOutside, 0, "frames outside the last two steps")
 		oCheck:Equal(nPlainOff, 0, "frames where the plain box left its last step")
+		oCheck:Equal(nUneven, 0, "fixed updates given other than whole steps")
+		oCheck:Equal(nOffClock, 0, "fixed updates more than a step from the game's time")
 		oCheck:Finish()
 	end
 end
