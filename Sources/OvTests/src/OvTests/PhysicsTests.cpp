@@ -578,6 +578,38 @@ TEST_SUITE("Physics engine")
 		REQUIRE(hits.size() == 1);
 		CHECK(hits[0].object == &box);
 	}
+
+	TEST_CASE("an update gives the time it simulated: whole steps, none short of a step, ten at most")
+	{
+		constexpr float kStep = 1.0f / 60.0f;
+		World world;
+		auto& box = world.AddBox({ 0.0f, 10.0f, 0.0f }, { 0.5f, 0.5f, 0.5f }, 0, false);
+		box.SetLinearVelocity({ 6.0f, 0.0f, 0.0f });
+		float simulated = 0.0f;
+
+		const auto update = [&](float p_steps)
+		{
+			const float time = world.engine.Update(p_steps * kStep);
+			simulated += time;
+			return time / kStep;
+		};
+
+		// Half a step makes none; three quarters more make one, a quarter left for the next
+		CHECK(update(0.5f) == 0.0f);
+		CHECK(update(0.75f) == doctest::Approx(1.0f));
+
+		// Two and a half more make two, three quarters left
+		CHECK(update(2.5f) == doctest::Approx(2.0f));
+
+		// Twelve and a half more gather thirteen: ten are simulated, the other three dropped, a quarter left
+		CHECK(update(12.5f) == doctest::Approx(10.0f));
+		CHECK(update(0.5f) == 0.0f);
+		CHECK(update(0.5f) == doctest::Approx(1.0f));
+
+		// The box, on no gravity along X and without damping, went as far as the time given says
+		CHECK(simulated == doctest::Approx(14.0f * kStep));
+		CHECK(box.GetTransform().GetWorldPosition().x == doctest::Approx(6.0f * simulated).epsilon(1e-4));
+	}
 }
 
 namespace

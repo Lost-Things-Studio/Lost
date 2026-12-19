@@ -1,6 +1,9 @@
 # Physics
 
-The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` runs after each step.
+The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s, as many steps in a frame as the time gathered makes,
+ten at most (the rest is dropped, so that a slow frame does not make the next slower). `OnFixedUpdate` runs once in a
+frame that stepped, after its steps, and is given the time they simulated: a whole number of steps, not the frame's
+time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below, a frame can make two or more.
 
 ## Bodies
 
@@ -60,8 +63,8 @@ The physics is Jolt Physics 5.6.0. It steps at a fixed 1/60 s; `OnFixedUpdate` r
 
 - A trigger has no collision response. A collider can be switched to a trigger and back at run time
   (`PhysicalObject:SetTrigger`).
-- `OnTriggerStay` comes once per physics step, so not every frame above 60 FPS, for every collider in the trigger that
-  is not itself a trigger: a test of who stands in a trigger must allow for gaps.
+- `OnTriggerStay` comes once in a frame that steps the physics, so not every frame above 60 FPS, for every collider
+  in the trigger that is not itself a trigger: a test of who stands in a trigger must allow for gaps.
 
 ## Moving bodies
 

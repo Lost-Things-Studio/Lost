@@ -456,6 +456,11 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **`OnFixedUpdate` is given the time the physics simulated**: a whole number of steps of 1/60 s, in the game and in
+  the editor. It was given the frame's time, whatever the steps: above 60 FPS, a frame that stepped once gave less
+  than a step, the frames without a step leaving their time out, so that a script adding up its time fell behind the
+  physics; below, a frame's time was no whole number of steps. `PhysicsEngine::Update` returns that time (0 when it
+  makes no step) instead of whether it stepped.
 - **SoLoud's Doppler effect turned the right way round**: it lowered the pitch of a sound coming closer and raised
   that of one going away, and its divisor could reach zero. Unheard until now, every velocity being zero; each speed is
   now held within half the speed of sound, the pitch within three times its own.

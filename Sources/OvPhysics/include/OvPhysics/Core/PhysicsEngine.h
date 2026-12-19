@@ -60,9 +60,10 @@ namespace OvPhysics::Core
 		* - Pre-Update (Apply FTransforms to physical bodies, called every Update call)
 		* - Simulation (Move the character controllers, then simulate the bodies, called 60 times per seconds)
 		* - Post-Update (Apply the simulation results, physical bodies transforms, to FTransforms)
-		* This methods returns true if the call invoked a physics simulation
+		* Returns the time the call simulated: a whole number of fixed steps, or 0 when the time gathered makes no step.
+		* Steps past the limit of one call are dropped, and left out of it
 		*/
-		bool Update(float p_deltaTime);
+		float Update(float p_deltaTime);
 
 		/**
 		* Moves the transforms of the interpolated objects between their last two physics poses, by the time gathered

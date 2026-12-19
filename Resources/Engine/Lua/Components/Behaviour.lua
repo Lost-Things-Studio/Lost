@@ -24,8 +24,9 @@ function Behaviour:OnDestroy() end
 ---@param deltaTime number
 function Behaviour:OnUpdate(deltaTime) end
 
---- Called at a fixed timestep, used for physics-related updates, while the behaviour is updating
----@param fixedDeltaTime number
+--- Called after the physics steps, at most once a frame, while the behaviour is updating: none in a frame that makes no
+--- step (above 60 FPS), one after the two or more steps of a slow frame
+---@param fixedDeltaTime number the time the physics simulated: a whole number of steps of 1/60 s, not the frame's
 function Behaviour:OnFixedUpdate(fixedDeltaTime) end
 
 --- Called every frame after OnUpdate, while the behaviour is updating

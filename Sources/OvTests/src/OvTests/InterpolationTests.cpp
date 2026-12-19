@@ -71,7 +71,7 @@ namespace
 		*/
 		bool Frame(const std::function<void()>& p_fixedUpdate = {})
 		{
-			const bool stepped = engine.Update(kFrame);
+			const bool stepped = engine.Update(kFrame) > 0.0f;
 
 			if (stepped && p_fixedUpdate)
 			{
@@ -149,11 +149,11 @@ TEST_SUITE("Physics interpolation")
 		twin.SetLinearVelocity({ 6.0f, 0.0f, 0.0f });
 
 		// A step, then a frame of two and a half: the twin, not interpolated, is drawn at each last step
-		REQUIRE(world.engine.Update(kStep));
+		REQUIRE(world.engine.Update(kStep) > 0.0f);
 		world.engine.Interpolate();
 		const float first = twin.GetTransform().GetWorldPosition().x;
 
-		REQUIRE(world.engine.Update(2.5f * kStep));
+		REQUIRE(world.engine.Update(2.5f * kStep) > 0.0f);
 		world.engine.Interpolate();
 		const float third = twin.GetTransform().GetWorldPosition().x;
 
@@ -172,15 +172,15 @@ TEST_SUITE("Physics interpolation")
 		smooth.SetLinearVelocity({ 6.0f, 0.0f, 0.0f });
 		twin.SetLinearVelocity({ 6.0f, 0.0f, 0.0f });
 
-		REQUIRE(world.engine.Update(kStep));
+		REQUIRE(world.engine.Update(kStep) > 0.0f);
 		world.engine.Interpolate();
-		REQUIRE(world.engine.Update(1.5f * kStep));
+		REQUIRE(world.engine.Update(1.5f * kStep) > 0.0f);
 		world.engine.Interpolate();
 
 		// Drawn half a step behind, it is made again at its next update: still beside its twin after that step
 		smooth.GetTransform().SetLocalScale({ 2.0f, 2.0f, 2.0f });
 		twin.GetTransform().SetLocalScale({ 2.0f, 2.0f, 2.0f });
-		REQUIRE(world.engine.Update(kStep));
+		REQUIRE(world.engine.Update(kStep) > 0.0f);
 		CHECK(smooth.GetTransform().GetWorldPosition().x == doctest::Approx(twin.GetTransform().GetWorldPosition().x).epsilon(1e-4));
 	}
 

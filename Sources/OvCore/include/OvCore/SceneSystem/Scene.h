@@ -123,8 +123,8 @@ namespace OvCore::SceneSystem
 		void Update(float p_deltaTime);
 
 		/**
-		* Update every actors 60 frames per seconds
-		* @param p_deltaTime
+		* Update every actors after the physics steps, once in a frame that stepped it
+		* @param p_deltaTime the time the physics simulated, a whole number of its fixed steps
 		*/
 		void FixedUpdate(float p_deltaTime);
 

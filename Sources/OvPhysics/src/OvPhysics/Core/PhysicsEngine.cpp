@@ -445,7 +445,7 @@ void OvPhysics::Core::PhysicsEngine::PostUpdate()
 	CheckCollisionStopEvents();
 }
 
-bool OvPhysics::Core::PhysicsEngine::Update(float p_deltaTime)
+float OvPhysics::Core::PhysicsEngine::Update(float p_deltaTime)
 {
 	PreUpdate();
 
@@ -453,18 +453,19 @@ bool OvPhysics::Core::PhysicsEngine::Update(float p_deltaTime)
 
 	if (m_accumulatedTime < kFixedTimeStep)
 	{
-		return false;
+		return 0.0f;
 	}
 
 	// Excess steps are dropped to avoid a spiral of death when the simulation can't keep up
 	const int stepCount = static_cast<int>(m_accumulatedTime / kFixedTimeStep);
 	const int simulatedStepCount = std::min(stepCount, kMaxSubSteps);
+	const float simulatedTime = simulatedStepCount * kFixedTimeStep;
 	m_accumulatedTime -= stepCount * kFixedTimeStep;
 
 	// The characters move first, against the world as it is, then their bodies follow them during the simulation
-	UpdateCharacters(simulatedStepCount * kFixedTimeStep);
+	UpdateCharacters(simulatedTime);
 
-	m_physicsSystem->Update(simulatedStepCount * kFixedTimeStep, simulatedStepCount, m_tempAllocator.get(), m_jobSystem.get());
+	m_physicsSystem->Update(simulatedTime, simulatedStepCount, m_tempAllocator.get(), m_jobSystem.get());
 
 	PostUpdate();
 
@@ -474,7 +475,7 @@ bool OvPhysics::Core::PhysicsEngine::Update(float p_deltaTime)
 		physicalObject.KeepLastStepOf(simulatedStepCount);
 	}
 
-	return true;
+	return simulatedTime;
 }
 
 void OvPhysics::Core::PhysicsEngine::Interpolate()
