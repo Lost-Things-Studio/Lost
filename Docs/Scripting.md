@@ -102,7 +102,8 @@ binding.
   the script receives `nil` when no actor of the scene has it.
 - `Destroy()` marks an actor and its children; the engine frees them at the end of the frame, in a built game as in the
   editor's play mode. Until then the actor is still there: switch it off with `SetActive(false)` first if it must vanish
-  at once. Its handles then fail (`IsAlive()` is `false`).
+  at once. Its handles then fail (`IsAlive()` is `false`), so none of its callbacks is called any more, but `OnDisable`
+  and `OnDestroy` as it is freed.
 - A prefab spawned under an inactive parent starts once the parent is switched on: its `OnAwake` and `OnStart` wait.
 - An actor switched off receives no callback until it is switched on again.
 - When a scene goes (`Scenes.Load`, quitting, stopping play in the editor), every actor receives `OnDisable` (if
