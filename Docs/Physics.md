@@ -185,9 +185,9 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
 A driven ragdoll stays animated: its motors pull each part towards the pose the animation asks, and the physics moves
 the parts from there. The body takes a shove and comes back, sags as it weakens, and falls when its root lets go.
 
-- `StartRagdoll(parts, velocity, { Driven = true, Strength = 1, RootStrength = 1 })` starts one; the three settings
-  are optional, and a setting of the wrong type, or an unknown one, is an error that names it. `IsRagdollDriven` tells
-  one from a passive ragdoll, which goes on as before.
+- `StartRagdoll(parts, velocity, { Driven = true, Strength = 1, RootStrength = 1, JointLoad = 1 })` starts one:
+  the settings are optional, and one of the wrong type, or an unknown one, is an error that names it. `IsRagdollDriven`
+  tells one from a passive ragdoll, which goes on as before.
 - **The targets**: each joint turns its part towards the rotation the pose gives it over its parent part; the root, the
   first part, is pulled towards where the pose puts it in the world, in position and rotation. The pose is the one drawn
   without the ragdoll: the clips, the rotations a script sets in `OnLateUpdate`, the look-ats and the two-bone IK.
@@ -204,6 +204,11 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   - A part is held up against its weight as much as it is strong and the root holds: a strong body standing at its
     target does not sag; a limp part, or a body whose root is let go, does.
   - Both return false without a ragdoll, and `SetRagdollStrength` also when no part moves the bone.
+- **The load of a joint**: at `JointLoad = 1`, a motor is made for its own part alone, and gives way to the parts it
+  carries as much as they are heavier. Where a short part carries heavy ones (the lower back under the chest, the head
+  and the arms), the body lags behind a fast motion by tens of degrees. Higher, a motor is made for its part and all
+  that hangs below it, up to that many times the part's own inertia: a running body keeps closer to its pose, and a
+  shove throws it about half as far. It is set at the start alone, and under 1 it is 1.
 - **Reading it back**: `GetRagdollCenterOfMass()` and `GetRagdollPartVelocity(bone)` (world space, nil without a
   ragdoll), and `GetRagdollRootOffset()`, how far the root stands from its target (nil unless driven). The offset grows
   as the body is pushed, sags or falls: a balance can be read from it and from the centre of mass.
@@ -223,5 +228,5 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
 - **The cost**: while driven, the ragdoll's joints are solved with 30 velocity iterations, against the world's 10:
   stiff springs along a chain of light parts need them to settle.
 - `StopRagdoll` gives the skeleton back to the animation at once.
-- In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetPartTarget`,
-  `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.
+- In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
+  `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.

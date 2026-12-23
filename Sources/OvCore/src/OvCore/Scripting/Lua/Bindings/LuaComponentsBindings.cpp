@@ -850,7 +850,7 @@ void BindLuaComponents(sol::state& p_luaState)
 			{
 				if (driveType != sol::type::table)
 				{
-					throw sol::error("SkinnedMeshRenderer:StartRagdoll: the drive is a table { Driven, Strength, RootStrength }");
+					throw sol::error("SkinnedMeshRenderer:StartRagdoll: the drive is a table { Driven, Strength, RootStrength, JointLoad }");
 				}
 
 				for (const auto& [key, value] : p_drive->as<sol::table>())
@@ -861,9 +861,10 @@ void BindLuaComponents(sol::state& p_luaState)
 					if (name == "Driven" && type == sol::type::boolean) drive.driven = value.as<bool>();
 					else if (name == "Strength" && type == sol::type::number) drive.strength = value.as<float>();
 					else if (name == "RootStrength" && type == sol::type::number) drive.rootStrength = value.as<float>();
+					else if (name == "JointLoad" && type == sol::type::number) drive.jointLoad = value.as<float>();
 					else if (name == "Driven") throw sol::error("SkinnedMeshRenderer:StartRagdoll: 'Driven' must be a boolean");
-					else if (name == "Strength" || name == "RootStrength") throw sol::error(std::format("SkinnedMeshRenderer:StartRagdoll: '{}' must be a number", name));
-					else throw sol::error(std::format("SkinnedMeshRenderer:StartRagdoll: unknown drive setting '{}' (Driven, Strength, RootStrength)", name));
+					else if (name == "Strength" || name == "RootStrength" || name == "JointLoad") throw sol::error(std::format("SkinnedMeshRenderer:StartRagdoll: '{}' must be a number", name));
+					else throw sol::error(std::format("SkinnedMeshRenderer:StartRagdoll: unknown drive setting '{}' (Driven, Strength, RootStrength, JointLoad)", name));
 				}
 			}
 

@@ -176,6 +176,7 @@ local function Step(nDt)
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), "driven") end), "a drive that is no table is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Driven = 1 }) end), "a Driven that is no boolean is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Strength = "full" }) end), "a Strength that is no number is refused")
+		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { JointLoad = "16" }) end), "as is a JointLoad")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Stiffness = 1 }) end), "an unknown drive setting is refused")
 		oCheck:Expect(not oRenderer:IsRagdoll(), "and none of them makes a ragdoll")
 

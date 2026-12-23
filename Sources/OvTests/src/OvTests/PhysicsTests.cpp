@@ -735,6 +735,63 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(puppet.JointError(target) < 3.0f);
 	}
 
+	TEST_CASE("a joint made for what it carries gives way less to a shove, and brings the part back")
+	{
+		// A short, light part under a long, heavy one, as a lower back under a chest. The furthest its joint turns under
+		// a shove, and where it is left
+		const auto Shove = [](float p_load)
+		{
+			World world;
+			const float heights[] = { 10.0f, 10.3f, 10.4f, 10.9f };
+			const float masses[] = { 10.0f, 1.0f, 20.0f };
+			std::vector<OvPhysics::Settings::RagdollPartSettings> parts(3);
+
+			for (int index = 0; index < 3; ++index)
+			{
+				auto& part = parts[index];
+				part.parent = index - 1;
+				part.position = { 0.0f, heights[index], 0.0f };
+				part.capsuleEnd = { 0.0f, heights[index + 1] - heights[index], 0.0f };
+				part.radius = 0.05f;
+				part.mass = masses[index];
+				part.swingLimit = std::numbers::pi_v<float> / 2.0f;
+				part.twistLimit = std::numbers::pi_v<float> / 2.0f;
+			}
+
+			const auto ragdoll = world.engine.CreateRagdoll(parts, FVector3::Zero);
+			REQUIRE(ragdoll);
+			ragdoll->SetJointLoad(p_load);
+			ragdoll->SetDriven(true);
+			float most = 0.0f, left = 0.0f;
+
+			for (int step = 0; step < 120; ++step)
+			{
+				if (step == 30)
+				{
+					ragdoll->AddImpulse(2, { 20.0f, 0.0f, 0.0f });
+				}
+
+				ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				ragdoll->SetPartTarget(1, FQuaternion::Identity);
+				ragdoll->SetPartTarget(2, FQuaternion::Identity);
+				world.Step(1.0f / 60.0f);
+
+				const FQuaternion local = FQuaternion::Inverse(ragdoll->GetPartRotation(0)) * ragdoll->GetPartRotation(1);
+				left = 2.0f * std::acos(std::min(std::abs(local.w), 1.0f)) * 180.0f / std::numbers::pi_v<float>;
+				most = std::max(most, left);
+			}
+
+			return std::make_pair(most, left);
+		};
+
+		const auto [alone, aloneLeft] = Shove(1.0f);
+		const auto [loaded, loadedLeft] = Shove(50.0f);
+		CAPTURE(alone);
+		CAPTURE(aloneLeft);
+		CHECK(loaded < 0.5f * alone);
+		CHECK(loadedLeft < 1.0f);
+	}
+
 	TEST_CASE("a root let go falls with the ragdoll, and is pulled back once held again")
 	{
 		Puppet puppet;
@@ -808,6 +865,10 @@ TEST_SUITE("Driven ragdolls")
 
 		puppet.ragdoll->SetRootStrength(nan);
 		CHECK(puppet.ragdoll->GetRootStrength() == 0.0f);
+		puppet.ragdoll->SetJointLoad(nan);
+		CHECK(puppet.ragdoll->GetJointLoad() == 1.0f);
+		puppet.ragdoll->SetJointLoad(0.5f);
+		CHECK(puppet.ragdoll->GetJointLoad() == 1.0f);
 		puppet.ragdoll->SetRootStrength(4.0f);
 		CHECK(puppet.ragdoll->GetRootStrength() == 1.0f);
 

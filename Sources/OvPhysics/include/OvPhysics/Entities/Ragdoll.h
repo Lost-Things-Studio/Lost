@@ -145,6 +145,19 @@ namespace OvPhysics::Entities
 		float GetRootStrength() const;
 
 		/**
+		* Sets how much more than its own part a joint's springs are made for: the inertia of the part and of every part
+		* below it, up to this many times the part's own. At 1, the default, a joint gives way to what it carries as much
+		* as that is heavier than its part; higher, a short part holds a heavy one above it. Never under 1
+		* @param p_load
+		*/
+		void SetJointLoad(float p_load);
+
+		/**
+		* Returns how many times its own part's inertia a joint's springs are made for, at most
+		*/
+		float GetJointLoad() const;
+
+		/**
 		* Sets the rotation a part is turned towards, over its parent part's body. Ignored for the root. The target is
 		* taken to turn on as it turned since the previous one, as the root's
 		* @param p_part
