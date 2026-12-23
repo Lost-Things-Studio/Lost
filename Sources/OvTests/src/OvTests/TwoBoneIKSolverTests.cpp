@@ -90,6 +90,33 @@ namespace
 		return input;
 	}
 
+	// The same leg, each bone with axes of its own, whose knee is bent, then leans aside and twists as no hinge does. Its
+	// rest is a straight leg
+	TwoBoneIKInput LooseLeg(float p_bend, float p_lean)
+	{
+		TwoBoneIKInput input = Leg();
+		input.rootRotation = FQuaternion(FVector3{ 10.0f, 25.0f, -5.0f });
+		input.hingeRest = FQuaternion(FVector3{ 0.0f, 0.0f, 90.0f }) * FQuaternion(FVector3{ 0.0f, 40.0f, 0.0f });
+
+		// The shin goes down the axes of the thigh as the knee is at rest
+		const FVector3 shin = FQuaternion::Inverse(*input.hingeRest) * FVector3{ 0.0f, -0.45f, 0.0f };
+		input.hingeAxis = FQuaternion::Inverse(*input.hingeRest) * FVector3{ 1.0f, 0.0f, 0.0f };
+
+		const FQuaternion pose = FQuaternion(FVector3{ p_bend, 0.0f, 0.0f }) * FQuaternion(FVector3{ 0.0f, 12.0f, p_lean });
+		input.midRotation = input.rootRotation * pose * *input.hingeRest;
+		input.tipRotation = input.midRotation * FQuaternion(FVector3{ 20.0f, 0.0f, 0.0f });
+		input.midPosition = input.rootPosition + input.rootRotation * FVector3{ 0.0f, -0.45f, 0.0f };
+		input.tipPosition = input.midPosition + input.midRotation * shin;
+		return input;
+	}
+
+	// How far the mid turned from its hinge's rest, in the root's axes: about X alone for the leg above
+	FQuaternion OverRest(const TwoBoneIKInput& p_input, const FQuaternion& p_root, const FQuaternion& p_mid)
+	{
+		const FQuaternion turn = FQuaternion::Normalize(FQuaternion::Inverse(p_root) * p_mid * FQuaternion::Inverse(*p_input.hingeRest));
+		return turn.w < 0.0f ? turn * -1.0f : turn;
+	}
+
 	// The joints' positions must follow the bones' rotations: each bone's offset turns as its bone turned
 	void CheckRigid(const TwoBoneIKInput& p_input, const TwoBoneIKResult& p_result)
 	{
@@ -380,6 +407,81 @@ TEST_SUITE("Two-bone IK")
 		TwoBoneIKInput broken = Leg();
 		broken.hingeAxis = FVector3{ std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f };
 		CHECK(TwoBoneIKSolver::Solve(broken, {}).state == ETwoBoneIKState::DEGENERATE);
+	}
+
+	TEST_CASE("a hinge with a rest takes the lean and the twist of the pose out of the mid")
+	{
+		for (const float bend : { -30.0f, 0.0f, 50.0f })
+		{
+			for (const float lean : { -15.0f, 0.0f, 15.0f })
+			{
+				CAPTURE(bend);
+				CAPTURE(lean);
+				const TwoBoneIKInput input = LooseLeg(bend, lean);
+				const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+
+				CHECK(result.state == ETwoBoneIKState::REACHED);
+				CHECK(Near(result.tipPosition, input.targetPosition, 1e-4f));
+				CheckRigid(input, result);
+
+				// From its rest, the knee did nothing but turn about its hinge, the way that bends it
+				const FQuaternion turn = OverRest(input, result.rootRotation, result.midRotation);
+				CHECK(std::abs(turn.y) < 1e-4f);
+				CHECK(std::abs(turn.z) < 1e-4f);
+				CHECK(turn.x > 0.1f);
+
+				// The foot keeps its own turn over the shin
+				CHECK(SameRotation(FQuaternion::Inverse(result.midRotation) * result.tipRotation,
+					FQuaternion::Inverse(input.midRotation) * input.tipRotation));
+			}
+		}
+
+		// Without the rest, the lean stays
+		TwoBoneIKInput loose = LooseLeg(0.0f, 15.0f);
+		loose.hingeRest.reset();
+		const TwoBoneIKResult result = TwoBoneIKSolver::Solve(loose, {});
+		const FQuaternion left = OverRest(LooseLeg(0.0f, 15.0f), result.rootRotation, result.midRotation);
+		CHECK(std::hypot(left.y, left.z) > 0.1f);
+
+		// At half the weight, half the way from the pose
+		const TwoBoneIKInput input = LooseLeg(0.0f, 15.0f);
+		const TwoBoneIKResult whole = TwoBoneIKSolver::Solve(input, {});
+		const TwoBoneIKResult half = TwoBoneIKSolver::Solve(input, { .weight = 0.5f });
+		const FQuaternion posed = OverRest(input, input.rootRotation, input.midRotation);
+		const FQuaternion solved = OverRest(input, whole.rootRotation, whole.midRotation);
+		CHECK(SameRotation(OverRest(input, half.rootRotation, half.midRotation), FQuaternion::Slerp(posed, solved, 0.5f)));
+	}
+
+	TEST_CASE("the rest of a hinge counts for nothing without one that bends the chain")
+	{
+		const auto same = [](const TwoBoneIKInput& p_first, const TwoBoneIKInput& p_second)
+		{
+			const TwoBoneIKResult first = TwoBoneIKSolver::Solve(p_first, {});
+			const TwoBoneIKResult second = TwoBoneIKSolver::Solve(p_second, {});
+			return SameRotation(first.rootRotation, second.rootRotation, 1e-6f) && SameRotation(first.midRotation, second.midRotation, 1e-6f);
+		};
+
+		TwoBoneIKInput plain = LooseLeg(30.0f, 15.0f);
+		plain.hingeAxis.reset();
+		plain.hingeRest.reset();
+
+		// No hinge, or one along the shin
+		TwoBoneIKInput alone = LooseLeg(30.0f, 15.0f);
+		alone.hingeAxis.reset();
+		CHECK(same(alone, plain));
+		alone.hingeAxis = FQuaternion::Inverse(*alone.hingeRest) * FVector3{ 0.0f, 1.0f, 0.0f };
+		CHECK(same(alone, plain));
+
+		// A rest of no length is none
+		TwoBoneIKInput hinged = LooseLeg(30.0f, 15.0f);
+		hinged.hingeRest.reset();
+		TwoBoneIKInput empty = hinged;
+		empty.hingeRest = FQuaternion{ 0.0f, 0.0f, 0.0f, 0.0f };
+		CHECK(same(empty, hinged));
+		CHECK_FALSE(same(LooseLeg(30.0f, 15.0f), hinged));
+
+		empty.hingeRest = FQuaternion{ std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 1.0f };
+		CHECK(TwoBoneIKSolver::Solve(empty, {}).state == ETwoBoneIKState::DEGENERATE);
 	}
 
 	TEST_CASE("the tip turns to the target's rotation by the rotation weight")

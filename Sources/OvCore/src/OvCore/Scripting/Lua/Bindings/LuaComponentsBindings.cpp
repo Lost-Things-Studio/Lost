@@ -2245,9 +2245,17 @@ void BindLuaComponents(sol::state& p_luaState)
 				}
 				p_chain.hingeAxis = value.as<OvMaths::FVector3>();
 			}
+			else if (name == "hingeRest")
+			{
+				if (!value.is<OvMaths::FQuaternion>())
+				{
+					throw sol::error("TwoBoneIK: setting 'hingeRest' must be a Quaternion");
+				}
+				p_chain.hingeRest = value.as<OvMaths::FQuaternion>();
+			}
 			else
 			{
-				throw sol::error("TwoBoneIK: unknown setting '" + name + "' (tip, mid, root, hingeAxis, weight, positionWeight, rotationWeight, hintWeight, softness, fadeTime, enabled)");
+				throw sol::error("TwoBoneIK: unknown setting '" + name + "' (tip, mid, root, hingeAxis, hingeRest, weight, positionWeight, rotationWeight, hintWeight, softness, fadeTime, enabled)");
 			}
 		}
 
@@ -2305,6 +2313,7 @@ void BindLuaComponents(sol::state& p_luaState)
 			result["mid"] = chain.mid;
 			result["root"] = chain.root;
 			result["hingeAxis"] = chain.hingeAxis ? sol::make_object(lua, *chain.hingeAxis) : sol::make_object(lua, sol::lua_nil);
+			result["hingeRest"] = chain.hingeRest ? sol::make_object(lua, *chain.hingeRest) : sol::make_object(lua, sol::lua_nil);
 			result["weight"] = chain.settings.weight;
 			result["positionWeight"] = chain.settings.positionWeight;
 			result["rotationWeight"] = chain.settings.rotationWeight;

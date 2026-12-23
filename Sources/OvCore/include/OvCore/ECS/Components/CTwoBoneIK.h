@@ -52,6 +52,7 @@ namespace OvCore::ECS::Components
 			std::optional<OvMaths::FVector3> hintPosition;		// Else a point in the world; with neither, the animation's bend
 
 			std::optional<OvMaths::FVector3> hingeAxis;			// The axis the mid turns about, in its own axes; without it, the animation's bend
+			std::optional<OvMaths::FQuaternion> hingeRest;		// The mid's rotation in the root's axes its hinge turns it from; without it, the pose's
 
 			Animation::TwoBoneIKSettings settings;
 			float fadeTime = 0.2f;				// Seconds for the weight to go from 0 to 1, or back
@@ -88,7 +89,7 @@ namespace OvCore::ECS::Components
 		/**
 		* Adds a chain at the end, or replaces the chain of that name where it stands (it keeps its current weight).
 		* Weights are kept within 0 and 1, the softness within 0 and 0.5, the fade time above 0; a hinge axis of no length
-		* is none
+		* is none, and so is a hinge's rest
 		* @param p_chain
 		*/
 		void SetChain(const Chain& p_chain);

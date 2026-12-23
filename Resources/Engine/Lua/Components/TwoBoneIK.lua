@@ -10,7 +10,9 @@
 --- Settings: tip (the bone put on the target, a hand), mid (the bone that bends, an elbow; the tip's parent bone when
 --- empty), root (the bone that turns the chain, an upper arm; the mid's parent bone when empty), hingeAxis (a Vector3:
 --- the axis the mid turns about, in its own axes, a positive turn bending the chain; without one, or with one of no
---- length, the chain bends in the plane the animation gives it), weight (the whole solve over the animation, 0 to 1,
+--- length, the chain bends in the plane the animation gives it), hingeRest (a Quaternion: with a hinge, the mid's
+--- rotation in the root's axes from which it turns about it, the animation's leans and twists left out; without one, or
+--- with one of no length, it turns from where the animation has it), weight (the whole solve over the animation, 0 to 1,
 --- 1), positionWeight (how far the goal is from the animated tip towards the target, 1), rotationWeight (how far the
 --- tip turns to the target's rotation, 1), hintWeight (how far the chain turns to bend towards its hint, 1), softness
 --- (the share of the chain's length over which it slows down before it is straight, 0 to 0.5, 0), fadeTime (seconds
