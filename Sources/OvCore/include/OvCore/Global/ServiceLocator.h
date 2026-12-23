@@ -32,6 +32,15 @@ namespace OvCore::Global
 		}
 		
 		/**
+		* Forgets the service of the given type, before it is destroyed
+		*/
+		template<typename T>
+		static void Remove()
+		{
+			__SERVICES.erase(typeid(T).hash_code());
+		}
+
+		/**
 		* Returns true if a service of the given type was provided
 		*/
 		template<typename T>
