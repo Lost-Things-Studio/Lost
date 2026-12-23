@@ -1,6 +1,6 @@
 -- The range of a ragdoll's joint, set from a script. A driven mannequin whose left elbow is given a narrow range around
 -- 90 degrees keeps it bent there, though the animation has the arm nearly straight; a twin without the range follows the
--- animation. What is not a range is refused, or makes no ragdoll
+-- animation. What is not a range is refused, or makes no ragdoll. The capsule of a head goes along its direction
 local Check = require("Scripts/Checks/Check")
 
 local RagdollRangeCheck = {}
@@ -15,6 +15,12 @@ local BENT = 90
 local SWING = 10
 local ACROSS = 5
 local SLACK = 3
+
+-- How long the capsule of the part at the end of the neck is, in metres
+local LENGTH = 0.4
+
+-- How far the animation takes the middle of that capsule from where the rest pose has it, at most
+local NODS = 0.05
 
 local function Mannequin(sName, vPosition)
 	local oActor = Scenes.GetCurrentScene():CreateActor(sName, "")
@@ -69,6 +75,32 @@ function RagdollRangeCheck:OnStart()
 	t.oTwin = Mannequin("Twin", Vector3.new(3, 0, 0))
 end
 
+-- Where the middle of the capsule of a ragdoll of one part stands from its bone, in the bone's space
+local function GetCapsule(oRenderer, vDirection)
+	local nBone = oRenderer:GetBoneIndex("head")
+	local vBone = oRenderer:GetOwner():GetTransform():GetWorldPosition() + oRenderer:GetBoneGlobalPosition(nBone)
+	local qBone = oRenderer:GetBoneGlobalRotation(nBone):Normalize()
+	local bStarted = oRenderer:StartRagdoll({ { Bone = "head", Length = LENGTH, Direction = vDirection, Radius = 0.05, Mass = 5 } })
+	local vMiddle = bStarted and Quaternion.RotatePoint(oRenderer:GetRagdollCenterOfMass() - vBone, qBone:Inverse())
+	oRenderer:StopRagdoll()
+	return vMiddle
+end
+
+local function CheckDirection(oRenderer)
+	local nHead, nNeck = oRenderer:GetBoneIndex("head"), oRenderer:GetBoneIndex("neck_01")
+	local vOn = oRenderer:GetBoneGlobalPosition(nHead) - oRenderer:GetBoneGlobalPosition(nNeck)
+	vOn = Quaternion.RotatePoint(vOn, oRenderer:GetBoneGlobalRotation(nHead):Normalize():Inverse()):Normalize()
+
+	for sWhat, vAsked in pairs({ ["ahead"] = Vector3.new(0, 0, 2), ["aside"] = Vector3.new(1, 1, 0) }) do
+		local vWanted = vAsked:Normalize() * (LENGTH / 2)
+		oCheck:Expect(Vector3.Distance(GetCapsule(oRenderer, vAsked), vWanted) < 0.001, "a capsule goes along its direction, " .. sWhat)
+	end
+
+	-- The way on is the rest pose's: the walk nods the head by a few degrees
+	oCheck:Expect(Vector3.Distance(GetCapsule(oRenderer), vOn * (LENGTH / 2)) < NODS, "or on from the bone's parent without one")
+	oCheck:Expect(GetCapsule(oRenderer, Vector3.new(0, 0, 0)) == false, "a direction of no length makes no ragdoll")
+end
+
 local function Begin()
 	-- The forearm in its bone's space, and an axis across it
 	local oRenderer = t.oRanged
@@ -83,9 +115,11 @@ local function Begin()
 
 	oCheck:Expect(Refuses({ Rest = 90 }, "Rest"), "a Rest that is no rotation is refused by its name")
 	oCheck:Expect(Refuses({ SwingAxis = { 1, 0, 0 } }, "SwingAxis"), "as is a SwingAxis that is no vector")
+	oCheck:Expect(Refuses({ Direction = "up" }, "Direction"), "and a Direction that is no vector")
 	oCheck:Expect(Refuses({ SwingAcross = "5" }, "SwingAcross"), "and a SwingAcross that is no number")
 	oCheck:Expect(not Start(oRenderer, { SwingAxis = vAlong }), "a swing axis along the capsule makes no ragdoll")
 	oCheck:Expect(not oRenderer:IsRagdoll(), "none of them does")
+	CheckDirection(oRenderer)
 
 	oCheck:Expect(Start(oRenderer, { Rest = t.qRest, SwingAxis = vAcross, Swing = SWING, SwingAcross = ACROSS, Twist = SWING }), "a ragdoll with a range starts")
 	oCheck:Expect(Start(t.oTwin), "and one without")

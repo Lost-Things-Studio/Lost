@@ -860,6 +860,7 @@ void BindLuaComponents(sol::state& p_luaState)
 				};
 
 				std::optional<float> swingAcross;
+				read("Direction", "Vector3", part.direction);
 				read("Rest", "Quaternion", part.rest);
 				read("SwingAxis", "Vector3", part.swingAxis);
 				read("SwingAcross", "number", swingAcross);

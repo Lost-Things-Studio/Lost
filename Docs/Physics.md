@@ -181,6 +181,9 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   their parent. A driven ragdoll is the exception: see below.
 - A part's `Radius` and `Length` are in metres in the world, whatever the scale of the actor and its bones: a smaller
   character passes smaller values.
+- **The capsule** goes from the part's bone to the bone `To`. A part at the end of a limb has none to go to: its capsule is
+  `Length` long, along its `Direction`, a vector in the bone's space, or on from the bone's parent without one. A head
+  leans over its neck: its `Direction` is up.
 - **The range of a joint**: a part swings away from the middle of its range by `Swing` degrees at most, and twists about
   its capsule by `Twist` either way. The middle is the pose the ragdoll starts in, or the part's `Rest`: the rotation of
   its bone over that of the part it hangs from. With a `SwingAxis`, a vector in the bone's space, across the capsule,

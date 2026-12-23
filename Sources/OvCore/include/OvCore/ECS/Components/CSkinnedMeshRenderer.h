@@ -55,6 +55,11 @@ namespace OvCore::ECS::Components
 			std::string bone;
 			std::string to;
 			float length = 0.0f;
+
+			// Which way its capsule goes from the bone when it goes to none, in the bone's space: on from the bone's parent
+			// if none
+			std::optional<OvMaths::FVector3> direction;
+
 			float radius = 0.05f;
 			float mass = 1.0f;
 			float swing = 30.0f; // Degrees the part may swing away from its parent

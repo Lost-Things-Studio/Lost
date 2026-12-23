@@ -1241,6 +1241,16 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 
 			end = TransformPoint(restToJoint, GetTranslation(restPose[*endIndex]));
 		}
+		else if (part->direction)
+		{
+			if (!(OvMaths::FVector3::Length(*part->direction) > 0.0f))
+			{
+				OVLOG_WARNING("Ragdoll: the direction of the bone \"" + part->bone + "\" goes nowhere");
+				return false;
+			}
+
+			end = partSettings.position + partSettings.rotation * OvMaths::FVector3::Normalize(*part->direction) * part->length;
+		}
 		else if (node.parentIndex >= 0)
 		{
 			const OvMaths::FVector3 restDirection = GetTranslation(restPose[nodeIndex]) - GetTranslation(restPose[static_cast<size_t>(node.parentIndex)]);
