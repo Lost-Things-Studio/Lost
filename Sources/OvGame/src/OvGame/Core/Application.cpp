@@ -18,12 +18,9 @@
 OvGame::Core::Application::Application(const LaunchOptions& p_options) :
 	m_options(p_options),
 	m_context(m_options),
+	m_quitListener(OvCore::Global::QuitRequest::RequestedEvent += [this] { m_context.window->SetShouldClose(true); }),
 	m_game(m_context)
 {
-	m_quitListener = OvCore::Global::QuitRequest::RequestedEvent += [this]
-	{
-		m_context.window->SetShouldClose(true);
-	};
 }
 
 OvGame::Core::Application::~Application()

@@ -51,7 +51,7 @@ namespace OvGame::Core
 	private:
 		const LaunchOptions m_options;
 		Context m_context;
+		OvTools::Eventing::ListenerID m_quitListener; // Before the game, which starts its scene, whose scripts may quit
 		Game m_game;
-		OvTools::Eventing::ListenerID m_quitListener;
 	};
 }

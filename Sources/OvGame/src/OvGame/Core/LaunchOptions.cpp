@@ -113,7 +113,7 @@ OvGame::Core::LaunchOptions::ParseResult OvGame::Core::LaunchOptions::Parse(cons
 
 			if (argument == "--project")
 			{
-				options.projectFile = FindProjectFile(std::filesystem::absolute(*value), result.error);
+				options.projectFile = FindProjectFile(std::filesystem::absolute(*value).lexically_normal(), result.error);
 				if (!options.projectFile)
 					return result;
 			}

@@ -460,6 +460,13 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **A script that does not load no longer ends the game**: a scene with a behaviour whose script raised an error as it
+  loaded, or could not be read, crashed the game when the scene started. The error is logged once, and the scene goes on
+  without that behaviour.
+- **`Application.Quit` as the first scene starts**: asked for in its `OnAwake`, `OnEnable` or `OnStart`, it was lost, and
+  the game went on. The game now closes before its first frame.
+- **`OvGame --project .`**: a project named by a path holding `.` or `..` had every module refused, "outside of the
+  assets folders". The path is now made plain, as the engine's is.
 - **`OnFixedUpdate` is given the time the physics simulated**: a whole number of steps of 1/60 s, in the game and in
   the editor. It was given the frame's time, whatever the steps: above 60 FPS, a frame that stepped once gave less
   than a step, the frames without a step leaving their time out, so that a script adding up its time fell behind the

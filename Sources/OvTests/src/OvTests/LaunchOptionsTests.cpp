@@ -90,6 +90,15 @@ TEST_SUITE("OvGame command line")
 		CHECK(std::filesystem::equivalent(*byFolder.options->projectFile, lost));
 		CHECK(std::filesystem::equivalent(byFolder.options->GetProjectSettingsFile(), lost));
 
+		// Whatever the way the folder is named, its path is the plain one: the assets' paths are compared with it
+		for (const auto& path : { folder.GetPath() / "Lost" / ".", folder.GetPath() / "One" / ".." / "Lost" })
+		{
+			const auto byDots = LaunchOptions::Parse({ "--project", path.string() });
+			REQUIRE(byDots.options);
+			CHECK(*byDots.options->projectFile == *byFolder.options->projectFile);
+			CHECK(byDots.options->GetProjectAssetsFolder() == byFolder.options->GetProjectAssetsFolder());
+		}
+
 		CHECK(LaunchOptions::Parse({ "--project", (folder.GetPath() / "Two").string() }).error.find("several") != std::string::npos);
 		CHECK(LaunchOptions::Parse({ "--project", (folder.GetPath() / "None").string() }).error.find("holds no project file") != std::string::npos);
 		CHECK(LaunchOptions::Parse({ "--project", (folder.GetPath() / "None/readme.txt").string() }).error.find("is not a project file") != std::string::npos);

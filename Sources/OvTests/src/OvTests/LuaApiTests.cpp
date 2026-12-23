@@ -190,6 +190,37 @@ TEST_SUITE("Lua API")
 
 TEST_SUITE("Lua modules")
 {
+	TEST_CASE("a behaviour whose script does not load is reported once, and the scene lives on without it")
+	{
+		OvTests::TempFolder project;
+		OvTests::TempFolder engineAssets;
+		OvTests::LogCapture logs;
+
+		project.WriteFile("Scripts/Broken.lua", "error('boom')");
+		project.WriteFile("Scripts/Sound.lua", "return { nUpdates = 0, OnUpdate = function(self) self.nUpdates = self.nUpdates + 1 end }");
+
+		OvCore::Scripting::ScriptEngine engine(project.GetPath(), engineAssets.GetPath());
+		OvCore::Global::ServiceLocator::Provide(engine);
+
+		{
+			OvCore::SceneSystem::Scene scene;
+			auto& actor = scene.CreateActor("Probe");
+			actor.AddBehaviour("Scripts/Broken.lua");
+			auto& sound = actor.AddBehaviour("Scripts/Sound.lua");
+
+			scene.Play();
+			scene.Update(0.1f);
+			scene.FixedUpdate(0.1f);
+			scene.LateUpdate(0.1f);
+
+			const auto updates = sound.GetScript()->GetProperty("nUpdates");
+			REQUIRE(updates.has_value());
+			CHECK(std::get<double>(*updates) == 1.0);
+			CHECK(logs.Count(OvDebug::ELogLevel::LOG_ERROR) == 1);
+			CHECK(logs.Contains(OvDebug::ELogLevel::LOG_ERROR, "Broken.lua:1: boom"));
+		}
+	}
+
 	TEST_CASE("require loads a module once, from the project or the engine, and raises when it cannot")
 	{
 		OvTests::TempFolder project;
