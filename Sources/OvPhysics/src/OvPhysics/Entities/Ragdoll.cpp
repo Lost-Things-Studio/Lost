@@ -15,6 +15,7 @@
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Constraints/SixDOFConstraint.h>
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 #include <Jolt/Physics/PhysicsStepListener.h>
@@ -34,6 +35,11 @@ namespace
 {
 	constexpr float kMinimumRadius = 0.005f;
 	constexpr float kMinimumHalfHeight = 0.001f;
+
+	// The least half height of a capsule, over its radius: a shorter one is a ball. Jolt takes the contact of a short
+	// capsule on its side even when it stands on its end: it would sink into the ground by its radius
+	constexpr float kLeastHalfHeightShare = 1.0f / 3.0f;
+
 	constexpr float kMinimumMass = 0.1f;
 	constexpr float kMinimumAxisLength = 0.0001f;
 	constexpr float kFriction = 0.8f;
@@ -116,7 +122,8 @@ namespace
 	}
 
 	/**
-	* A capsule along the segment between two points of the body's space
+	* A capsule along the segment between two points of the body's space, or a ball in its middle if it is hardly longer
+	* than it is wide
 	*/
 	JPH::Ref<JPH::Shape> CreatePartShape(const OvPhysics::Settings::RagdollPartSettings& p_part)
 	{
@@ -127,12 +134,22 @@ namespace
 		const float radius = std::max(p_part.radius, kMinimumRadius);
 		const float halfHeight = std::max(length * 0.5f - radius, kMinimumHalfHeight);
 
+		JPH::Ref<JPH::Shape> shape;
+		if (halfHeight < radius * kLeastHalfHeightShare)
+		{
+			shape = new JPH::SphereShape(radius);
+		}
+		else
+		{
+			shape = new JPH::CapsuleShape(halfHeight, radius);
+		}
+
 		// Jolt's capsules stand along Y
 		const JPH::Quat rotation = length > kMinimumAxisLength ?
 			JPH::Quat::sFromTo(JPH::Vec3::sAxisY(), axis / length) :
 			JPH::Quat::sIdentity();
 
-		const JPH::RotatedTranslatedShapeSettings settings((start + end) * 0.5f, rotation, new JPH::CapsuleShape(halfHeight, radius));
+		const JPH::RotatedTranslatedShapeSettings settings((start + end) * 0.5f, rotation, shape);
 		const JPH::ShapeSettings::ShapeResult result = settings.Create();
 
 		return result.IsValid() ? result.Get() : JPH::Ref<JPH::Shape>{};

@@ -694,6 +694,49 @@ namespace
 	}
 }
 
+TEST_SUITE("Passive ragdolls")
+{
+	TEST_CASE("a part comes out of the ground it landed in, however short it is and whichever way it stands")
+	{
+		constexpr float kRadius = 0.1f;
+
+		// The length of the part, over its radius: a ball, hardly longer, which is made one, and long
+		for (const float length : { 2.0f, 2.5f, 3.0f, 6.0f })
+		{
+			for (const float tilt : { 0.0f, 10.0f, 90.0f })
+			{
+				World world;
+				world.AddBox({ 0.0f, -0.5f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+
+				// In the ground by most of its radius, as after a hard fall
+				const float half = length < 2.6f ? 0.0f : (length * 0.5f - 1.0f) * kRadius;
+				const float stands = kRadius + half * std::cos(tilt * std::numbers::pi_v<float> / 180.0f);
+				OvPhysics::Settings::RagdollPartSettings part;
+				part.radius = kRadius;
+				part.mass = 5.0f;
+				part.capsuleStart = { 0.0f, -length * kRadius * 0.5f, 0.0f };
+				part.capsuleEnd = part.capsuleStart * -1.0f;
+				part.position = { 0.0f, stands - 0.07f, 0.0f };
+				part.rotation = FQuaternion{ FVector3{ tilt, 0.0f, 0.0f } };
+
+				const auto ragdoll = world.engine.CreateRagdoll({ part }, FVector3::Zero);
+				REQUIRE(ragdoll);
+
+				// Before it has had the time to fall over
+				float highest = 0.0f;
+				for (int step = 0; step < 15; ++step)
+				{
+					world.Step(1.0f / 60.0f);
+					highest = std::max(highest, ragdoll->GetPartPosition(0).y);
+				}
+
+				INFO("length ", length, " radii, tilted by ", tilt);
+				CHECK(highest > stands - 0.03f);
+			}
+		}
+	}
+}
+
 TEST_SUITE("Driven ragdolls")
 {
 	TEST_CASE("a driven ragdoll's root follows a moving target without trailing behind, its joints holding the pose")

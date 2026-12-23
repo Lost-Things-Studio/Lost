@@ -485,6 +485,9 @@ Lost's first version: Overload 1.9 and the changes below.
 - **A driven ragdoll's bones keep their lengths**: each part was drawn where its body stood, and a joint the physics
   left apart, under a shove or in a fast motion, showed as a stretched or a shortened limb, by centimetres; an IK chain
   over it could then fall short of its target. Each part is now drawn at its joint, turned as its body is.
+- **A ragdoll's short parts sank into the ground**: a part about as long as it is wide, such as a head, was a capsule with
+  next to no straight part. The physics took its contacts on its side even as it stood on its end, and a hard fall left
+  it in the ground by up to its radius. It is now a ball. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
 - **A destroyed actor's callbacks**: an actor destroyed in the middle of a frame still had its update, collision and
   trigger callbacks called until the end of it, while its handles already failed: `self.owner:GetTransform()` logged
   "attempt to use a destroyed actor". They are no longer called; `OnDisable` and `OnDestroy` still are.
