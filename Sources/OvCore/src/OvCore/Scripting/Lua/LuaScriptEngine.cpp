@@ -586,6 +586,47 @@ sol::object OvCore::Scripting::LuaScriptEngine::RequireScript(const std::string&
 	return script;
 }
 
+std::optional<std::string> OvCore::Scripting::LuaScriptEngine::ReadText(const std::string& p_path, std::string& p_error) const
+{
+	const auto realPath = ResolveAsset(p_path, p_error);
+
+	if (!realPath.has_value())
+	{
+		return std::nullopt;
+	}
+
+	if (!OvTools::Filesystem::VirtualFileSystem::Exists(*realPath))
+	{
+		p_error = "'" + p_path + "' not found";
+		return std::nullopt;
+	}
+
+	std::string text;
+	if (!OvTools::Filesystem::VirtualFileSystem::ReadText(*realPath, text, p_error))
+	{
+		return std::nullopt;
+	}
+
+	return text;
+}
+
+std::optional<std::filesystem::path> OvCore::Scripting::LuaScriptEngine::ResolveAsset(const std::string& p_path, std::string& p_error) const
+{
+	const auto realPath = OvTools::Utils::PathParser::GetRealPath(
+		p_path,
+		m_context.engineAssetsPath,
+		m_context.projectAssetsPath
+	);
+
+	if (!IsWithinRoot(realPath, m_context.engineAssetsPath) && !IsWithinRoot(realPath, m_context.projectAssetsPath))
+	{
+		p_error = "'" + p_path + "' is outside of the assets folders";
+		return std::nullopt;
+	}
+
+	return realPath;
+}
+
 sol::object OvCore::Scripting::LuaScriptEngine::LoadModule(const std::string& p_path, std::string& p_error)
 {
 	OVASSERT(m_context.luaState != nullptr, "No valid Lua context");
@@ -600,17 +641,14 @@ sol::object OvCore::Scripting::LuaScriptEngine::LoadModule(const std::string& p_
 		path += GetDefaultExtension();
 	}
 
-	const auto realPath = OvTools::Utils::PathParser::GetRealPath(
-		path,
-		m_context.engineAssetsPath,
-		m_context.projectAssetsPath
-	);
+	const auto resolved = ResolveAsset(path, p_error);
 
-	if (!IsWithinRoot(realPath, m_context.engineAssetsPath) && !IsWithinRoot(realPath, m_context.projectAssetsPath))
+	if (!resolved.has_value())
 	{
-		p_error = "'" + p_path + "' is outside of the assets folders";
 		return nil;
 	}
+
+	const auto& realPath = *resolved;
 
 	if (!GetValidExtensions().contains(realPath.extension().string()))
 	{

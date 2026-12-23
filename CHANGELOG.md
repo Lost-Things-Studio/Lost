@@ -396,6 +396,10 @@ Lost's first version: Overload 1.9 and the changes below.
   time, and the bodies drawn at it; while it drives a ragdoll, the pose is worked out at every frame, whatever the
   renderer's evaluation rate. In C++, `OvPhysics::Entities::Ragdoll::SetDriven` and its strengths and targets, and
   `PhysicsEngine::GetTimeSinceStep`. The Lua API is now 1.36. See [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
+- **Text assets from Lua**: `Resources.GetText(path)` returns a file of the project's assets, or of the engine's with
+  `:` in front, as a string, from a package as from the disk, or `nil` and why. With `Json.Decode`, a project keeps its
+  data in JSON files its scripts and its tools both read. In C++, `LuaScriptEngine::ReadText`. The Lua API is now 1.37.
+  See [Docs/Scripting.md](Docs/Scripting.md#the-lua-sandbox-and-modules).
 
 ### Changed
 
