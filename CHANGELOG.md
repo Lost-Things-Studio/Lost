@@ -460,6 +460,9 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **A destroyed actor's callbacks**: an actor destroyed in the middle of a frame still had its update, collision and
+  trigger callbacks called until the end of it, while its handles already failed: `self.owner:GetTransform()` logged
+  "attempt to use a destroyed actor". They are no longer called; `OnDisable` and `OnDestroy` still are.
 - **A script that does not load no longer ends the game**: a scene with a behaviour whose script raised an error as it
   loaded, or could not be read, crashed the game when the scene started. The error is logged once, and the scene goes on
   without that behaviour.

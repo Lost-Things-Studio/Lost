@@ -18,10 +18,13 @@
 
 #include <OvCore/ECS/Actor.h>
 #include <OvCore/ECS/Components/Behaviour.h>
+#include <OvCore/ECS/Components/CPhysicalBox.h>
 #include <OvCore/Global/ServiceLocator.h>
 #include <OvCore/SceneSystem/Scene.h>
+#include <OvCore/SceneSystem/SceneManager.h>
 #include <OvCore/Scripting/Lua/LuaApi.h>
 #include <OvCore/Scripting/ScriptEngine.h>
+#include <OvPhysics/Core/PhysicsEngine.h>
 #include <OvTests/TestUtils.h>
 
 namespace
@@ -219,6 +222,52 @@ TEST_SUITE("Lua modules")
 			CHECK(logs.Count(OvDebug::ELogLevel::LOG_ERROR) == 1);
 			CHECK(logs.Contains(OvDebug::ELogLevel::LOG_ERROR, "Broken.lua:1: boom"));
 		}
+	}
+
+	TEST_CASE("an actor destroyed in the middle of a frame has only its end told")
+	{
+		OvTests::TempFolder project;
+		OvTests::TempFolder engineAssets;
+		OvTests::LogCapture logs;
+
+		project.WriteFile("Scripts/Goner.lua", R"(
+			local Goner = {}
+			local function Tell(p_name) return function(self) Debug.Log("goner " .. p_name) end end
+
+			function Goner:OnUpdate() self.owner:Destroy() end
+			Goner.OnFixedUpdate, Goner.OnLateUpdate = Tell("fixed update"), Tell("late update")
+			Goner.OnTriggerEnter, Goner.OnCollisionEnter = Tell("trigger"), Tell("collision")
+			Goner.OnDisable, Goner.OnDestroy = Tell("disable"), Tell("destroy")
+
+			return Goner
+		)");
+
+		OvCore::Scripting::ScriptEngine engine(project.GetPath(), engineAssets.GetPath());
+		OvCore::Global::ServiceLocator::Provide(engine);
+
+		OvPhysics::Core::PhysicsEngine physics{ {} };
+		OvCore::SceneSystem::SceneManager scenes(project.GetPath().string());
+		const OvTests::ScopedService provided{ scenes };
+		scenes.LoadEmptyScene();
+
+		auto& scene = *scenes.GetCurrentScene();
+		auto& goner = scene.CreateActor("Goner");
+		auto& wall = scene.CreateActor("Wall").AddComponent<OvCore::ECS::Components::CPhysicalBox>();
+		goner.AddBehaviour("Scripts/Goner.lua");
+
+		scene.Play();
+		scene.Update(0.1f);
+		scene.FixedUpdate(0.1f);
+		goner.OnCollisionEnter(wall);
+		goner.OnTriggerEnter(wall);
+		scene.LateUpdate(0.1f);
+		scene.Update(0.1f);
+		CHECK_FALSE(logs.Contains(OvDebug::ELogLevel::LOG_DEFAULT, "goner"));
+
+		scene.CollectGarbages();
+		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_DEFAULT, "goner disable"));
+		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_DEFAULT, "goner destroy"));
+		CHECK(logs.Count(OvDebug::ELogLevel::LOG_ERROR) == 0);
 	}
 
 	TEST_CASE("require loads a module once, from the project or the engine, and raises when it cannot")

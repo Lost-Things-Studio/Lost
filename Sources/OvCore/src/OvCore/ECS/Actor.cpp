@@ -414,7 +414,7 @@ void OvCore::ECS::Actor::OnDestroy()
 
 void OvCore::ECS::Actor::OnUpdate(float p_deltaTime)
 {
-	if (IsActive())
+	if (IsActive() && IsAlive())
 	{
 		std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnUpdate(p_deltaTime); });
 		ForEachBehaviour([&](auto& p_behaviour) { if (p_behaviour.IsUpdating()) p_behaviour.OnUpdate(p_deltaTime); });
@@ -423,7 +423,7 @@ void OvCore::ECS::Actor::OnUpdate(float p_deltaTime)
 
 void OvCore::ECS::Actor::OnFixedUpdate(float p_deltaTime)
 {
-	if (IsActive())
+	if (IsActive() && IsAlive())
 	{
 		std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnFixedUpdate(p_deltaTime); });
 		ForEachBehaviour([&](auto& p_behaviour) { if (p_behaviour.IsUpdating()) p_behaviour.OnFixedUpdate(p_deltaTime); });
@@ -432,7 +432,7 @@ void OvCore::ECS::Actor::OnFixedUpdate(float p_deltaTime)
 
 void OvCore::ECS::Actor::OnLateUpdate(float p_deltaTime)
 {
-	if (IsActive())
+	if (IsActive() && IsAlive())
 	{
 		std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnLateUpdate(p_deltaTime); });
 		ForEachBehaviour([&](auto& p_behaviour) { if (p_behaviour.IsUpdating()) p_behaviour.OnLateUpdate(p_deltaTime); });
@@ -441,36 +441,54 @@ void OvCore::ECS::Actor::OnLateUpdate(float p_deltaTime)
 
 void OvCore::ECS::Actor::OnCollisionEnter(Components::CPhysicalObject& p_otherObject)
 {
+	if (!IsAlive())
+		return;
+
 	std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnCollisionEnter(p_otherObject); });
 	ForEachBehaviour([&](auto& p_behaviour) { p_behaviour.OnCollisionEnter(p_otherObject); });
 }
 
 void OvCore::ECS::Actor::OnCollisionStay(Components::CPhysicalObject& p_otherObject)
 {
+	if (!IsAlive())
+		return;
+
 	std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnCollisionStay(p_otherObject); });
 	ForEachBehaviour([&](auto& p_behaviour) { p_behaviour.OnCollisionStay(p_otherObject); });
 }
 
 void OvCore::ECS::Actor::OnCollisionExit(Components::CPhysicalObject& p_otherObject)
 {
+	if (!IsAlive())
+		return;
+
 	std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnCollisionExit(p_otherObject); });
 	ForEachBehaviour([&](auto& p_behaviour) { p_behaviour.OnCollisionExit(p_otherObject); });
 }
 
 void OvCore::ECS::Actor::OnTriggerEnter(Components::CPhysicalObject& p_otherObject)
 {
+	if (!IsAlive())
+		return;
+
 	std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnTriggerEnter(p_otherObject); });
 	ForEachBehaviour([&](auto& p_behaviour) { p_behaviour.OnTriggerEnter(p_otherObject); });
 }
 
 void OvCore::ECS::Actor::OnTriggerStay(Components::CPhysicalObject& p_otherObject)
 {
+	if (!IsAlive())
+		return;
+
 	std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnTriggerStay(p_otherObject); });
 	ForEachBehaviour([&](auto& p_behaviour) { p_behaviour.OnTriggerStay(p_otherObject); });
 }
 
 void OvCore::ECS::Actor::OnTriggerExit(Components::CPhysicalObject& p_otherObject)
 {
+	if (!IsAlive())
+		return;
+
 	std::for_each(m_components.begin(), m_components.end(), [&](auto element) { element->OnTriggerExit(p_otherObject); });
 	ForEachBehaviour([&](auto& p_behaviour) { p_behaviour.OnTriggerExit(p_otherObject); });
 }
