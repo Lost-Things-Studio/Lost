@@ -175,7 +175,8 @@ return MyCheck
 exit code 2, and quits. A check that never reaches `Finish` fails too: it logs no verdict.
 
 The in-game checks need OpenGL 4.5. The CI runs them on Linux, with Mesa's software renderer under Xvfb; a Windows
-runner has no OpenGL 4.5, so on Windows the CI runs `OvTests` only.
+runner has no OpenGL 4.5, so on Windows the CI runs `OvTests` only, and checks that `OvGame`'s output can be sent to a
+file.
 
 On Linux, the CI also packs the checks' assets with `LostPack`, verifies the package, extracts it and compares what
 comes out with what went in (see [Packages](Packages.md)). Then it runs every check again with `--packed`: `LostPack`

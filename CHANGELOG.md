@@ -616,3 +616,5 @@ Lost's first version: Overload 1.9 and the changes below.
   through. The new action waits for the next frame.
 - **A vegetation layer's seed** is read exactly, up to 4294967295, and a larger one raises an error. It was read as a
   float, which rounds every seed past 16777216, and 4294967296 passed.
+- **A game's output sent to a file or a pipe on Windows** gets there. A release build wrote it to the terminal it was
+  started from instead, and the file stayed empty.
