@@ -254,4 +254,5 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   elbow aside: at a run, by up to 17 degrees past its range with the defaults, and by up to 11 with 50 and 40.
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
-  `SetPartLayer`, `SetPartRange`, `SetIterations`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.
+  `SetPartLayer`, `SetPartRange`, `SetIterations`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and
+  `PhysicsEngine::GetTimeSinceStep`.
