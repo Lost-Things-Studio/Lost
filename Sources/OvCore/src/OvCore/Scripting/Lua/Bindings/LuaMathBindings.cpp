@@ -4,6 +4,7 @@
 * @licence: MIT
 */
 
+#include <type_traits>
 
 #include <OvMaths/FVector2.h>
 #include <OvMaths/FVector3.h>
@@ -13,6 +14,23 @@
 #include <OvMaths/FQuaternion.h>
 
 #include <OvCore/Scripting/Lua/LuaComponentRef.h>
+
+namespace
+{
+	/**
+	* Takes from the values of a type the finalizer that sol gives to every type. These own nothing, and scripts make
+	* thousands of them a frame: the garbage collector would keep each one longer, and call into C++ for nothing
+	* @param p_luaState
+	*/
+	template<typename T>
+	void RemoveFinalizer(sol::state& p_luaState)
+	{
+		static_assert(std::is_trivially_destructible_v<T>, "A type that owns something needs its finalizer");
+
+		sol::table metatable = p_luaState.registry()[sol::usertype_traits<T>::metatable()];
+		metatable.raw_set(sol::to_string(sol::meta_function::garbage_collect), sol::lua_nil);
+	}
+}
 
 void BindLuaMath(sol::state& p_luaState)
 {
@@ -285,4 +303,11 @@ void BindLuaMath(sol::state& p_luaState)
 
 	// The maths arguments are checked by the ids their metatables hold
 	OvCore::Scripting::MarkMathMetatables(p_luaState.lua_state());
+
+	RemoveFinalizer<FVector2>(p_luaState);
+	RemoveFinalizer<FVector3>(p_luaState);
+	RemoveFinalizer<FVector4>(p_luaState);
+	RemoveFinalizer<FMatrix3>(p_luaState);
+	RemoveFinalizer<FMatrix4>(p_luaState);
+	RemoveFinalizer<FQuaternion>(p_luaState);
 }

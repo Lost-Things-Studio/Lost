@@ -134,9 +134,9 @@ binding.
   cost on the most frequent calls. Another maths type reaches them only from a script calling a metatable's function
   itself (`getmetatable(m4).__add(m3, m4)`), which is not checked.
 - Every other maths argument is checked in full, by one field of its metatable: about 30 ns for each.
-- An engine value's metatable (`getmetatable(v)`) belongs to it. A table given one is refused where a vector is taken,
-  but its `__gc` comes with it: when the table is collected, sol finalizes it as the value it is not, which crashes a
-  Debug build. This holds for every engine usertype; copy what a script needs instead.
+- A maths value owns nothing: it has no `__gc`, and the garbage collector frees it as it frees a string. Any other engine
+  value's metatable (`getmetatable(actor)`) belongs to it, with its `__gc`: when a table given one is collected, sol
+  finalizes it as the value it is not, which crashes a Debug build. Copy what a script needs instead.
 
 ## Update order and time
 

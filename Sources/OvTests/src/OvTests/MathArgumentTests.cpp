@@ -33,14 +33,10 @@ namespace
 			OvCore::Scripting::LuaApi::OpenLibraries(lua);
 			OvCore::Scripting::LuaApi::Bind(lua);
 
-			// A table dressed as a vector: a copy of a vector's metatable, its marks included. Not the metatable itself,
-			// whose __gc would be called on the table when it is collected, read as a vector
+			// A table dressed as a vector, with its marks
 			lua.script(R"(
 				function FakeVector()
-					local metatable = {}
-					for key, value in pairs(getmetatable(Vector3.new())) do metatable[key] = value end
-					metatable.__gc = nil
-					return setmetatable({}, metatable)
+					return setmetatable({}, getmetatable(Vector3.new()))
 				end
 			)");
 		}
@@ -181,6 +177,30 @@ TEST_SUITE("Maths arguments")
 
 		// A static function reached through a vector, given nothing
 		RefusedWith("Vector3.new().Dot()", "(Vector3 expected, got no value)");
+	}
+
+	TEST_CASE_FIXTURE(MathFixture, "the garbage collector frees a maths value without a call into the engine")
+	{
+		for (const std::string type : { "Vector2", "Vector3", "Vector4", "Quaternion", "Matrix3", "Matrix4" })
+		{
+			CAPTURE(type);
+			CHECK(Run("return rawget(getmetatable(" + type + ".new()), '__gc') == nil") == "true");
+		}
+
+		// Ten thousand vectors are a megabyte or so: nothing of them stays
+		CHECK(Run(R"(
+			collectgarbage()
+			local before = collectgarbage("count")
+			local kept = {}
+			for i = 1, 10000 do kept[i] = Vector3.new(i, 0, 0) end
+			local held = collectgarbage("count") - before
+			kept = nil
+			collectgarbage()
+			return held > 200 and collectgarbage("count") - before < 1
+		)") == "true");
+
+		// A table given a vector's metatable is a table all along
+		CHECK(Run("FakeVector() collectgarbage() return true") == "true");
 	}
 
 	TEST_CASE_FIXTURE(MathFixture, "an engine function given no vector raises instead of reading one")
