@@ -22,6 +22,7 @@ TEST_SUITE("OvGame command line")
 		CHECK_FALSE(result.options->engineAssets);
 		CHECK_FALSE(result.options->scene);
 		CHECK_FALSE(result.options->frames);
+		CHECK_FALSE(result.options->frameTime);
 		CHECK_FALSE(result.options->screenshot);
 		CHECK_FALSE(result.options->hiddenWindow);
 		CHECK_FALSE(result.options->failOnError);
@@ -48,6 +49,7 @@ TEST_SUITE("OvGame command line")
 			"--engine", (folder.GetPath() / "Engine").string(),
 			"--scene", "Scenes/B.ovscene",
 			"--frames", "120",
+			"--frame-time", "0.02",
 			"--screenshot", (folder.GetPath() / "shot.png").string(),
 			"--hidden-window",
 			"--fail-on-error",
@@ -60,6 +62,7 @@ TEST_SUITE("OvGame command line")
 		CHECK(std::filesystem::equivalent(*result.options->engineAssets, folder.GetPath() / "Engine"));
 		CHECK(*result.options->scene == "Scenes/B.ovscene");
 		CHECK(*result.options->frames == 120);
+		CHECK(*result.options->frameTime == 0.02f);
 		CHECK(result.options->screenshot->filename() == "shot.png");
 		CHECK(result.options->hiddenWindow);
 		CHECK(result.options->failOnError);
@@ -147,6 +150,11 @@ TEST_SUITE("OvGame command line")
 		check({ "--frames", "-3" }, "above 0");
 		check({ "--frames", "12x" }, "above 0");
 		check({ "--frames", "99999999999" }, "above 0");
+		check({ "--frame-time" }, "needs a value");
+		check({ "--frame-time", "0" }, "from 0.001 to 1 seconds");
+		check({ "--frame-time", "-0.02" }, "from 0.001 to 1 seconds");
+		check({ "--frame-time", "nan" }, "from 0.001 to 1 seconds");
+		check({ "--frame-time", "20ms" }, "from 0.001 to 1 seconds");
 		check({ "--screenshot", "a.png" }, "needs --frames");
 		check({ "--engine", "/no/such/folder/anywhere" }, "--engine: no folder");
 		check({ "--audio" }, "needs a value");

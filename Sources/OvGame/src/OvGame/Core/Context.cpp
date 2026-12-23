@@ -194,6 +194,7 @@ OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 
 	OvCore::Scripting::SetJsonLimits(runtimeLimits.json);
 	clock.SetMaxDeltaTime(runtimeLimits.maxFrameDelta);
+	clock.SetFixedDeltaTime(p_options.frameTime.value_or(0.0f));
 
 	/* Service Locator providing */
 	ServiceLocator::Provide<OvPhysics::Core::PhysicsEngine>(*physicsEngine);

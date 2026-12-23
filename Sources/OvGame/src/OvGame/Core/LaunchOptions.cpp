@@ -14,6 +14,12 @@
 namespace
 {
 	/**
+	* The times --frame-time takes, in seconds: those of the project's max_frame_delta
+	*/
+	constexpr float kShortestFrameTime = 0.001f;
+	constexpr float kLongestFrameTime = 1.0f;
+
+	/**
 	* The project file a --project argument names: the file itself, or the one project file of a folder
 	*/
 	std::optional<std::filesystem::path> FindProjectFile(const std::filesystem::path& p_path, std::string& p_error)
@@ -105,7 +111,7 @@ OvGame::Core::LaunchOptions::ParseResult OvGame::Core::LaunchOptions::Parse(cons
 
 			options.nullAudio = *value == "null";
 		}
-		else if (argument == "--project" || argument == "--engine" || argument == "--scene" || argument == "--frames" || argument == "--screenshot")
+		else if (argument == "--project" || argument == "--engine" || argument == "--scene" || argument == "--frames" || argument == "--frame-time" || argument == "--screenshot")
 		{
 			const auto value = next();
 			if (!value)
@@ -148,6 +154,17 @@ OvGame::Core::LaunchOptions::ParseResult OvGame::Core::LaunchOptions::Parse(cons
 					return result;
 				}
 				options.frames = frames;
+			}
+			else if (argument == "--frame-time")
+			{
+				float seconds = 0.0f;
+				const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
+				if (error != std::errc{} || end != value->data() + value->size() || !(seconds >= kShortestFrameTime && seconds <= kLongestFrameTime))
+				{
+					result.error = std::format("--frame-time: {} is not a time from {} to {} seconds", *value, kShortestFrameTime, kLongestFrameTime);
+					return result;
+				}
+				options.frameTime = seconds;
 			}
 			else
 			{
@@ -233,6 +250,7 @@ std::string OvGame::Core::LaunchOptions::GetUsage()
 		"  --engine <folder>           the engine's resources (a Lost checkout's Resources/Engine, or Engine.lopak alone)\n"
 		"  --scene <path>              start on this scene, relative to the project's assets\n"
 		"  --frames <n>                quit after n frames\n"
+		"  --frame-time <seconds>      make every frame last this long in the game, whatever the time it takes\n"
 		"  --screenshot <file.png>     write the last frame to a PNG image (with --frames)\n"
 		"  --hidden-window             do not show the window (never full screen)\n"
 		"  --audio <null|auto>         null: mix the sounds and discard them, even with an audio device; auto (the\n"

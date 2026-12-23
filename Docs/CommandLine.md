@@ -18,6 +18,7 @@ from that package (see [Packages](Packages.md#a-game-reads-its-packages) and [Bu
 | `--engine <folder>` | The engine's resources, a Lost checkout's `Resources/Engine` (`Data/Engine` by default). The folder may be only its package next to it: `--engine Engine` with `Engine.lopak` |
 | `--scene <path>` | Starts on this scene, relative to the project's assets, instead of the project's `start_scene` |
 | `--frames <n>` | Quits after n frames |
+| `--frame-time <seconds>` | Makes every frame last this long in the game (0.001 to 1), whatever the time it takes: the run goes the same way on a slow machine and on a fast one |
 | `--screenshot <file.png>` | Writes the last frame to a PNG image. Needs `--frames` |
 | `--hidden-window` | Does not show the window, never full screen and at the project's resolution whatever the screen. The game still draws each frame |
 | `--fail-on-error` | Ends with exit code 2 when an error was logged |
@@ -33,7 +34,7 @@ frame captured:
 
 ```sh
 OvGame --project ../MyGame --engine ../lost/Resources/Engine --scene Scenes/Level1.loscene \
-       --frames 600 --screenshot level1.png --hidden-window --fail-on-error
+       --frames 600 --frame-time 0.016667 --screenshot level1.png --hidden-window --fail-on-error
 ```
 
 ## Exit codes
@@ -52,7 +53,9 @@ an error.
 
 - **A frame is the game's own frame.** `--frames` counts the frames the game drew, whatever the time they took: on a
   slow machine, 600 frames last longer than ten seconds, and each frame's step stays capped by `max_frame_delta` (see
-  [Projects](Projects.md)).
+  [Projects](Projects.md)). With `--frame-time 0.016667`, 600 frames are ten seconds of the game, on any machine: what a
+  test measures no longer depends on the machine's speed, nor waits for real time. The step stays capped all the same,
+  and the sounds, played in real time, no longer keep step with the game.
 - **The screenshot is the scene as drawn**, post process and game UI included, at the window's size. The debug
   overlay (F12) is not in it. A scene without a camera gives the clear colour.
 - **A run nobody can answer shows no dialog**: with `--frames` or `--hidden-window`, a scene that cannot be loaded is

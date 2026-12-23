@@ -4,6 +4,8 @@
 * @licence: MIT
 */
 
+#include <algorithm>
+
 #include "OvTools/Time/Clock.h"
 
 float OvTools::Time::Clock::GetFramerate()
@@ -54,6 +56,11 @@ float OvTools::Time::Clock::GetMaxDeltaTime() const
 	return __MAX_DELTA_TIME;
 }
 
+void OvTools::Time::Clock::SetFixedDeltaTime(float p_deltaTime)
+{
+	__FIXED_DELTA_TIME = p_deltaTime;
+}
+
 void OvTools::Time::Clock::Initialize()
 {
 	__DELTA_TIME = 0.0f;
@@ -73,7 +80,8 @@ void OvTools::Time::Clock::Update()
 
 	if (__INITIALIZED)
 	{
-		__DELTA_TIME = __ELAPSED.count() > __MAX_DELTA_TIME ? __MAX_DELTA_TIME : static_cast<float>(__ELAPSED.count());
+		const float step = __FIXED_DELTA_TIME > 0.0f ? __FIXED_DELTA_TIME : static_cast<float>(__ELAPSED.count());
+		__DELTA_TIME = std::min(step, __MAX_DELTA_TIME);
 		__TIME_SINCE_START += __DELTA_TIME * __TIME_SCALE;
 	}
 	else
