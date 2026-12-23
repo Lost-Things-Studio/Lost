@@ -467,6 +467,8 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **Building on Ubuntu 24.04 with libstdc++ 14**: Clang 18 stopped on the actors' Lua bindings, "instantiating fold
+  expression with 264 arguments exceeded expression nesting limit of 256".
 - **A driven ragdoll's bones keep their lengths**: each part was drawn where its body stood, and a joint the physics
   left apart, under a shove or in a fast motion, showed as a stretched or a shortened limb, by centimetres; an IK chain
   over it could then fall short of its target. Each part is now drawn at its joint, turned as its body is.

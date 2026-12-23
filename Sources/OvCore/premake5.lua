@@ -11,6 +11,12 @@ project "OvCore"
 		buildoptions { "/bigobj" }
 	filter {}
 
+	-- sol2 gives a type's bindings to one tuple, and libstdc++ 14 folds over it: the Actor has more of them than the 256
+	-- that Clang 18 nests by default
+	filter { "toolset:clang" }
+		buildoptions { "-fbracket-depth=1024" }
+	filter {}
+
 	files {
 		"**.h",
 		"**.inl",
