@@ -47,6 +47,14 @@ local PARTS = {
 -- Measured against the twin: the parts with a joint, and the root
 local TRACKED = { "spine_02", "head", "upperarm.l", "lowerarm.l", "upperarm.r", "lowerarm.r", "thigh.l", "calf.l", "thigh.r", "calf.r" }
 
+-- Joints of the body, each a part and the part above it, and how far from its length the bone between them may be drawn
+local JOINTS = {
+	{ "thigh.l", "calf.l" }, { "thigh.r", "calf.r" },
+	{ "upperarm.l", "lowerarm.l" }, { "upperarm.r", "lowerarm.r" },
+	{ "spine_02", "upperarm.l" }, { "spine_02", "upperarm.r" }
+}
+local HELD = 0.0005
+
 local function Fails(fCall)
 	local bOk = pcall(fCall)
 	return not bOk
@@ -87,6 +95,22 @@ end
 -- How far the driven mannequin's bone stands from the twin's, the twin brought over
 local function Apart(sBone)
 	return Vector3.Distance(WorldBone(t.oActor, t.oRenderer, sBone), WorldBone(t.oTwinActor, t.oTwin, sBone) + t.vGap)
+end
+
+-- How far the driven mannequin's joints are drawn from where the bones above them end, at worst: the bones keep the
+-- twin's lengths
+local function WorstGap()
+	local nWorst, sWorst = 0, nil
+	for _, tJoint in ipairs(JOINTS) do
+		local function Length(oRenderer)
+			return Vector3.Distance(oRenderer:GetBoneGlobalPosition(Bone(oRenderer, tJoint[1])), oRenderer:GetBoneGlobalPosition(Bone(oRenderer, tJoint[2])))
+		end
+		local nGap = math.abs(Length(t.oRenderer) - Length(t.oTwin))
+		if nGap > nWorst then
+			nWorst, sWorst = nGap, tJoint[2]
+		end
+	end
+	return nWorst, sWorst
 end
 
 local function WorstStray(tBones)
@@ -227,16 +251,21 @@ local function Step(nDt)
 
 			-- A push on the chest
 			oRenderer:AddRagdollImpulse("spine_02", Vector3.new(0, 0, -PUSH))
-			t.nThrown = 0
+			t.nThrown, t.nGap = 0, 0
 			nPhase, nWaited = 2, 0
 		end
 	elseif nPhase == 2 then
+		local nGap, sJoint = WorstGap()
+		if nGap > t.nGap then
+			t.nGap, t.sGap = nGap, sJoint
+		end
 		if bFresh then
 			t.nThrown = math.max(t.nThrown, Stray("spine_02"))
 		end
 		if nWaited >= 0.4 then
 			Debug.Log(string.format("DrivenRagdoll: pushed, the chest %.1f degrees off", t.nThrown))
 			oCheck:Expect(t.nThrown > THROWN, string.format("a push on the chest throws it off: %.1f degrees", t.nThrown))
+			oCheck:Expect(t.nGap < HELD, string.format("while its bones are drawn joined: %.2f mm apart at worst (%s)", t.nGap * 1000, tostring(t.sGap)))
 			nPhase, nWaited = 3, 0
 		end
 	elseif nPhase == 3 and nWaited >= 1.5 and bFresh then

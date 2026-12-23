@@ -469,6 +469,9 @@ Lost's first version: Overload 1.9 and the changes below.
 
 - **Building on Ubuntu 24.04 with libstdc++ 14**: Clang 18 stopped on the actors' Lua bindings, "instantiating fold
   expression with 264 arguments exceeded expression nesting limit of 256".
+- **A driven ragdoll's bones keep their lengths**: each part was drawn where its body stood, and a joint the physics
+  left apart, under a shove or in a fast motion, showed as a stretched or a shortened limb, by centimetres; an IK chain
+  over it could then fall short of its target. Each part is now drawn at its joint, turned as its body is.
 - **A destroyed actor's callbacks**: an actor destroyed in the middle of a frame still had its update, collision and
   trigger callbacks called until the end of it, while its handles already failed: `self.owner:GetTransform()` logged
   "attempt to use a destroyed actor". They are no longer called; `OnDisable` and `OnDestroy` still are.
