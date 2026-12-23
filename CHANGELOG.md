@@ -437,6 +437,9 @@ Lost's first version: Overload 1.9 and the changes below.
   when a script reads a bone or after the scripts, before bone attachments are placed. Calls keep their order: a bone
   written after a setting stays written. A bone write fell from about 2.6 µs to 0.5 µs, a weight from about 17 µs (a
   whole pose each time) to a mark.
+- **Maths values cost scripts less**: `Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Matrix3` and `Matrix4` have no
+  `__gc` any more. They own nothing, and the garbage collector called into the engine for each of them, thousands of
+  times a frame. An operation that makes one costs 18 to 45 % less, and the memory is free a collection sooner.
 - **No audio device is a warning, and the sounds still play**: the audio engine logs a warning, no longer an error,
   when it cannot open a device, then plays the sounds on the null driver. Before, it played none, each logging a
   warning.
