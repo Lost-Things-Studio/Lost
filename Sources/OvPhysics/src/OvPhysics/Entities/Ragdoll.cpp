@@ -214,7 +214,34 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 	}
 
 	/**
-	* Sets a joint's springs from its part's strength, for the part's inertia about the joint in the pose it is in
+	* The inertia a joint's springs are made for, about an axis: its part's and that of every part below it, up to the
+	* joint load times the part's own
+	* @param p_bodies
+	* @param p_part
+	* @param p_pivot
+	* @param p_axis (normalized)
+	*/
+	float GetCarriedInertia(const JPH::BodyInterface& p_bodies, size_t p_part, JPH::RVec3Arg p_pivot, JPH::Vec3Arg p_axis) const
+	{
+		const float own = GetInertia(p_bodies, p_part, p_pivot, p_axis);
+		const float most = own * jointLoad;
+		float inertia = own;
+
+		for (const size_t part : partsBelow[p_part])
+		{
+			if (inertia >= most)
+			{
+				return most;
+			}
+
+			inertia += GetInertia(p_bodies, part, p_pivot, p_axis);
+		}
+
+		return std::min(inertia, most);
+	}
+
+	/**
+	* Sets a joint's springs from its part's strength, for the inertia the joint turns in the pose it is in
 	* @param p_part
 	* @param p_bodies
 	*/
@@ -227,8 +254,8 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 
 		// The joint twists about its frame's first axis and swings about the two others
 		const JPH::Quat axes = frame.GetQuaternion() * constraint->GetConstraintToBody2();
-		const float twist = GetInertia(p_bodies, p_part, pivot, axes.RotateAxisX());
-		const float swing = 0.5f * (GetInertia(p_bodies, p_part, pivot, axes.RotateAxisY()) + GetInertia(p_bodies, p_part, pivot, axes.RotateAxisZ()));
+		const float twist = GetCarriedInertia(p_bodies, p_part, pivot, axes.RotateAxisX());
+		const float swing = 0.5f * (GetCarriedInertia(p_bodies, p_part, pivot, axes.RotateAxisY()) + GetCarriedInertia(p_bodies, p_part, pivot, axes.RotateAxisZ()));
 		const float frequency = kMotorFrequency * strengths[p_part];
 
 		SetSpring(constraint->GetTwistMotorSettings(), twist, frequency, kMotorDamping);
@@ -384,12 +411,14 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 	JPH::Ref<JPH::RagdollSettings> settings;
 	JPH::Ref<JPH::Ragdoll> ragdoll;
 
-	// Each part's mass
+	// Each part's mass, and the parts below it, which its joint carries with it
 	std::vector<float> masses;
+	std::vector<std::vector<size_t>> partsBelow;
 
 	bool driven = false;
 	std::vector<float> strengths;
 	float rootStrength = 1.0f;
+	float jointLoad = 1.0f;
 
 	// Each joint's target as last set, how fast it turned since the one before, and the simulation time since
 	std::vector<uint8_t> hasPartTarget;
@@ -503,6 +532,17 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 			m_implementation->masses[index] = inverseMass > 0.0f ? 1.0f / inverseMass : 0.0f;
 		}
 	}
+
+	// Each part is below its parent, and below all that its parent hangs from
+	m_implementation->partsBelow.assign(p_parts.size(), {});
+	for (size_t index = 0; index < p_parts.size(); ++index)
+	{
+		for (int32_t above = p_parts[index].parent; above >= 0; above = p_parts[above].parent)
+		{
+			m_implementation->partsBelow[above].push_back(index);
+		}
+	}
+
 	m_implementation->strengths.assign(p_parts.size(), 1.0f);
 	m_implementation->hasPartTarget.assign(p_parts.size(), 0);
 	m_implementation->partTargets.assign(p_parts.size(), JPH::Quat::sIdentity());
@@ -760,6 +800,17 @@ void OvPhysics::Entities::Ragdoll::SetRootStrength(float p_strength)
 float OvPhysics::Entities::Ragdoll::GetRootStrength() const
 {
 	return m_implementation->rootStrength;
+}
+
+void OvPhysics::Entities::Ragdoll::SetJointLoad(float p_load)
+{
+	// Each driven step sets the springs again: they are made for this load from the next one on
+	m_implementation->jointLoad = std::isfinite(p_load) ? std::max(p_load, 1.0f) : 1.0f;
+}
+
+float OvPhysics::Entities::Ragdoll::GetJointLoad() const
+{
+	return m_implementation->jointLoad;
 }
 
 void OvPhysics::Entities::Ragdoll::SetPartTarget(size_t p_part, const OvMaths::FQuaternion& p_rotation, float p_ahead)

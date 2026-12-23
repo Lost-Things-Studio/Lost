@@ -1282,6 +1282,7 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 		}
 
 		m_ragdoll->SetRootStrength(p_drive.rootStrength);
+		m_ragdoll->SetJointLoad(p_drive.jointLoad);
 		m_ragdoll->SetDriven(true);
 
 		// The parts hold the pose they start in from the first step on

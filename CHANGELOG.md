@@ -403,6 +403,10 @@ Lost's first version: Overload 1.9 and the changes below.
 - **`OvGame --frame-time <seconds>`**: every frame lasts this long in the game, whatever the time it takes, so that a
   test measures the same on a slow machine and on a fast one. `Clock::SetFixedDeltaTime` does it, and the in-game
   checks run with it.
+- **Joints made for what they carry**: `JointLoad` in the drive of `SkinnedMeshRenderer:StartRagdoll` makes each motor
+  of a driven ragdoll for the parts below its own too, up to that many times its own part's inertia, for a running body
+  to keep to its pose. 1 by default, as before. In C++, `Ragdoll::SetJointLoad`. The Lua API is now 1.38.
+  See [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
 
 ### Changed
 
