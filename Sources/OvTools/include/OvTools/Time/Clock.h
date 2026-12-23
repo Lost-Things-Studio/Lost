@@ -72,6 +72,13 @@ namespace OvTools::Time
 		*/
 		float GetMaxDeltaTime() const;
 
+		/**
+		* Makes every frame report the same step, whatever the time it took: a run then goes the same way on a slow
+		* machine and on a fast one. The longest step still applies
+		* @param p_deltaTime (seconds; 0, the default, to report the time a frame took)
+		*/
+		void SetFixedDeltaTime(float p_deltaTime);
+
 	private:
 		void Initialize();
 
@@ -85,5 +92,6 @@ namespace OvTools::Time
 		float	__DELTA_TIME = 0.0f;
 		float	__TIME_SINCE_START = 0.0f;
 		float	__MAX_DELTA_TIME = 0.1f;
+		float	__FIXED_DELTA_TIME = 0.0f;
 	};
 }

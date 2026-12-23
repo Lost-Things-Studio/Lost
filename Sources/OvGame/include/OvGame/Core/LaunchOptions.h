@@ -41,6 +41,11 @@ namespace OvGame::Core
 		std::optional<uint32_t> frames;
 
 		/**
+		* The time every frame lasts in the game, in seconds, whatever the time it takes to the machine
+		*/
+		std::optional<float> frameTime;
+
+		/**
 		* Where to write the last frame, as a PNG image (with frames only)
 		*/
 		std::optional<std::filesystem::path> screenshot;
