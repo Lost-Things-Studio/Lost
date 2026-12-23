@@ -83,6 +83,7 @@ namespace OvCore::ECS::Components
 			float strength = 1.0f;		// Every joint's, from 0 (limp) to 1 (stiff)
 			float rootStrength = 1.0f;	// The root's pull towards where the animation has it, from 0 (free) to 1 (held)
 			float jointLoad = 1.0f;		// The most a joint is made for what it carries, over its own part's inertia
+			bool keepMasses = false;	// Whether each part weighs what it was given, driven or not, or is evened out
 		};
 
 		/**

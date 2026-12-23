@@ -185,6 +185,10 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   `Length` long, along its `Direction`, a vector in the bone's space, or on from the bone's parent without one. A head
   leans over its neck: its `Direction` is up. A capsule hardly longer than it is wide, its straight part under a third of
   its width, is a ball in its middle.
+- **The masses**: by default they are evened out along the limbs, the whole weighing the same, for no part to weigh less than
+  four fifths of the one it hangs from: the joints are steadier, and a hand is nearly as heavy as its forearm. With
+  `{ KeepMasses = true }` as the third argument of `StartRagdoll`, each part weighs its `Mass`. A body driven to a pose keeps
+  closer to it with hands and feet as light as real ones; a heavy part on a light one takes it past its limits further.
 - **The range of a joint**: a part swings away from the middle of its range by `Swing` degrees at most, and twists about
   its capsule by `Twist` either way. The middle is the pose the ragdoll starts in, or the part's `Rest`: the rotation of
   its bone over that of the part it hangs from. With a `SwingAxis`, a vector in the bone's space, across the capsule,

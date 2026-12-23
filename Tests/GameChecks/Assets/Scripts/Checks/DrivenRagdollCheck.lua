@@ -201,8 +201,17 @@ local function Step(nDt)
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Driven = 1 }) end), "a Driven that is no boolean is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Strength = "full" }) end), "a Strength that is no number is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { JointLoad = "16" }) end), "as is a JointLoad")
+		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { KeepMasses = 1 }) end), "a KeepMasses that is no boolean is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Stiffness = 1 }) end), "an unknown drive setting is refused")
 		oCheck:Expect(not oRenderer:IsRagdoll(), "and none of them makes a ragdoll")
+
+		-- Its limbs as light as told, a body has its middle elsewhere than evened out
+		t.oLoose:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { KeepMasses = true })
+		local vKept = t.oLoose:GetRagdollCenterOfMass()
+		t.oLoose:StopRagdoll()
+		t.oLoose:StartRagdoll(PARTS)
+		oCheck:Expect(Vector3.Distance(vKept, t.oLoose:GetRagdollCenterOfMass()) > 0.02, "a ragdoll keeps its masses when asked to")
+		t.oLoose:StopRagdoll()
 
 		-- The loose mannequin hangs as before, its parts with no motor
 		oCheck:Expect(t.oLoose:StartRagdoll(PARTS), "a ragdoll that is not driven starts")

@@ -485,7 +485,8 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 	const std::vector<Settings::RagdollPartSettings>& p_parts,
 	const OvMaths::FVector3& p_linearVelocity,
 	uint16_t p_objectLayer,
-	uint32_t p_groupID
+	uint32_t p_groupID,
+	bool p_keepMasses
 ) : m_implementation(std::make_unique<Implementation>(p_system))
 {
 	if (p_parts.empty())
@@ -541,7 +542,7 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 		jointMatrices[index] = JPH::Mat44::sRotationTranslation(body.mRotation, body.mPosition);
 	}
 
-	if (!settings->Stabilize())
+	if (!p_keepMasses && !settings->Stabilize())
 	{
 		OVLOG_WARNING("Ragdoll: its masses could not be stabilized");
 	}

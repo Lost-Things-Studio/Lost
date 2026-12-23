@@ -696,6 +696,34 @@ namespace
 
 TEST_SUITE("Passive ragdolls")
 {
+	TEST_CASE("the masses are evened out along the limbs, or kept as they are given")
+	{
+		// A light part on a heavy one, their middles 0.4 m apart
+		const auto GetShareAbove = [](bool p_keepMasses)
+		{
+			World world;
+			std::vector<OvPhysics::Settings::RagdollPartSettings> parts(2);
+
+			for (int index = 0; index < 2; ++index)
+			{
+				auto& part = parts[index];
+				part.parent = index - 1;
+				part.position = { 0.0f, 10.0f + 0.4f * index, 0.0f };
+				part.capsuleEnd = { 0.0f, 0.4f, 0.0f };
+				part.mass = index == 0 ? 19.0f : 1.0f;
+			}
+
+			const auto ragdoll = world.engine.CreateRagdoll(parts, FVector3::Zero, p_keepMasses);
+			REQUIRE(ragdoll);
+			CHECK(ragdoll->GetMass() == doctest::Approx(20.0f).epsilon(0.01));
+
+			return (ragdoll->GetCenterOfMass().y - 10.2f) / 0.4f;
+		};
+
+		CHECK(GetShareAbove(true) == doctest::Approx(0.05f).epsilon(0.01));
+		CHECK(GetShareAbove(false) == doctest::Approx(0.8f / 1.8f).epsilon(0.01));
+	}
+
 	TEST_CASE("a part comes out of the ground it landed in, however short it is and whichever way it stands")
 	{
 		constexpr float kRadius = 0.1f;

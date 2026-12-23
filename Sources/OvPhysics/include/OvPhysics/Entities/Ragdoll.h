@@ -33,13 +33,16 @@ namespace OvPhysics::Entities
 		* @param p_linearVelocity
 		* @param p_objectLayer
 		* @param p_groupID (unique to this ragdoll, its parts colliding with each other's through it)
+		* @param p_keepMasses (false to even the masses out along the limbs, which is steadier: no part then weighs less
+		* than four fifths of the one it hangs from)
 		*/
 		Ragdoll(
 			JPH::PhysicsSystem& p_system,
 			const std::vector<Settings::RagdollPartSettings>& p_parts,
 			const OvMaths::FVector3& p_linearVelocity,
 			uint16_t p_objectLayer,
-			uint32_t p_groupID
+			uint32_t p_groupID,
+			bool p_keepMasses = false
 		);
 
 		/**

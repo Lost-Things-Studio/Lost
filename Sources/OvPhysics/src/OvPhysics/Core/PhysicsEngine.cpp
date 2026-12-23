@@ -788,10 +788,10 @@ const std::string& OvPhysics::Core::PhysicsEngine::GetLayerName(uint16_t p_layer
 	return p_layer < kObjectLayerCount ? m_settings.layerNames[p_layer] : kNoName;
 }
 
-std::unique_ptr<Ragdoll> OvPhysics::Core::PhysicsEngine::CreateRagdoll(const std::vector<Settings::RagdollPartSettings>& p_parts, const OvMaths::FVector3& p_linearVelocity)
+std::unique_ptr<Ragdoll> OvPhysics::Core::PhysicsEngine::CreateRagdoll(const std::vector<Settings::RagdollPartSettings>& p_parts, const OvMaths::FVector3& p_linearVelocity, bool p_keepMasses)
 {
 	// Each ragdoll has a collision group of its own, within which its parts only collide where they do not touch
-	auto ragdoll = std::make_unique<Ragdoll>(*m_physicsSystem, p_parts, p_linearVelocity, m_settings.ragdollLayer, ++m_ragdollCount);
+	auto ragdoll = std::make_unique<Ragdoll>(*m_physicsSystem, p_parts, p_linearVelocity, m_settings.ragdollLayer, ++m_ragdollCount, p_keepMasses);
 	return ragdoll->IsValid() ? std::move(ragdoll) : nullptr;
 }
 

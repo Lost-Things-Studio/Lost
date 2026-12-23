@@ -1290,7 +1290,7 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 		parentPart.push_back(partSettings.parent);
 	}
 
-	auto ragdoll = OVSERVICE(OvPhysics::Core::PhysicsEngine).CreateRagdoll(settings, p_linearVelocity);
+	auto ragdoll = OVSERVICE(OvPhysics::Core::PhysicsEngine).CreateRagdoll(settings, p_linearVelocity, p_drive.keepMasses);
 	if (!ragdoll)
 	{
 		return false;

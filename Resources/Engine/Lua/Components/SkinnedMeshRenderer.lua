@@ -277,12 +277,14 @@ function SkinnedMeshRenderer:SetBoneLocalScale(boneIndex, scale) end
 --- How a ragdoll is driven towards the pose the animation asks: Driven (false by default), Strength, every joint's from
 --- 0 (limp) to 1 (stiff), and RootStrength, the root's pull towards where the animation has it, from 0 (free) to 1
 --- (held), both 1 by default. JointLoad is how many times its own part's inertia a joint's motor is made for at most,
---- to hold the parts below it too: 1 by default, for the part alone
+--- to hold the parts below it too: 1 by default, for the part alone. KeepMasses, for a ragdoll that is not driven too, has
+--- each part weigh its Mass: by default they are evened out along the limbs, a hand made nearly as heavy as its forearm
 ---@class RagdollDrive
 ---@field Driven boolean|nil
 ---@field Strength number|nil
 ---@field RootStrength number|nil
 ---@field JointLoad number|nil
+---@field KeepMasses boolean|nil
 
 --- Hands the skeleton over to physics from the current pose: every part becomes a capsule joined to the nearest part
 --- above it, and the animation stops driving the skeleton until StopRagdoll. The ragdoll falls on everything but the
