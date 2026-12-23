@@ -191,10 +191,12 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
 - **The targets**: each joint turns its part towards the rotation the pose gives it over its parent part; the root, the
   first part, is pulled towards where the pose puts it in the world, in position and rotation. The pose is the one drawn
   without the ragdoll: the clips, the rotations a script sets in `OnLateUpdate`, the look-ats and the two-bone IK.
-- **The drawing**: each part's bone is drawn where its body stands, and the constraints apply over that pose. A bone a
-  constraint turns is drawn as the constraint has it, under its parent as the physics has it: the IK keeps the hands on
-  their grips and the feet on the ground while the pelvis and the chest take the shove. The bones no part moves keep the
-  animation's pose under their parent.
+- **The drawing**: the root's bone is drawn where its body stands, and each other part's turned as its body is over its
+  parent's, at the place the pose gives it there: the bones keep their lengths, even while a shove or a limit leaves
+  the bodies apart at their joint. The constraints apply over that pose. A bone a constraint turns is drawn as the
+  constraint has it, under its parent as the physics has it: the IK keeps the hands on their grips and the feet on the
+  ground while the pelvis and the chest take the shove. The bones no part moves keep the animation's pose under their
+  parent.
 - **The strengths**, from 0 to 1, clamped, and numbers only (a string of digits is an error):
   - `SetRagdollStrength(strength[, bone])` sets every joint's, or that of the part moving the bone (or the nearest part
     above it) and of every part below. At 1, a joint's motor is a critically damped spring of 15 Hz for the part's

@@ -2449,7 +2449,7 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::RecomputeBoneMatricesFromLoc
 				continue;
 			}
 
-			// A driven part stands over its parent as the physics has them both, under its parent as it is drawn: what
+			// A driven part is turned over its parent as the physics has them both, under its parent as it is drawn: what
 			// a constraint turned above it turns it too, and a constraint on it turns it in place of the physics
 			m_ragdollTargetPose[nodeIndex] = parentIndex >= 0 ? m_ragdollTargetPose[parent] * local : local;
 			m_ragdollPhysicsPose[nodeIndex] = body;
@@ -2467,6 +2467,15 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::RecomputeBoneMatricesFromLoc
 				DecomposeTransform(physicsLocal, position, rotation, scale);
 				DecomposeTransform(m_constraintPose[nodeIndex], constraintPosition, constraintRotation, constraintScale);
 				physicsLocal = OvMaths::FTransform(position, constraintRotation, scale).GetLocalMatrix();
+			}
+
+			// Its joint holds in the drawing: the physics leave it apart by what they have not solved, and by what
+			// moving two turning bodies on to the frame's time adds. The bone would be drawn stretched
+			if (m_ragdollParentPart[part] >= 0)
+			{
+				physicsLocal.data[3] = local.data[3];
+				physicsLocal.data[7] = local.data[7];
+				physicsLocal.data[11] = local.data[11];
 			}
 
 			m_globalPose[nodeIndex] = parentIndex >= 0 ? m_globalPose[parent] * physicsLocal : physicsLocal;
