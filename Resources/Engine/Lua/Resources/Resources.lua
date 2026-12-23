@@ -70,6 +70,14 @@ function Resources.CreateTexture(path, width, height, options) end
 ---@return any
 function Resources.GetScript(path) end
 
+--- Returns the bytes of a file of the project's assets, or of the engine's with ":" in front, as a string: a table of
+--- values in JSON (Json.Decode), a list, a text to show. Returns nil and why on failure: a file that is not there, or a
+--- path outside of the assets folders. The file is read at each call: keep what is needed again
+---@param path string
+---@return string|nil text
+---@return string|nil error
+function Resources.GetText(path) end
+
 --- Loads (if not already loaded) and returns the value returned by the script at the path, as Resources.GetScript
 --- does, but raises an error that says why when the script cannot be loaded. The path is relative to the project's
 --- assets, or to the engine's with ":" in front ("Scripts/Core/Signal", ":Libraries/UI/Init.lua"); ".lua" may be

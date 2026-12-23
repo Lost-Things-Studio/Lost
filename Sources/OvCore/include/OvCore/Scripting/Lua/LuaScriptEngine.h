@@ -103,6 +103,14 @@ namespace OvCore::Scripting
 		sol::object RequireScript(const std::string& p_path);
 
 		/**
+		* Reads an asset as text: a file of the project's assets, or of the engine's with ":" in front. Nothing outside
+		* the assets folders is read. Returns nothing on failure, and says why
+		* @param p_path
+		* @param p_error
+		*/
+		std::optional<std::string> ReadText(const std::string& p_path, std::string& p_error) const;
+
+		/**
 		* The global events a script can listen to, outside any Behaviour
 		*/
 		enum class EFrameEvent
@@ -129,6 +137,7 @@ namespace OvCore::Scripting
 		bool RemoveFrameCallback(uint64_t p_id);
 
 	private:
+		std::optional<std::filesystem::path> ResolveAsset(const std::string& p_path) const;
 		sol::object LoadModule(const std::string& p_path, std::string& p_error);
 	};
 }

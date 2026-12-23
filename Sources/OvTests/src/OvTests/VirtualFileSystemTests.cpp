@@ -276,7 +276,8 @@ TEST_SUITE("Virtual filesystem")
 			{ "Settings/Actions.json", R"({ "actions": [ { "name": "Jump", "inputs": ["SPACE"] } ] })" },
 			{ "Translations/en.json", R"({ "name": "English", "strings": { "menu.play": "Play" } })" },
 			{ "Translations/fr.json", R"({ "name": "Français", "strings": { "menu.play": "Jouer" } })" },
-			{ "Terrain/Height.png", ReadDiskFile(png) }
+			{ "Terrain/Height.png", ReadDiskFile(png) },
+			{ "Data/Weights.json", R"({ "rifle": 3.4 })" }
 		}));
 
 		// require, from the package, and an error that names the script's path
@@ -293,6 +294,27 @@ TEST_SUITE("Virtual filesystem")
 		CHECK(logs.Contains(ELogLevel::LOG_ERROR, "Scripts/Broken.lua:1: boom"));
 		CHECK_FALSE(engine.GetScript("Scripts/Missing.lua").valid());
 		CHECK(logs.Contains(ELogLevel::LOG_ERROR, "'Scripts/Missing.lua' not found"));
+
+		// A text, from the package, from the disk, and from the engine's resources
+		std::string textError;
+		CHECK(engine.ReadText("Data/Weights.json", textError) == R"({ "rifle": 3.4 })");
+		folder.WriteFile("Game/Assets/Data/Note.txt", "two\r\nlines\n");
+		CHECK(engine.ReadText("Data/Note.txt", textError) == "two\r\nlines\n");
+		const auto engineText = engine.ReadText(":Libraries/Std/Init.lua", textError);
+		REQUIRE(engineText.has_value());
+		CHECK(engineText->find("return") != std::string::npos);
+		CHECK(textError.empty());
+
+		// Nothing outside of the assets folders, and a failure that names the path as the script gave it
+		folder.WriteFile("Game/Secret.txt", "secret");
+		CHECK_FALSE(engine.ReadText("../Secret.txt", textError).has_value());
+		CHECK(textError == "'../Secret.txt' is outside of the assets folders");
+		CHECK_FALSE(engine.ReadText("Data/../../Secret.txt", textError).has_value());
+		CHECK(textError == "'Data/../../Secret.txt' is outside of the assets folders");
+		CHECK_FALSE(engine.ReadText("Data/Missing.json", textError).has_value());
+		CHECK(textError == "'Data/Missing.json' not found");
+		CHECK_FALSE(engine.ReadText("Data", textError).has_value());
+		CHECK(textError == "'Data' not found");
 
 		// The project's input actions and translations
 		const auto projectFile = folder.WriteFile("Game/Game.loproject", "input_actions=Settings/Actions.json\ntranslations=Translations\n");

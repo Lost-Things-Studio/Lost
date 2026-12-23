@@ -432,6 +432,22 @@ namespace
 	}
 
 	/**
+	* The text, or nil and why: a file of the project's assets, or of the engine's with ":" in front
+	*/
+	Results GetTextAsset(sol::this_state p_state, const std::string& p_path)
+	{
+		std::string error;
+		const auto text = OVSERVICE(OvCore::Scripting::ScriptEngine).ReadText(p_path, error);
+
+		if (!text.has_value())
+		{
+			return { sol::make_object(p_state, sol::lua_nil), sol::make_object(p_state, error) };
+		}
+
+		return { sol::make_object(p_state, *text), sol::make_object(p_state, sol::lua_nil) };
+	}
+
+	/**
 	* Texture(), or nil and why: a texture of black and opaque pixels registered under the path, which needs no file,
 	* its pixels written by Texture:SetPixels; or the texture made there before, made again at the new size
 	*/
@@ -1138,6 +1154,7 @@ void BindLuaGlobal(sol::state& p_luaState)
 		"GetMaterial", [](const std::string& p_resPath) { return OVSERVICE(MaterialManager).GetResource(p_resPath); },
 		"GetSound", [](const std::string& p_resPath) { return OVSERVICE(SoundManager).GetResource(p_resPath); },
 		"GetScript", [](const std::string& p_resPath) { return OVSERVICE(ScriptEngine).GetScript(p_resPath); },
+		"GetText", &GetTextAsset,
 		"CreateModel", &CreateModel,
 		"CreateTexture", &CreateTexture
 	);

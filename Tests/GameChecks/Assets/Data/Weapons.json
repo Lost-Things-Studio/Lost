@@ -1,0 +1,6 @@
+{
+	"weapons": [
+		{ "name": "Rifle", "mass": 3.4, "rounds": 30 },
+		{ "name": "Pistol", "mass": 0.9, "rounds": 17 }
+	]
+}

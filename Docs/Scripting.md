@@ -14,6 +14,13 @@
     loading because the dependency is circular) makes `require` raise an error that says why, where it was called,
     and `Resources.GetScript` log that error and return `nil`. Neither caches a failure: a circular dependency is
     loaded lazily, and its outcome remembered.
+- A file of values rather than code (JSON, a list, a text) is read with `Resources.GetText(path)`, under the same path
+  rules: it returns the file's bytes as a string, or `nil` and why. It is not cached: decode it once and keep the
+  result.
+
+  ```lua
+  local tWeapons = Json.Decode(assert(Resources.GetText("Data/Weapons.json")))
+  ```
 - Modules outlive a scene change: `Scenes.Load(path)` replaces the actors at the next frame and keeps the Lua state, so
   what a module holds carries into the next scene. A registry of actors must drop the entries it can no longer reach
   (`IsAlive`). The editor rebuilds the state when play starts and stops.
