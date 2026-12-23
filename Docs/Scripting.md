@@ -174,5 +174,6 @@ binding.
   the scale back to 1. `Time.GetGameTime()` is the scaled clock, also `ubo_GameTime` in the shaders.
 - Never assume a short frame: on a slow machine a frame can last the whole ceiling. A watchdog counting seconds
   allows for one frame's length.
-- `Application.Quit()` closes a built game once the frame is over and leaves play mode in the editor.
+- `Application.Quit()` closes a built game once the frame is over and leaves play mode in the editor. Called while the
+  first scene starts, it closes the game before its first frame.
 - `Application.GetEngineVersion()` returns the engine's version, so that a project can check the one it was made for.
