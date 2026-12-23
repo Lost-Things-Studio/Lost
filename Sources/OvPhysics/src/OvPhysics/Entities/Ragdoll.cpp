@@ -138,26 +138,45 @@ namespace
 	}
 
 	/**
-	* The joint between a part and its parent, at the part's origin: the part twists about its own capsule's axis and
-	* swings within a cone around it, starting from the pose the ragdoll is created in
+	* The axis a part swings about, across its capsule: the one asked for, squared with the capsule, or any
 	*/
-	JPH::Ref<JPH::SwingTwistConstraintSettings> CreatePartConstraint(const OvPhysics::Settings::RagdollPartSettings& p_part)
+	JPH::Vec3 GetSwingAxis(const OvPhysics::Settings::RagdollPartSettings& p_part, JPH::Vec3Arg p_twist)
+	{
+		const JPH::Vec3 asked = p_part.swingAxis ? Conversion::ToJoltVector3(*p_part.swingAxis) : JPH::Vec3::sZero();
+		const JPH::Vec3 across = asked - p_twist * asked.Dot(p_twist);
+
+		return across.Length() > kMinimumAxisLength ? across.Normalized() : p_twist.GetNormalizedPerpendicular();
+	}
+
+	/**
+	* The joint between a part and its parent, at the part's origin: the part twists about its own capsule's axis and
+	* swings within a cone around it, from the middle of its range or, without one, the pose the ragdoll is created in
+	*/
+	JPH::Ref<JPH::SwingTwistConstraintSettings> CreatePartConstraint(const OvPhysics::Settings::RagdollPartSettings& p_part, const OvPhysics::Settings::RagdollPartSettings& p_parent)
 	{
 		const JPH::Vec3 axis = Conversion::ToJoltVector3(p_part.capsuleEnd - p_part.capsuleStart);
 		const JPH::Vec3 localTwist = axis.Length() > kMinimumAxisLength ? axis.Normalized() : JPH::Vec3::sAxisY();
-		const JPH::Vec3 twist = Conversion::ToJoltQuaternion(p_part.rotation) * localTwist;
-		const JPH::Vec3 plane = twist.GetNormalizedPerpendicular();
+		const JPH::Vec3 localPlane = GetSwingAxis(p_part, localTwist);
+		const JPH::Quat rotation = Conversion::ToJoltQuaternion(p_part.rotation);
+		const JPH::Quat middle = p_part.restRotation ?
+			(Conversion::ToJoltQuaternion(p_parent.rotation) * Conversion::ToJoltQuaternion(*p_part.restRotation)).Normalized() :
+			rotation;
 		const JPH::RVec3 position = Conversion::ToJoltVector3(p_part.position);
 		const float swing = std::clamp(p_part.swingLimit, 0.0f, std::numbers::pi_v<float>);
+		const float across = p_part.swingAxis ? std::clamp(p_part.swingAcrossLimit, 0.0f, std::numbers::pi_v<float>) : swing;
 		const float twistLimit = std::clamp(p_part.twistLimit, 0.0f, std::numbers::pi_v<float>);
 
 		JPH::Ref<JPH::SwingTwistConstraintSettings> settings = new JPH::SwingTwistConstraintSettings();
 		settings->mSpace = JPH::EConstraintSpace::WorldSpace;
 		settings->mPosition1 = settings->mPosition2 = position;
-		settings->mTwistAxis1 = settings->mTwistAxis2 = twist;
-		settings->mPlaneAxis1 = settings->mPlaneAxis2 = plane;
+		settings->mTwistAxis1 = middle * localTwist;
+		settings->mPlaneAxis1 = middle * localPlane;
+		settings->mTwistAxis2 = rotation * localTwist;
+		settings->mPlaneAxis2 = rotation * localPlane;
+
+		// Jolt names a swing by the axis it leans towards: the one about the plane's axis goes towards the normal's
 		settings->mNormalHalfConeAngle = swing;
-		settings->mPlaneHalfConeAngle = swing;
+		settings->mPlaneHalfConeAngle = across;
 		settings->mTwistMinAngle = -twistLimit;
 		settings->mTwistMaxAngle = twistLimit;
 		return settings;
@@ -494,7 +513,7 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 
 		if (part.parent >= 0)
 		{
-			body.mToParent = CreatePartConstraint(part);
+			body.mToParent = CreatePartConstraint(part, p_parts[part.parent]);
 		}
 
 		jointMatrices[index] = JPH::Mat44::sRotationTranslation(body.mRotation, body.mPosition);

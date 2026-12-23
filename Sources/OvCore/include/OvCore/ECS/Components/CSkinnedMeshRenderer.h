@@ -59,6 +59,14 @@ namespace OvCore::ECS::Components
 			float mass = 1.0f;
 			float swing = 30.0f; // Degrees the part may swing away from its parent
 			float twist = 15.0f; // Degrees it may twist about its own axis, either way
+
+			// The rotation of its bone over the part it hangs from in the middle of its range, the one it starts in if none
+			std::optional<OvMaths::FQuaternion> rest;
+
+			// The axis it swings about, in its bone's space, across its capsule, and the degrees it swings about the one
+			// across that one: without an axis, it swings as far all around
+			std::optional<OvMaths::FVector3> swingAxis;
+			float swingAcross = 0.0f;
 		};
 
 		/**

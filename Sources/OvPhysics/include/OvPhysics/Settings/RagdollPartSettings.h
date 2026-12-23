@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include <OvMaths/FQuaternion.h>
 #include <OvMaths/FVector3.h>
@@ -35,5 +36,15 @@ namespace OvPhysics::Settings
 		/* Radians the part may swing away from its parent, and twist about its own axis either way */
 		float swingLimit = 0.5f;
 		float twistLimit = 0.3f;
+
+		/* The rotation over its parent the limits stand around, the middle of its range: the one it is created in if none */
+		std::optional<OvMaths::FQuaternion> restRotation;
+
+		/*
+		* An axis in the body's own space, across the capsule. The part swings about it as far as swingLimit, and about the
+		* one across it as far as swingAcrossLimit: a knee, an elbow. Without one, swingLimit holds all around
+		*/
+		std::optional<OvMaths::FVector3> swingAxis;
+		float swingAcrossLimit = 0.0f;
 	};
 }

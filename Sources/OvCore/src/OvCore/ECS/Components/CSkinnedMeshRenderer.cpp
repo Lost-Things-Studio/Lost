@@ -40,6 +40,9 @@ namespace
 {
 	constexpr float kMinimumLayerWeight = 0.0001f;
 
+	// The sine of the angle under which a ragdoll part's swing axis is taken to go along its capsule
+	constexpr float kLeastSwingAxis = 0.01f;
+
 	// The inspector reports a layer as a status/details pair, so both cells resolve this once
 	enum class ELayerDiagnostic
 	{
@@ -1255,6 +1258,21 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 		partSettings.mass = part->mass;
 		partSettings.swingLimit = part->swing * std::numbers::pi_v<float> / 180.0f;
 		partSettings.twistLimit = part->twist * std::numbers::pi_v<float> / 180.0f;
+		partSettings.restRotation = part->rest;
+		partSettings.swingAxis = part->swingAxis;
+		partSettings.swingAcrossLimit = part->swingAcross * std::numbers::pi_v<float> / 180.0f;
+
+		if (part->rest && !(OvMaths::FQuaternion::Length(*part->rest) > 0.0f))
+		{
+			OVLOG_WARNING("Ragdoll: the rest of the bone \"" + part->bone + "\" is no rotation");
+			return false;
+		}
+
+		if (part->swingAxis && !(OvMaths::FVector3::Length(OvMaths::FVector3::Cross(OvMaths::FVector3::Normalize(*part->swingAxis), OvMaths::FVector3::Normalize(partSettings.capsuleEnd))) > kLeastSwingAxis))
+		{
+			OVLOG_WARNING("Ragdoll: the swing axis of the bone \"" + part->bone + "\" is not across its capsule");
+			return false;
+		}
 
 		settings.push_back(partSettings);
 		scales.push_back(scale);

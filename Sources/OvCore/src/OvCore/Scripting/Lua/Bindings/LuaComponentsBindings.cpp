@@ -839,6 +839,31 @@ void BindLuaComponents(sol::state& p_luaState)
 				part.mass = entry->get_or("Mass", part.mass);
 				part.swing = entry->get_or("Swing", part.swing);
 				part.twist = entry->get_or("Twist", part.twist);
+
+				const auto read = [&entry](const char* p_field, const char* p_type, auto& p_value)
+				{
+					using Value = std::decay_t<decltype(*p_value)>;
+					const sol::object value = (*entry)[p_field];
+
+					if (value.get_type() == sol::type::lua_nil)
+					{
+						return;
+					}
+
+					// Lua would take a string of digits for a number
+					if (!value.is<Value>() || (std::is_same_v<Value, float> && value.get_type() != sol::type::number))
+					{
+						throw sol::error(std::format("SkinnedMeshRenderer:StartRagdoll: a part's '{}' must be a {}", p_field, p_type));
+					}
+
+					p_value = value.as<Value>();
+				};
+
+				std::optional<float> swingAcross;
+				read("Rest", "Quaternion", part.rest);
+				read("SwingAxis", "Vector3", part.swingAxis);
+				read("SwingAcross", "number", swingAcross);
+				part.swingAcross = swingAcross.value_or(part.swingAcross);
 				parts.push_back(std::move(part));
 			}
 

@@ -177,6 +177,12 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   their parent. A driven ragdoll is the exception: see below.
 - A part's `Radius` and `Length` are in metres in the world, whatever the scale of the actor and its bones: a smaller
   character passes smaller values.
+- **The range of a joint**: a part swings away from the middle of its range by `Swing` degrees at most, and twists about
+  its capsule by `Twist` either way. The middle is the pose the ragdoll starts in, or the part's `Rest`: the rotation of
+  its bone over that of the part it hangs from. With a `SwingAxis`, a vector in the bone's space, across the capsule,
+  `Swing` is about that axis alone and `SwingAcross` (0 by default) about the one across it. A knee that goes from
+  straight to 140 degrees has the rotation of 70 degrees as its `Rest`, the axis it bends about as its `SwingAxis`,
+  `Swing = 70` and a few degrees across. A part thrown past the end of its range comes back at the next step.
 - A ragdoll collides with the kinematic body of its own character, which still stands where the character fell: turn
   that body off, or make it a trigger, before starting the ragdoll.
 
@@ -221,9 +227,9 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   at any frame rate, and the drawn body stays with its animation. While it drives a ragdoll, the pose is worked out at
   every frame, whatever the renderer's pose evaluation rate: a frame left out would send the last pose again, as if
   the animation had stopped.
-- **The joint limits** stand around the pose the ragdoll starts in, as for a passive one. A motion that would take a
-  joint past its limit, measured from there, cannot be followed: limits for a driven ragdoll allow both ends of the
-  motions it plays, from wherever it starts (a walk twists the chest over the pelvis both ways).
+- **The joint limits** stand around the pose the ragdoll starts in or each part's `Rest`, as for a passive one. A motion
+  that would take a joint past its limit cannot be followed: limits for a driven ragdoll allow both ends of the motions
+  it plays, from wherever it starts (a walk twists the chest over the pelvis both ways).
 - **In a character**: a driven ragdoll inside its own character controller would push it and be pushed by it, as by
   the character's kinematic body. Set `physics_ragdoll_ignores_dynamic_bodies=true`, so that the ragdolls and the
   characters go through each other.

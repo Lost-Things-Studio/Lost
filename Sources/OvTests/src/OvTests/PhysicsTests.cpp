@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -621,7 +622,10 @@ namespace
 	{
 		std::unique_ptr<OvPhysics::Entities::Ragdoll> ragdoll;
 
-		Puppet()
+		/**
+		* @param p_range (what changes the joint's range, if anything)
+		*/
+		explicit Puppet(const std::function<void(OvPhysics::Settings::RagdollPartSettings&)>& p_range = nullptr)
 		{
 			OvPhysics::Settings::RagdollPartSettings root;
 			root.position = { 0.0f, 10.0f, 0.0f };
@@ -635,6 +639,11 @@ namespace
 			upper.radius = 0.06f;
 			upper.swingLimit = std::numbers::pi_v<float> / 3.0f;
 			upper.twistLimit = std::numbers::pi_v<float> / 6.0f;
+
+			if (p_range)
+			{
+				p_range(upper);
+			}
 
 			ragdoll = engine.CreateRagdoll({ root, upper }, FVector3::Zero);
 		}
@@ -655,10 +664,27 @@ namespace
 		}
 	};
 
+	FQuaternion AboutX(float p_degrees)
+	{
+		const float half = p_degrees * std::numbers::pi_v<float> / 360.0f;
+		return { std::sin(half), 0.0f, 0.0f, std::cos(half) };
+	}
+
 	FQuaternion AboutZ(float p_degrees)
 	{
 		const float half = p_degrees * std::numbers::pi_v<float> / 360.0f;
 		return { 0.0f, 0.0f, std::sin(half), std::cos(half) };
+	}
+
+	/**
+	* The range of a knee: from straight, where the puppet stands, to 140 degrees about X, and next to nothing to the sides
+	*/
+	void BendAsKnee(OvPhysics::Settings::RagdollPartSettings& p_part)
+	{
+		p_part.restRotation = AboutX(70.0f);
+		p_part.swingAxis = FVector3{ 1.0f, 0.0f, 0.0f };
+		p_part.swingLimit = 70.0f * std::numbers::pi_v<float> / 180.0f;
+		p_part.swingAcrossLimit = 3.0f * std::numbers::pi_v<float> / 180.0f;
 	}
 
 	bool IsFinite(const FVector3& p_vector)
@@ -790,6 +816,101 @@ TEST_SUITE("Driven ragdolls")
 		CAPTURE(aloneLeft);
 		CHECK(loaded < 0.5f * alone);
 		CHECK(loadedLeft < 1.0f);
+	}
+
+	TEST_CASE("a joint with a range bends about its axis, from one end of the range to the other, and no further")
+	{
+		constexpr float kDegrees = std::numbers::pi_v<float> / 180.0f;
+
+		struct Reach
+		{
+			float bent = 0.0f;
+			float back = 0.0f;
+			float aside = 0.0f;
+			float left = 0.0f;
+		};
+
+		// How far a knee's limp upper part goes each way as an impulse throws it, and where it is left, in degrees from
+		// the root
+		const auto Throw = [](const FVector3& p_impulse)
+		{
+			Puppet puppet(BendAsKnee);
+			REQUIRE(puppet.ragdoll);
+			puppet.ragdoll->SetDriven(true);
+			puppet.ragdoll->SetPartStrength(1, 0.0f);
+			puppet.ragdoll->AddImpulse(1, p_impulse);
+			Reach reach;
+
+			for (int step = 0; step < 120; ++step)
+			{
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+
+				const FVector3 up = FQuaternion::Inverse(puppet.ragdoll->GetPartRotation(0)) * puppet.ragdoll->GetPartRotation(1) * FVector3::Up;
+				const float bend = std::atan2(up.z, up.y) / kDegrees;
+				reach.left = bend;
+				reach.bent = std::max(reach.bent, bend);
+				reach.back = std::min(reach.back, bend);
+				reach.aside = std::max(reach.aside, std::abs(std::asin(std::clamp(up.x, -1.0f, 1.0f)) / kDegrees));
+			}
+
+			return reach;
+		};
+
+		const Reach forward = Throw({ 0.0f, 0.0f, 8.0f });
+		CAPTURE(forward.bent);
+		CAPTURE(forward.back);
+
+		// It hangs from the end of its range. A joint past its limit is brought back at the next step
+		CHECK(forward.left == doctest::Approx(140.0f).epsilon(0.01));
+		CHECK(forward.bent < 150.0f);
+		CHECK(forward.back > -3.0f);
+
+		const Reach backward = Throw({ 0.0f, 0.0f, -8.0f });
+		CAPTURE(backward.back);
+		CHECK(backward.back > -5.0f);
+
+		const Reach sideways = Throw({ 8.0f, 0.0f, 0.0f });
+		CAPTURE(sideways.aside);
+		CHECK(sideways.aside < 8.0f);
+
+		// Without a range, the same throw takes it to the end of its cone, whichever way
+		Puppet free;
+		REQUIRE(free.ragdoll);
+		free.ragdoll->SetDriven(true);
+		free.ragdoll->SetPartStrength(1, 0.0f);
+		free.ragdoll->AddImpulse(1, { 8.0f, 0.0f, 0.0f });
+		free.Step(0.5f);
+		CHECK(free.JointError(FQuaternion::Identity) > 40.0f);
+	}
+
+	TEST_CASE("a driven joint reaches the targets in its range, and stops at its end for those out of it")
+	{
+		Puppet puppet(BendAsKnee);
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+
+		// The target is given at every step: between two, it goes on at the speed it had
+		const auto Bend = [&](float p_degrees)
+		{
+			for (int step = 0; step < 90; ++step)
+			{
+				puppet.ragdoll->SetPartTarget(1, AboutX(p_degrees));
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+			}
+		};
+
+		for (const float bend : { 20.0f, 70.0f, 120.0f, 0.0f })
+		{
+			CAPTURE(bend);
+			Bend(bend);
+			CHECK(puppet.JointError(AboutX(bend)) < 3.0f);
+		}
+
+		// Asked to bend backwards, it stays straight
+		Bend(-40.0f);
+		CHECK(puppet.JointError(FQuaternion::Identity) < 3.0f);
 	}
 
 	TEST_CASE("a root let go falls with the ragdoll, and is pulled back once held again")

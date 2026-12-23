@@ -407,6 +407,11 @@ Lost's first version: Overload 1.9 and the changes below.
   of a driven ragdoll for the parts below its own too, up to that many times its own part's inertia, for a running body
   to keep to its pose. 1 by default, as before. In C++, `Ragdoll::SetJointLoad`. The Lua API is now 1.38.
   See [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
+- **Joints that bend as real ones do**: a part given to `SkinnedMeshRenderer:StartRagdoll` may have a `Rest`, the middle
+  of its joint's range, and a `SwingAxis` with a `SwingAcross`, for a knee or an elbow to bend about one axis and one way.
+  Without them, the limits stand all around the pose the ragdoll starts in, as before. In C++,
+  `RagdollPartSettings::restRotation`, `swingAxis` and `swingAcrossLimit`. The Lua API is now 1.39. See
+  [Docs/Physics.md](Docs/Physics.md#ragdolls).
 
 ### Changed
 

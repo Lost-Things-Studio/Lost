@@ -257,7 +257,10 @@ function SkinnedMeshRenderer:SetBoneLocalRotation(boneIndex, rotation) end
 function SkinnedMeshRenderer:SetBoneLocalScale(boneIndex, scale) end
 
 --- One part of a ragdoll: the bone it moves, and a capsule from it to the bone To, or, without To, running Length
---- metres on from the bone's parent. Swing and Twist are degrees
+--- metres on from the bone's parent. Swing and Twist are the degrees it may turn away from the middle of its range, Rest:
+--- the rotation of its bone over that of the part it hangs from, by default the one it starts in. With a SwingAxis, in
+--- the bone's space and across the capsule, Swing is about that axis alone, and SwingAcross, 0 by default, about the one
+--- across it: a knee bends about one axis
 ---@class RagdollPart
 ---@field Bone string
 ---@field To string|nil
@@ -266,6 +269,9 @@ function SkinnedMeshRenderer:SetBoneLocalScale(boneIndex, scale) end
 ---@field Mass number|nil
 ---@field Swing number|nil
 ---@field Twist number|nil
+---@field Rest Quaternion|nil
+---@field SwingAxis Vector3|nil
+---@field SwingAcross number|nil
 
 --- How a ragdoll is driven towards the pose the animation asks: Driven (false by default), Strength, every joint's from
 --- 0 (limp) to 1 (stiff), and RootStrength, the root's pull towards where the animation has it, from 0 (free) to 1
