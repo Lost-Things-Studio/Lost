@@ -172,6 +172,12 @@ OvCore::ECS::Components::CTwoBoneIK::Chain OvCore::ECS::Components::CTwoBoneIK::
 	p_chain.settings.softness = unit(p_chain.settings.softness, 0.5f);
 	p_chain.fadeTime = std::isfinite(p_chain.fadeTime) ? std::max(p_chain.fadeTime, 0.0f) : 0.0f;
 
+	if (p_chain.hingeAxis)
+	{
+		const float length = FVector3::Length(*p_chain.hingeAxis);
+		p_chain.hingeAxis = std::isfinite(length) && length > 0.000001f ? std::optional{ *p_chain.hingeAxis / length } : std::nullopt;
+	}
+
 	if (FQuaternion::Length(p_chain.rotationOffset) < 0.000001f)
 	{
 		p_chain.rotationOffset = FQuaternion::Identity;
@@ -573,6 +579,7 @@ void OvCore::ECS::Components::CTwoBoneIK::SolveChain(
 	input.targetRotation = p_runtime.lastGoalRotation;
 	input.hintPosition = p_runtime.lastHint;
 	input.fallbackAxis = p_runtime.bendAxis;
+	input.hingeAxis = p_chain.hingeAxis;
 
 	Animation::TwoBoneIKSettings settings = p_chain.settings;
 	settings.weight = status.currentWeight;
@@ -650,6 +657,11 @@ void OvCore::ECS::Components::CTwoBoneIK::OnSerialize(tinyxml2::XMLDocument& p_d
 		{
 			Serializer::SerializeVec3(p_doc, chainNode, "hint_position", *chain.hintPosition);
 		}
+
+		if (chain.hingeAxis)
+		{
+			Serializer::SerializeVec3(p_doc, chainNode, "hinge_axis", *chain.hingeAxis);
+		}
 	}
 }
 
@@ -706,6 +718,13 @@ void OvCore::ECS::Components::CTwoBoneIK::OnDeserialize(tinyxml2::XMLDocument& p
 			FVector3 position;
 			Serializer::DeserializeVec3(p_doc, chainNode, "hint_position", position);
 			chain.hintPosition = position;
+		}
+
+		if (chainNode->FirstChildElement("hinge_axis"))
+		{
+			FVector3 axis;
+			Serializer::DeserializeVec3(p_doc, chainNode, "hinge_axis", axis);
+			chain.hingeAxis = axis;
 		}
 
 		// A name read twice keeps the first chain
@@ -797,6 +816,12 @@ void OvCore::ECS::Components::CTwoBoneIK::BuildWidgets(OvUI::Internal::WidgetCon
 		GUIDrawer::DrawActor(columns, "Hint",
 			[this, i] { return i < m_chains.size() ? m_chains[i].hintGUID : uint64_t{ 0 }; },
 			[edit](uint64_t p_guid) { edit([&](Chain& p_chain) { p_chain.hintGUID = p_guid; p_chain.hintPosition.reset(); }); });
+
+		// Zero for none: the chain then bends as the animation does
+		GUIDrawer::DrawVec3(columns, "Hinge Axis",
+			[this, i] { return i < m_chains.size() ? m_chains[i].hingeAxis.value_or(FVector3{}) : FVector3{}; },
+			[edit](FVector3 p_value) { edit([&](Chain& p_chain) { p_chain.hingeAxis = p_value; }); },
+			0.05f);
 
 		number("Weight", &Animation::TwoBoneIKSettings::weight, 1.0f);
 		number("Position Weight", &Animation::TwoBoneIKSettings::positionWeight, 1.0f);

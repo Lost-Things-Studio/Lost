@@ -73,6 +73,23 @@ namespace
 		return input;
 	}
 
+	// A leg from the hip down, nearly straight, whose knee turns about X, a positive turn taking the foot back. Its shin
+	// is a little off the plane the knee bends in, as a pose the physics gave it is
+	TwoBoneIKInput Leg(float p_aside = 0.01f)
+	{
+		TwoBoneIKInput input;
+		input.rootPosition = { 0.1f, 0.9f, 0.0f };
+		input.midPosition = { 0.1f, 0.45f, 0.0f };
+		input.tipPosition = { 0.1f + p_aside, 0.0f, -0.001f };
+		input.rootRotation = FQuaternion::Identity;
+		input.midRotation = FQuaternion::Identity;
+		input.tipRotation = FQuaternion::Identity;
+		input.targetPosition = { 0.1f, 0.2f, 0.1f };
+		input.hintPosition = FVector3{ 0.1f, 0.5f, 1.0f };
+		input.hingeAxis = FVector3{ 1.0f, 0.0f, 0.0f };
+		return input;
+	}
+
 	// The joints' positions must follow the bones' rotations: each bone's offset turns as its bone turned
 	void CheckRigid(const TwoBoneIKInput& p_input, const TwoBoneIKResult& p_result)
 	{
@@ -256,6 +273,113 @@ TEST_SUITE("Two-bone IK")
 		CHECK(std::abs(fallback.midPosition.z) < 1e-4f);
 		CHECK(std::abs(fallback.midPosition.x) > 0.1f);
 		CHECK(std::abs(FVector3::Dot(fallback.bendAxis, { 0.0f, 0.0f, 1.0f })) > 0.999f);
+	}
+
+	TEST_CASE("a mid with a hinge turns about it alone, whatever the plane of the pose")
+	{
+		for (const float aside : { -0.05f, -0.01f, 0.0f, 0.01f, 0.05f })
+		{
+			CAPTURE(aside);
+			const TwoBoneIKInput input = Leg(aside);
+			const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+
+			CHECK(result.state == ETwoBoneIKState::REACHED);
+			CHECK(Near(result.tipPosition, input.targetPosition, 1e-4f));
+			CheckRigid(input, result);
+
+			// The knee goes ahead, and all it did is to turn about its own X, the way that takes the foot back
+			const FQuaternion knee = FQuaternion::Normalize(FQuaternion::Inverse(result.rootRotation) * result.midRotation);
+			const FVector3 hinge = FVector3::Normalize({ knee.x, knee.y, knee.z }) * (knee.w < 0.0f ? -1.0f : 1.0f);
+			CHECK(result.midPosition.z > 0.1f);
+			CHECK(hinge.x > 0.99f);
+
+			// The thigh does not twist: its own X still points aside
+			CHECK((result.rootRotation * FVector3{ 1.0f, 0.0f, 0.0f }).x > 0.98f);
+		}
+
+		// A hinge that is not quite square to the shin counts for the part of it that is: the foot still gets there
+		TwoBoneIKInput slanted = Leg(0.01f);
+		slanted.hingeAxis = FVector3{ 1.0f, 0.4f, 0.0f };
+		CHECK(Near(TwoBoneIKSolver::Solve(slanted, {}).tipPosition, slanted.targetPosition, 1e-4f));
+
+		// Without the hinge, a shin that is off by a hair takes the thigh round with it
+		TwoBoneIKInput plain = Leg(0.01f);
+		plain.hingeAxis.reset();
+		CHECK((TwoBoneIKSolver::Solve(plain, {}).rootRotation * FVector3{ 1.0f, 0.0f, 0.0f }).x < 0.5f);
+	}
+
+	TEST_CASE("a hinge bends one way, from a pose bent the other way too")
+	{
+		TwoBoneIKInput input = Leg(0.0f);
+		input.tipPosition = { 0.1f, 0.05f, 0.2f };
+		input.hintPosition.reset();
+		const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+
+		CHECK(result.state == ETwoBoneIKState::REACHED);
+		CHECK(Near(result.tipPosition, input.targetPosition, 1e-4f));
+		CHECK(FVector3::Cross(result.midPosition - input.rootPosition, result.tipPosition - result.midPosition).x > 0.01f);
+
+		// A hinge the other way round bends it the other way
+		input.hingeAxis = FVector3{ -1.0f, 0.0f, 0.0f };
+		const TwoBoneIKResult back = TwoBoneIKSolver::Solve(input, {});
+		CHECK(back.state == ETwoBoneIKState::REACHED);
+		CHECK(FVector3::Cross(back.midPosition - input.rootPosition, back.tipPosition - back.midPosition).x < -0.01f);
+	}
+
+	TEST_CASE("the hint turns the hinge, on either side, and a chain that straightens keeps its turn")
+	{
+		TwoBoneIKInput input = Leg();
+		for (const float side : { -1.0f, 1.0f })
+		{
+			CAPTURE(side);
+			input.targetPosition = { 0.1f, 0.2f, 0.0f };
+			input.hintPosition = FVector3{ 0.1f + side, 0.5f, 0.0f };
+			const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+			CHECK((result.midPosition.x - 0.1f) * side > 0.1f);
+			CHECK(std::abs(result.midPosition.z) < 0.01f);
+		}
+
+		// Out to its full length and past it: the thigh never turns by more than the step asks
+		input.hintPosition = FVector3{ 0.6f, 0.5f, 0.5f };
+		std::optional<FQuaternion> previous;
+		for (int i = 0; i <= 200; ++i)
+		{
+			input.targetPosition = { 0.1f, 0.2f - 0.002f * static_cast<float>(i), 0.0f };
+			const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+			CHECK(FVector3::Dot(result.bendAxis, FVector3::Normalize({ 1.0f, 0.0f, -1.0f })) > 0.99f);
+			if (previous)
+			{
+				CHECK(Angle(*previous, result.rootRotation) < 0.1f);
+			}
+			previous = result.rootRotation;
+		}
+	}
+
+	TEST_CASE("a hinge that could not bend the chain is left out")
+	{
+		TwoBoneIKInput plain = Leg();
+		plain.hingeAxis.reset();
+		const TwoBoneIKResult without = TwoBoneIKSolver::Solve(plain, {});
+
+		// None, one along the shin, and one along the thigh of a bent leg
+		for (const FVector3& hinge : { FVector3{ 0.0f, 0.0f, 0.0f }, FVector3{ 0.0f, 1.0f, 0.0f } })
+		{
+			TwoBoneIKInput input = Leg();
+			input.hingeAxis = hinge;
+			const TwoBoneIKResult result = TwoBoneIKSolver::Solve(input, {});
+			CHECK(result.state == ETwoBoneIKState::REACHED);
+			CHECK(SameRotation(result.rootRotation, without.rootRotation));
+			CHECK(SameRotation(result.midRotation, without.midRotation));
+		}
+
+		TwoBoneIKInput bent = Leg();
+		bent.tipPosition = { 0.1f, 0.45f, -0.45f };
+		bent.hingeAxis = FVector3{ 0.0f, 1.0f, 0.0f };
+		CHECK(TwoBoneIKSolver::Solve(bent, {}).state == ETwoBoneIKState::REACHED);
+
+		TwoBoneIKInput broken = Leg();
+		broken.hingeAxis = FVector3{ std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f };
+		CHECK(TwoBoneIKSolver::Solve(broken, {}).state == ETwoBoneIKState::DEGENERATE);
 	}
 
 	TEST_CASE("the tip turns to the target's rotation by the rotation weight")

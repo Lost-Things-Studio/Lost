@@ -2237,9 +2237,17 @@ void BindLuaComponents(sol::state& p_luaState)
 				}
 				p_chain.enabled = value.as<bool>();
 			}
+			else if (name == "hingeAxis")
+			{
+				if (!value.is<OvMaths::FVector3>())
+				{
+					throw sol::error("TwoBoneIK: setting 'hingeAxis' must be a Vector3");
+				}
+				p_chain.hingeAxis = value.as<OvMaths::FVector3>();
+			}
 			else
 			{
-				throw sol::error("TwoBoneIK: unknown setting '" + name + "' (tip, mid, root, weight, positionWeight, rotationWeight, hintWeight, softness, fadeTime, enabled)");
+				throw sol::error("TwoBoneIK: unknown setting '" + name + "' (tip, mid, root, hingeAxis, weight, positionWeight, rotationWeight, hintWeight, softness, fadeTime, enabled)");
 			}
 		}
 
@@ -2296,6 +2304,7 @@ void BindLuaComponents(sol::state& p_luaState)
 			result["tip"] = chain.tip;
 			result["mid"] = chain.mid;
 			result["root"] = chain.root;
+			result["hingeAxis"] = chain.hingeAxis ? sol::make_object(lua, *chain.hingeAxis) : sol::make_object(lua, sol::lua_nil);
 			result["weight"] = chain.settings.weight;
 			result["positionWeight"] = chain.settings.positionWeight;
 			result["rotationWeight"] = chain.settings.rotationWeight;

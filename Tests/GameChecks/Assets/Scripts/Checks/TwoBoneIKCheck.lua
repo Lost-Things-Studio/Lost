@@ -3,7 +3,8 @@
 -- frame, as the body walks, moves and turns, with no frame of lag. A hint puts the right elbow on its side, either
 -- side; a point out of reach straightens the left arm towards it; a weight fades a chain out and back, and so does a
 -- target taken away; the hand takes its grip's rotation and offsets, or keeps its own; with a look at turning the spine
--- first, the hands still reach. Wrong settings, unknown bones, bones that make no chain, a target that is gone and an
+-- first, the hands still reach. A knee with a hinge, on a leg nearly straight that leans by a degree, turns about it
+-- alone and does not twist the thigh. Wrong settings, unknown bones, bones that make no chain, a target that is gone and an
 -- actor without a skinned mesh are named; a prefab's instances follow their own grips. Once removed, the arms are the
 -- animation's again. It also draws the rig from the front, for a screenshot (--frames 30 --screenshot)
 local Check = require("Scripts/Checks/Check")
@@ -174,6 +175,58 @@ local function StartMeasure()
 	t.nWorst, t.nWorstReported, t.bReached, t.nMeasured = 0, 0, true, 0
 end
 
+-- Sends the foot under the hip and a little ahead, as far as 98 % of the leg, the knee towards a point ahead of the body
+local function AimLeg()
+	local qBody = t.oActor:GetTransform():GetWorldRotation()
+	local vHip = WorldBone("thigh.l")
+	t.vFoot = vHip + Quaternion.RotatePoint(Vector3.new(0, -1, 0.2):Normalize(), qBody) * (0.98 * t.nLeg)
+	t.oIK:SetChainTargetPosition("Leg", t.vFoot)
+	t.oIK:SetChainHintPosition("Leg", vHip + Quaternion.RotatePoint(Vector3.new(0, -0.4, 2), qBody))
+end
+
+local function AboutAxis(vAxis, nDegrees)
+	local nHalf = math.rad(nDegrees) / 2
+	local v = vAxis:Normalize() * math.sin(nHalf)
+	return Quaternion.new(v.x, v.y, v.z, math.cos(nHalf))
+end
+
+-- Gives the left knee the hinge it bends about, read once the walk bends it well. From then on the knee is posed straight,
+-- but for a shin that leans aside by a degree: the plane of that pose is square to the one a knee bends in
+local function HingeKnee()
+	local function Position(sBone) return t.oTwin:GetBoneGlobalPosition(Bone(sBone)) end
+	local vThigh, vShin = Position("calf.l") - Position("thigh.l"), Position("foot.l") - Position("calf.l")
+	local vAxis = vThigh:Normalize():Cross(vShin:Normalize())
+
+	if vAxis:Length() > 0.5 then
+		local qThigh = t.oTwin:GetBoneGlobalRotation(Bone("thigh.l"))
+		local qKnee = LocalTurn(t.oTwin, "calf.l", "thigh.l")
+		local vInThigh = Quaternion.RotatePoint(vAxis:Normalize(), qThigh:Inverse())
+		local vAcross = Quaternion.RotatePoint(vAxis:Cross(vThigh), qThigh:Inverse())
+		local nBend = math.deg(math.asin(vAxis:Length()))
+		t.vHinge = Quaternion.RotatePoint(vInThigh, qKnee:Inverse())
+		t.qKnee = (AboutAxis(vAcross, 1) * AboutAxis(vInThigh, -nBend) * qKnee):Normalize()
+		t.nLeg = vThigh:Length() + vShin:Length()
+		t.oIK:SetChain("Leg", { tip = "foot.l", hingeAxis = t.vHinge })
+		StartMeasure()
+		t.nLeastHinge, t.nLeastAside = 1, 1
+		AimLeg()
+		nPhase, nWaited = 19, 0
+	end
+end
+
+-- What the knee did over the pose it was given, and which way its hinge points: aside, for a knee that goes ahead
+local function MeasureKnee()
+	local qTurn = (LocalTurn(t.oRenderer, "calf.l", "thigh.l") * t.qKnee:Inverse()):Normalize()
+	local vTurn = Vector3.new(qTurn.x, qTurn.y, qTurn.z)
+	local vAside = Quaternion.RotatePoint(Vector3.new(1, 0, 0), t.oActor:GetTransform():GetWorldRotation())
+
+	t.nLeastHinge = math.min(t.nLeastHinge, math.abs(vTurn:Normalize():Dot(Quaternion.RotatePoint(t.vHinge, t.qKnee))))
+	t.nLeastAside = math.min(t.nLeastAside, Quaternion.RotatePoint(t.vHinge, WorldBoneRotation("calf.l")):Dot(vAside))
+	t.nWorst = math.max(t.nWorst, t.oIK:GetChainReachError("Leg"))
+	t.bReached = t.bReached and t.oIK:GetChainState("Leg") == "REACHED"
+	t.nMeasured = t.nMeasured + 1
+end
+
 local function Step(nDt)
 	local oIK = t.oIK
 	nWaited = nWaited + nDt
@@ -185,6 +238,7 @@ local function Step(nDt)
 		oCheck:Expect(Fails(function() oIK:SetChain("RightHand", { tip = "hand.r", stiffness = 1 }) end), "an unknown setting is refused")
 		oCheck:Expect(Fails(function() oIK:SetChain("RightHand", { tip = 3 }) end), "a bone that is no name is refused")
 		oCheck:Expect(Fails(function() oIK:SetChain("RightHand", { tip = "hand.r", weight = "full" }) end), "a weight that is no number is refused")
+		oCheck:Expect(Fails(function() oIK:SetChain("RightHand", { tip = "hand.r", hingeAxis = "x" }) end), "a hinge that is no Vector3 is refused")
 		oCheck:Expect(Fails(function() oIK:SetChainTarget("Nope", t.oGripR) end), "a chain the component lacks is refused")
 		oCheck:Expect(Fails(function() oIK:GetChainState("Nope") end), "and read")
 		oCheck:Equal(#oIK:GetChainNames(), 0, "nothing refused made a chain")
@@ -200,6 +254,11 @@ local function Step(nDt)
 		oCheck:Near(oIK:GetChainSettings("LeftHand").softness, 0.5, "a softness past its range is brought back to 0.5", 1e-6)
 		oIK:SetChain("LeftHand", { softness = 0 })
 		oCheck:Equal(oIK:GetChainSettings("LeftHand").mid, "lowerarm.l", "a chain set again keeps the settings not given")
+		oCheck:Equal(tSettings.hingeAxis, nil, "no hinge by default")
+		oIK:SetChain("LeftHand", { hingeAxis = Vector3.new(0, 0, 2) })
+		oCheck:Expect(Vector3.Distance(oIK:GetChainSettings("LeftHand").hingeAxis, Vector3.new(0, 0, 1)) < 1e-6, "a hinge reads back, of unit length")
+		oIK:SetChain("LeftHand", { hingeAxis = Vector3.new(0, 0, 0) })
+		oCheck:Equal(oIK:GetChainSettings("LeftHand").hingeAxis, nil, "one of no length takes it away")
 		oCheck:Expect(not oIK:HasChainTarget("RightHand"), "a chain starts without a target")
 		oCheck:Equal(oIK:GetChainCurrentWeight("RightHand"), 0, "and at no weight")
 
@@ -400,7 +459,23 @@ local function Step(nDt)
 			end
 		end
 		oCheck:Expect(tGrips[1] ~= nil and tGrips[2] ~= nil and tGrips[1] ~= tGrips[2], "each instance has a grip of its own")
-		nPhase = 16
+		nPhase = 18
+	elseif nPhase == 18 then
+		HingeKnee()
+	elseif nPhase == 19 then
+		-- What is read was solved the frame before
+		if nWaited >= 0.5 then
+			MeasureKnee()
+		end
+
+		AimLeg()
+
+		if t.nMeasured >= 60 then
+			oCheck:Expect(t.bReached and t.nWorst < REACH, "over 60 frames of walking, the foot of a leg nearly straight stays on its point: " .. string.format("%.2f", t.nWorst * 1000) .. " mm off at worst")
+			oCheck:Expect(t.nLeastHinge > 0.999, "the knee turns about its hinge alone: " .. string.format("%.4f", t.nLeastHinge))
+			oCheck:Expect(t.nLeastAside > 0.99, "and the thigh does not twist, the hinge square to the hint: " .. string.format("%.4f", t.nLeastAside))
+			nPhase = 16
+		end
 	elseif nPhase == 16 then
 		-- The scene's last constraints removed: the bones they turned are the animation's again
 		t.oActor:RemoveLookAt()
@@ -427,6 +502,13 @@ function TwoBoneIKCheck:OnUpdate(nDt)
 	end
 
 	Step(nDt)
+end
+
+-- The pose the constraints start from: a script's, over the clip's
+function TwoBoneIKCheck:OnLateUpdate()
+	if nPhase == 19 then
+		t.oRenderer:SetBoneLocalRotation(Bone("calf.l"), t.qKnee)
+	end
 end
 
 return TwoBoneIKCheck

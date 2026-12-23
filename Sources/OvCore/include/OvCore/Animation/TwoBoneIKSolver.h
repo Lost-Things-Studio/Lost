@@ -38,7 +38,7 @@ namespace OvCore::Animation
 
 	/**
 	* A chain of three joints (root, mid, tip: a shoulder, an elbow, a wrist) in the model's space: their positions and
-	* global rotations as the pose has them, the goal, and the hint the mid bends towards
+	* global rotations as the pose has them, the goal, the hint the mid bends towards, and the axis it bends about
 	*/
 	struct TwoBoneIKInput
 	{
@@ -52,6 +52,7 @@ namespace OvCore::Animation
 		std::optional<OvMaths::FQuaternion> targetRotation;
 		std::optional<OvMaths::FVector3> hintPosition;
 		std::optional<OvMaths::FVector3> fallbackAxis;	// The bend axis when the chain is straight and has no hint (the last frame's)
+		std::optional<OvMaths::FVector3> hingeAxis;		// The axis the mid turns about, in its own axes: a positive turn bends the chain
 	};
 
 	/**
@@ -73,8 +74,10 @@ namespace OvCore::Animation
 	* An analytic two-bone solver: the law of cosines bends the mid so that the root-tip distance is the root-goal
 	* distance, the root turns the tip onto the goal, then turns about the root-goal line to bring the mid towards the
 	* hint. The chain bends in the plane the animation gives it; a straight chain bends towards its hint, else about its
-	* fallback axis, else about an axis square to it. Bone lengths never change: a goal out of reach leaves the chain
-	* straight towards it, and the softness makes it slow down before it gets there rather than snap straight.
+	* fallback axis, else about an axis square to it. With a hinge axis, a knee's or an elbow's, the mid turns about that
+	* one alone and one way, whatever the pose, and it is the hinge that the hint turns: a chain that is nearly straight
+	* does not twist. Bone lengths never change: a goal out of reach leaves the chain straight towards it, and the softness
+	* makes it slow down before it gets there rather than snap straight.
 	*/
 	class TwoBoneIKSolver
 	{
