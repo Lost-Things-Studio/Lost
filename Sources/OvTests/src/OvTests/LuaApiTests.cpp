@@ -247,7 +247,7 @@ TEST_SUITE("Lua modules")
 
 		OvPhysics::Core::PhysicsEngine physics{ {} };
 		OvCore::SceneSystem::SceneManager scenes(project.GetPath().string());
-		OvCore::Global::ServiceLocator::Provide(scenes);
+		const OvTests::ScopedService provided{ scenes };
 		scenes.LoadEmptyScene();
 
 		auto& scene = *scenes.GetCurrentScene();

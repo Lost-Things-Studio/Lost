@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include <OvCore/Global/ServiceLocator.h>
 #include <OvDebug/ILogHandler.h>
 #include <OvTools/Eventing/Event.h>
 
@@ -51,6 +52,20 @@ namespace OvTests
 
 	private:
 		std::filesystem::path m_path;
+	};
+
+	/**
+	* Provides a service while it lives, for the tests that follow not to find one that is gone
+	*/
+	template<typename T>
+	class ScopedService final
+	{
+	public:
+		explicit ScopedService(T& p_service) { OvCore::Global::ServiceLocator::Provide(p_service); }
+		~ScopedService() { OvCore::Global::ServiceLocator::Remove<T>(); }
+
+		ScopedService(const ScopedService&) = delete;
+		ScopedService& operator=(const ScopedService&) = delete;
 	};
 
 	/**
