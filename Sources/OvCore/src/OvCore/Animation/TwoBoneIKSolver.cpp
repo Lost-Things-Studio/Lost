@@ -16,6 +16,9 @@ namespace
 
 	constexpr float kEpsilon = 0.000001f;
 
+	// The sine of the angle under which a hinge is taken to lie along a bone
+	constexpr float kLeastHinge = 0.05f;
+
 	bool IsFinite(const FVector3& p_value)
 	{
 		return std::isfinite(p_value.x) && std::isfinite(p_value.y) && std::isfinite(p_value.z);
@@ -45,6 +48,40 @@ namespace
 	{
 		const float cosine = (p_side * p_side + p_otherSide * p_otherSide - p_opposite * p_opposite) / (2.0f * p_side * p_otherSide);
 		return std::acos(std::clamp(cosine, -1.0f, 1.0f));
+	}
+
+	// The mid's hinge in the model's space, square to the bone that turns about it. Nothing for one that could not bend the
+	// chain: along either bone
+	std::optional<FVector3> FindHinge(const OvCore::Animation::TwoBoneIKInput& p_input, const FVector3& p_upper, const FVector3& p_lower)
+	{
+		if (!p_input.hingeAxis || FVector3::Length(*p_input.hingeAxis) < kEpsilon)
+		{
+			return std::nullopt;
+		}
+
+		const FVector3 along = FVector3::Normalize(p_lower);
+		const FVector3 axis = SafeNormalize(p_input.midRotation) * FVector3::Normalize(*p_input.hingeAxis);
+		const FVector3 square = axis - along * FVector3::Dot(axis, along);
+
+		if (FVector3::Length(square) < kLeastHinge)
+		{
+			return std::nullopt;
+		}
+
+		const FVector3 hinge = FVector3::Normalize(square);
+		return FVector3::Length(FVector3::Cross(hinge, FVector3::Normalize(p_upper))) < kLeastHinge ? std::nullopt : std::optional{ hinge };
+	}
+
+	// How far the lower bone turns about a hinge for the angle at the mid to be the given one: from where the chain is as
+	// straight as the hinge lets it be, the way that bends it
+	float HingeTurn(const FVector3& p_hinge, const FVector3& p_upper, const FVector3& p_lower, float p_interior)
+	{
+		const float ahead = FVector3::Dot(p_upper, p_lower);
+		const float aside = FVector3::Dot(p_upper, FVector3::Cross(p_hinge, p_lower));
+		const float most = std::sqrt(ahead * ahead + aside * aside);
+		const float wanted = -FVector3::Length(p_upper) * FVector3::Length(p_lower) * std::cos(p_interior);
+
+		return std::atan2(aside, ahead) + std::acos(std::clamp(wanted / most, -1.0f, 1.0f));
 	}
 
 	FQuaternion Blend(const FQuaternion& p_from, const FQuaternion& p_to, float p_weight)
@@ -135,6 +172,7 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 		IsFinite(p_input.targetPosition) &&
 		(!p_input.targetRotation || IsFinite(*p_input.targetRotation)) &&
 		(!p_input.hintPosition || IsFinite(*p_input.hintPosition)) &&
+		(!p_input.hingeAxis || IsFinite(*p_input.hingeAxis)) &&
 		std::isfinite(p_settings.positionWeight) && std::isfinite(p_settings.rotationWeight) &&
 		std::isfinite(p_settings.hintWeight) && std::isfinite(p_settings.softness);
 
@@ -171,9 +209,11 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 	const float longest = length * (1.0f - 0.00001f);
 	const float wanted = std::max(std::min(reach, longest), std::min(shortest, longest));
 
-	// The plane to bend in: the animation's, else the hint's, else the last frame's, else one square to the chain
+	// The plane to bend in: the hinge's, else the animation's, else the hint's, else the last frame's, else one square to
+	// the chain
+	const auto hinge = FindHinge(p_input, ab, bc);
 	const float bent = 0.0001f * upper * lower;
-	FVector3 axis = FVector3::Cross(ab, bc);
+	FVector3 axis = hinge.value_or(FVector3::Cross(ab, bc));
 
 	if (FVector3::Length(axis) < bent && p_input.hintPosition)
 	{
@@ -201,7 +241,7 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 	// The mid bends so that the root and the tip are as far apart as wanted
 	const float before = InteriorAngle(FVector3::Length(c - a), upper, lower);
 	const float after = InteriorAngle(wanted, upper, lower);
-	const FQuaternion midTurn = AngleAxis(axis, before - after);
+	const FQuaternion midTurn = AngleAxis(axis, hinge ? HingeTurn(axis, ab, bc, after) : before - after);
 
 	FQuaternion midRotation = SafeNormalize(midTurn * p_input.midRotation);
 	FQuaternion tipRotation = SafeNormalize(midTurn * p_input.tipRotation);
@@ -210,13 +250,14 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 	// The root turns the tip onto the line to the goal
 	FQuaternion rootTurn = FromToRotation(bentTip - a, at);
 
-	// Then about that line, to bring the mid towards the hint
+	// Then about that line, to bring the mid towards the hint. A hinge tells which way the mid goes, however straight the
+	// chain is
 	if (p_input.hintPosition && p_settings.hintWeight > 0.0f)
 	{
 		const FVector3 line = FVector3::Normalize(at);
 		const FVector3 mid = rootTurn * ab;
 		const FVector3 hint = *p_input.hintPosition - a;
-		const FVector3 midAcross = mid - line * FVector3::Dot(mid, line);
+		const FVector3 midAcross = hinge ? FVector3::Cross(line, rootTurn * axis) * length : mid - line * FVector3::Dot(mid, line);
 		const FVector3 hintAcross = hint - line * FVector3::Dot(hint, line);
 
 		if (FVector3::Length(midAcross) > 0.03f * length && FVector3::Length(hintAcross) > kEpsilon)

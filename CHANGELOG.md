@@ -429,6 +429,10 @@ Lost's first version: Overload 1.9 and the changes below.
   each part weigh its `Mass`, for hands and feet as light as real ones. By default the masses are evened out along the
   limbs, as before. In C++, the last argument of `PhysicsEngine::CreateRagdoll`. See
   [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **Two-bone chains with a hinge**: `hingeAxis`, among the settings of a `TwoBoneIK` chain, is the axis its middle bone turns
+  about, for a knee or an elbow to bend as it does whatever the pose. Without it, a limb that is nearly straight takes any
+  plane, and the hint twists it. In C++, `CTwoBoneIK::Chain::hingeAxis` and `TwoBoneIKInput::hingeAxis`. The Lua API is now
+  1.40. See [Docs/Animation.md](Docs/Animation.md#two-bone-ik).
 
 ### Changed
 

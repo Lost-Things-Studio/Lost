@@ -8,11 +8,13 @@
 --- attachments. The bones keep the animation's pose underneath: the solve is put over it each frame and never drifts.
 ---
 --- Settings: tip (the bone put on the target, a hand), mid (the bone that bends, an elbow; the tip's parent bone when
---- empty), root (the bone that turns the chain, an upper arm; the mid's parent bone when empty), weight (the whole solve
---- over the animation, 0 to 1, 1), positionWeight (how far the goal is from the animated tip towards the target, 1),
---- rotationWeight (how far the tip turns to the target's rotation, 1), hintWeight (how far the chain turns to bend
---- towards its hint, 1), softness (the share of the chain's length over which it slows down before it is straight, 0 to
---- 0.5, 0), fadeTime (seconds for the weight to go from 0 to 1 or back, 0.2), enabled (true)
+--- empty), root (the bone that turns the chain, an upper arm; the mid's parent bone when empty), hingeAxis (a Vector3:
+--- the axis the mid turns about, in its own axes, a positive turn bending the chain; without one, or with one of no
+--- length, the chain bends in the plane the animation gives it), weight (the whole solve over the animation, 0 to 1,
+--- 1), positionWeight (how far the goal is from the animated tip towards the target, 1), rotationWeight (how far the
+--- tip turns to the target's rotation, 1), hintWeight (how far the chain turns to bend towards its hint, 1), softness
+--- (the share of the chain's length over which it slows down before it is straight, 0 to 0.5, 0), fadeTime (seconds
+--- for the weight to go from 0 to 1 or back, 0.2), enabled (true)
 ---
 --- Every function that names a chain raises an error for a name the component does not have, but HasChain and
 --- RemoveChain

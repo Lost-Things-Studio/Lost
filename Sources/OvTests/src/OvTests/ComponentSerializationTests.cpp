@@ -155,6 +155,7 @@ TEST_SUITE("Component files")
 		left.mid = "lowerarm.l";
 		left.root = "upperarm.l";
 		left.enabled = false;
+		left.hingeAxis = FVector3{ 0.0f, 3.0f, 4.0f };
 		ik.SetChain(left);
 		CHECK(ik.SetChainTargetPosition("LeftHand", { 1.0f, 1.5f, 0.5f }, FQuaternion({ 10.0f, 0.0f, 0.0f })));
 		CHECK(ik.SetChainHintPosition("LeftHand", { -1.0f, 1.0f, 0.0f }));
@@ -215,6 +216,10 @@ TEST_SUITE("Component files")
 		CHECK(std::abs(FQuaternion::DotProduct(*l.targetRotation, FQuaternion({ 10.0f, 0.0f, 0.0f }))) == doctest::Approx(1.0f));
 		REQUIRE(l.hintPosition.has_value());
 		CHECK(l.hintPosition->x == doctest::Approx(-1.0f));
+		REQUIRE(l.hingeAxis.has_value());
+		CHECK(l.hingeAxis->y == doctest::Approx(0.6f));
+		CHECK(l.hingeAxis->z == doctest::Approx(0.8f));
+		CHECK_FALSE(r.hingeAxis.has_value());
 
 		const auto& f = chainsRead[2];
 		REQUIRE(f.targetPosition.has_value());

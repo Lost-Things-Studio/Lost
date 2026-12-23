@@ -274,6 +274,8 @@ arm, a leg) so that the last one reaches a target, over the animation: hands on 
   were added.
   - `tip` (the bone that reaches, a new chain needs it), `mid` and `root` (the bones that bend, by default the bone
     above the tip and the one above that; the tip must hang under the mid and the mid under the root);
+  - `hingeAxis` (a `Vector3`, none by default): the axis the mid bone turns about, in its own axes, a knee's or an
+    elbow's. A positive turn bends the chain;
   - `weight` (0 to 1, how much of the solved pose replaces the animation's, 1), `positionWeight` (how far the goal
     goes from the animated tip to the target, 1), `rotationWeight` (how much the tip takes the target's rotation, 1),
     `hintWeight` (how much the bend turns towards the hint, 1), `softness` (0 to 0.5, the share of the chain's length
@@ -286,6 +288,10 @@ arm, a leg) so that the last one reaches a target, over the animation: hands on 
 - **The hint** (the pole): an actor (`SetChainHint`) or a point (`SetChainHintPosition`) the middle joint bends
   towards (an elbow out, a knee forward). Without one, the chain bends in the plane the animation gives it; a chain
   the animation holds straight bends about its mid bone's own axes. `ClearChainHint`.
+- **The hinge**: without a `hingeAxis`, the plane comes from the pose. In a limb that is nearly straight, and off by a
+  hair, it may be any plane: the hint then twists the root bone to bring the middle joint to it. With one, the mid turns
+  about it alone, one way, and the hint turns the hinge itself. A limb posed by the physics, or one that goes from bent to
+  straight, needs it. One that lies along either bone cannot bend the chain, and is left out.
 - **The solve** (`OvCore::Animation::TwoBoneIKSolver`): the analytic one, in the model's space. The middle joint opens
   or closes to the distance of the goal by the law of cosines, then the root turns the tip onto the goal, then the
   chain turns about the line to the goal to bring the middle joint towards the hint. The bones keep their lengths and
