@@ -41,3 +41,13 @@ jobs:
     # The in-game checks need OpenGL 4.5, which a Windows runner lacks: they run on Linux only
     - name: Run the engine tests
       run: .\Bin\${{ matrix.configuration }}\OvTests\OvTests.exe
+
+    # Neither needs OpenGL. A windowed build reaches the terminal it is started from, unless its output goes elsewhere
+    - name: Check that the game's output can be redirected
+      shell: bash
+      run: |
+        game=Bin/${{ matrix.configuration }}/OvGame/OvGame.exe
+        "$game" --help > output.txt
+        grep --quiet -- "--fail-on-error" output.txt
+        ! "$game" --scene 2> error.txt
+        grep --quiet -- "--scene needs a value" error.txt

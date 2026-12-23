@@ -67,4 +67,5 @@ an error.
   its own `project_id`.
 - **On Windows**, a release build is a windowed program. Started from a terminal with options, it writes its output
   to that terminal, but the terminal does not wait for it: `start /wait OvGame.exe ...` in `cmd`, or
-  `Start-Process -Wait -PassThru` in PowerShell, waits and gives the exit code.
+  `Start-Process -Wait -PassThru` in PowerShell, waits and gives the exit code. An output sent to a file or to a pipe
+  goes there: `OvGame.exe ... > game.log 2>&1`.

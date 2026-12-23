@@ -124,14 +124,36 @@ int main(int argc, char** argv)
 	#ifdef _WIN32
 		#undef APIENTRY
 		#include "Windows.h"
+
+		namespace
+		{
+			// Whether the program was started with an output sent to a file or to a pipe
+			bool IsRedirected(DWORD p_standardHandle)
+			{
+				const HANDLE handle = GetStdHandle(p_standardHandle);
+				const DWORD type = handle && handle != INVALID_HANDLE_VALUE ? GetFileType(handle) : FILE_TYPE_UNKNOWN;
+
+				return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
+			}
+		}
+
 		INT WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine, INT nCmdShow)
 		{
-			// A windowed build has no console: started from a terminal with options, it writes to that terminal
+			// Read before the console is attached, which may set the handles again
+			const bool outputRedirected = IsRedirected(STD_OUTPUT_HANDLE);
+			const bool errorRedirected = IsRedirected(STD_ERROR_HANDLE);
+
+			// A windowed build has no console: started from a terminal with options, it writes to that terminal, except
+			// for what was sent elsewhere
 			if (__argc > 1 && AttachConsole(ATTACH_PARENT_PROCESS))
 			{
 				FILE* stream = nullptr;
-				freopen_s(&stream, "CONOUT$", "w", stdout);
-				freopen_s(&stream, "CONOUT$", "w", stderr);
+
+				if (!outputRedirected)
+					freopen_s(&stream, "CONOUT$", "w", stdout);
+
+				if (!errorRedirected)
+					freopen_s(&stream, "CONOUT$", "w", stderr);
 			}
 
 			return RunGame(__argc, __argv);
