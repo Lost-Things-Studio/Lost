@@ -939,6 +939,22 @@ void BindLuaComponents(sol::state& p_luaState)
 
 			return p_this.SetRagdollRange(p_share.as<float>(), p_boneName.is<std::string>() ? p_boneName.as<std::string>() : std::string{});
 		},
+		"SetRagdollIterations", [](CSkinnedMeshRenderer& p_this, sol::object p_velocity, sol::object p_position)
+		{
+			const auto read = [](const sol::object& p_count, const char* p_name)
+			{
+				const double count = p_count.get_type() == sol::type::number ? p_count.as<double>() : -1.0;
+
+				if (count < 0.0 || count != std::floor(count))
+				{
+					throw sol::error(std::format("SkinnedMeshRenderer:SetRagdollIterations: the {} iterations must be a positive integer, or 0", p_name));
+				}
+
+				return static_cast<uint32_t>(std::min(count, 255.0));
+			};
+
+			return p_this.SetRagdollIterations(read(p_velocity, "velocity"), read(p_position, "position"));
+		},
 		"SetRagdollCollisionLayer", [](CSkinnedMeshRenderer& p_this, sol::object p_layer, sol::object p_boneName)
 		{
 			constexpr int kLastLayer = OvPhysics::Settings::PhysicsSettings::kLayerCount - 1;

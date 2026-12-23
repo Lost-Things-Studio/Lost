@@ -1406,6 +1406,16 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRange(float p_shar
 	return !parts.empty();
 }
 
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollIterations(uint32_t p_velocity, uint32_t p_position)
+{
+	if (m_ragdoll)
+	{
+		m_ragdoll->SetIterations(p_velocity, p_position);
+	}
+
+	return m_ragdoll != nullptr;
+}
+
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRootStrength(float p_strength)
 {
 	if (!m_ragdoll)

@@ -137,6 +137,15 @@ namespace OvPhysics::Entities
 		float GetPartRange(size_t p_part) const;
 
 		/**
+		* Sets how many times the solver goes over the ragdoll's joints at each step: over the velocities, then to bring the
+		* joints back together and within their ranges. More of them give less under a heavy blow, and cost more. A step takes
+		* the most asked of what touches one another, the world's included
+		* @param p_velocity (up to 255, 0 for the default: 30 when driven, else the world's)
+		* @param p_position (up to 255, 0 for the default: 8 when driven, else the world's)
+		*/
+		void SetIterations(uint32_t p_velocity, uint32_t p_position);
+
+		/**
 		* Starts or stops driving the ragdoll towards the targets: each joint's motors turn its part towards its target
 		* rotation over its parent part, and the root is pulled towards its target in the world. A driven ragdoll never
 		* sleeps; one that is not driven hangs loose, its motors off

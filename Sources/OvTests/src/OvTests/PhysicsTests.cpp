@@ -1115,6 +1115,55 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(puppet.ragdoll->GetPartRange(0) == 1.0f);
 	}
 
+	TEST_CASE("a joint solved more finely gives less as a heavy part falls on a light one")
+	{
+		// A heavy part that comes down on the light one it carries below, leaning, as a trunk on a forearm. The furthest
+		// their joint turns, whose range ends at 10 degrees
+		const auto Fall = [](uint32_t p_velocity, uint32_t p_position)
+		{
+			World world;
+			world.AddBox({ 0.0f, -0.5f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 0);
+			const FQuaternion lean = AboutZ(30.0f);
+			std::vector<OvPhysics::Settings::RagdollPartSettings> parts(2);
+			parts[0].position = { 0.0f, 1.0f, 0.0f };
+			parts[0].rotation = lean;
+			parts[0].capsuleEnd = { 0.0f, 0.4f, 0.0f };
+			parts[0].radius = 0.1f;
+			parts[0].mass = 30.0f;
+			parts[1] = parts[0];
+			parts[1].parent = 0;
+			parts[1].capsuleEnd = { 0.0f, -0.3f, 0.0f };
+			parts[1].radius = 0.04f;
+			parts[1].mass = 1.0f;
+			parts[1].swingLimit = 10.0f * std::numbers::pi_v<float> / 180.0f;
+
+			const auto ragdoll = world.engine.CreateRagdoll(parts, { 0.0f, -6.0f, 0.0f }, true);
+			REQUIRE(ragdoll);
+			ragdoll->SetDriven(true);
+			ragdoll->SetRootStrength(0.0f);
+			ragdoll->SetPartStrength(1, 0.0f);
+			ragdoll->SetIterations(p_velocity, p_position);
+			float most = 0.0f;
+
+			for (int step = 0; step < 60; ++step)
+			{
+				world.Step(1.0f / 60.0f);
+				const FQuaternion local = FQuaternion::Inverse(ragdoll->GetPartRotation(0)) * ragdoll->GetPartRotation(1);
+				most = std::max(most, 2.0f * std::acos(std::min(std::abs(local.w), 1.0f)) * 180.0f / std::numbers::pi_v<float>);
+			}
+
+			return most;
+		};
+
+		const float asDriven = Fall(0, 0);
+		const float finely = Fall(100, 60);
+		CAPTURE(asDriven);
+		CAPTURE(finely);
+		CHECK(asDriven > 15.0f);
+		CHECK(finely < asDriven - 3.0f);
+		CHECK(Fall(30, 8) == asDriven);
+	}
+
 	TEST_CASE("a target that jumps is taken as still, not as a speed")
 	{
 		Puppet puppet;

@@ -422,6 +422,9 @@ Lost's first version: Overload 1.9 and the changes below.
 - **A ragdoll whose joints tighten**: `SkinnedMeshRenderer:SetRagdollRange` leaves the joints of a running ragdoll, or
   that of a part and those below it, a share of their range, for a body to stiffen or to fall within what real joints bear.
   In C++, `Ragdoll::SetPartRange`. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **Ragdolls solved as finely as needed**: `SkinnedMeshRenderer:SetRagdollIterations` sets how many times the solver goes
+  over a ragdoll's joints at each step, for them to give less under a heavy blow. In C++, `Ragdoll::SetIterations`. See
+  [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
 - **Ragdolls that weigh what they are told**: `KeepMasses`, in the third argument of `SkinnedMeshRenderer:StartRagdoll`, has
   each part weigh its `Mass`, for hands and feet as light as real ones. By default the masses are evened out along the
   limbs, as before. In C++, the last argument of `PhysicsEngine::CreateRagdoll`. See

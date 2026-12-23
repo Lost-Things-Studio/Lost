@@ -337,6 +337,14 @@ function SkinnedMeshRenderer:SetRagdollRootStrength(strength) end
 ---@return boolean
 function SkinnedMeshRenderer:SetRagdollRange(share, boneName) end
 
+--- Sets how many times the solver goes over the ragdoll's joints at each step, over the velocities, then to bring the
+--- joints back together and within their ranges: up to 255, or 0 for the default, 30 and 8 when driven, else the world's.
+--- With more of them, the joints give less under a heavy blow, for a higher cost. Returns false without a ragdoll
+---@param velocity integer
+---@param position integer
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollIterations(velocity, position) end
+
 --- Puts the ragdoll on a collision layer (0 to 15, clamped with a warning; Physics.GetLayerIndex gives a name's): every
 --- part, or, given a bone, the part that moves it (or the nearest part above it) and every part below that one. A ragdoll
 --- starts on the project's ragdoll layer. Returns false without a ragdoll, or when no part moves the bone

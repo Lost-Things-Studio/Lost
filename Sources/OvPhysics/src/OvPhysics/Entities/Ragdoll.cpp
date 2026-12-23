@@ -67,6 +67,9 @@ namespace
 	// light part a heavy one falls on, a hand under a trunk, is thrown far past the end of its range
 	constexpr unsigned kDrivenPositionSteps = 8;
 
+	// The most iterations the solver can be asked for
+	constexpr uint32_t kMostIterations = 255;
+
 	// A target that moves faster than this jumped (a teleport): it is taken as still from there
 	constexpr float kMaxTargetSpeed = 30.0f;
 	constexpr float kMaxTargetTurnRate = 60.0f;
@@ -208,6 +211,28 @@ namespace
 struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsStepListener
 {
 	explicit Implementation(JPH::PhysicsSystem& p_system) : system(p_system) {}
+
+	/**
+	* Has the solver go over the joints as many times as asked, or as a driven ragdoll needs. Passive, 0 leaves them the
+	* world's
+	*/
+	void ApplyIterations()
+	{
+		const unsigned velocity = velocityIterations > 0 ? velocityIterations : (driven ? kDrivenVelocitySteps : 0);
+		const unsigned position = positionIterations > 0 ? positionIterations : (driven ? kDrivenPositionSteps : 0);
+
+		for (size_t constraint = 0; ragdoll && constraint < ragdoll->GetConstraintCount(); ++constraint)
+		{
+			JPH::TwoBodyConstraint* joint = ragdoll->GetConstraint(static_cast<int>(constraint));
+			joint->SetNumVelocityStepsOverride(velocity);
+			joint->SetNumPositionStepsOverride(position);
+		}
+
+		if (rootAnchor)
+		{
+			rootAnchor->SetNumVelocityStepsOverride(velocity);
+		}
+	}
 
 	/**
 	* Sets a joint's motors from its part's strength, off while the ragdoll is not driven
@@ -458,6 +483,10 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 
 	// The share of its range each part's joint has
 	std::vector<float> rangeShares;
+
+	// How many times the solver goes over its joints, 0 for the default
+	uint32_t velocityIterations = 0;
+	uint32_t positionIterations = 0;
 
 	bool driven = false;
 	std::vector<float> strengths;
@@ -775,6 +804,13 @@ float OvPhysics::Entities::Ragdoll::GetPartRange(size_t p_part) const
 	return p_part < m_implementation->rangeShares.size() ? m_implementation->rangeShares[p_part] : 1.0f;
 }
 
+void OvPhysics::Entities::Ragdoll::SetIterations(uint32_t p_velocity, uint32_t p_position)
+{
+	m_implementation->velocityIterations = std::min(p_velocity, kMostIterations);
+	m_implementation->positionIterations = std::min(p_position, kMostIterations);
+	m_implementation->ApplyIterations();
+}
+
 void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 {
 	auto& implementation = *m_implementation;
@@ -810,7 +846,6 @@ void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 
 		if (implementation.rootAnchor)
 		{
-			implementation.rootAnchor->SetNumVelocityStepsOverride(kDrivenVelocitySteps);
 			implementation.system.AddConstraint(implementation.rootAnchor);
 
 			// Until a target is set, it holds the root where it stands
@@ -838,13 +873,7 @@ void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 		}
 	}
 
-	// Passive, the joints go back to the world's iterations
-	for (size_t constraint = 0; constraint < implementation.ragdoll->GetConstraintCount(); ++constraint)
-	{
-		JPH::TwoBodyConstraint* joint = implementation.ragdoll->GetConstraint(static_cast<int>(constraint));
-		joint->SetNumVelocityStepsOverride(p_driven ? kDrivenVelocitySteps : 0);
-		joint->SetNumPositionStepsOverride(p_driven ? kDrivenPositionSteps : 0);
-	}
+	implementation.ApplyIterations();
 
 	for (size_t part = 0; part < GetPartCount(); ++part)
 	{

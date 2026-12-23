@@ -248,8 +248,10 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
 - **In a character**: a driven ragdoll inside its own character controller would push it and be pushed by it, as by
   the character's kinematic body. Set `physics_ragdoll_ignores_dynamic_bodies=true`, so that the ragdolls and the
   characters go through each other.
-- **The cost**: while driven, the ragdoll's joints are solved with 30 velocity iterations, against the world's 10:
-  stiff springs along a chain of light parts need them to settle.
+- **The cost**: while driven, the ragdoll's joints are solved with 30 velocity iterations and 8 position ones, against the
+  world's 10 and 2: stiff springs along a chain of light parts need them to settle. `SetRagdollIterations(velocity,
+  position)` changes them, for a passive ragdoll too, 0 being the default. A trunk that falls on its forearm bends the
+  elbow aside: at a run, by up to 17 degrees past its range with the defaults, and by up to 11 with 50 and 40.
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
-  `SetPartLayer`, `SetPartRange`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.
+  `SetPartLayer`, `SetPartRange`, `SetIterations`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.

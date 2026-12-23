@@ -628,6 +628,14 @@ namespace OvCore::ECS::Components
 		bool SetRagdollRange(float p_share, const std::string& p_boneName = {});
 
 		/**
+		* Sets how many times the solver goes over the ragdoll's joints at each step: over the velocities, then to bring the
+		* joints back together and within their ranges. Returns false without a ragdoll
+		* @param p_velocity (up to 255, 0 for the default: 30 when driven, else the world's)
+		* @param p_position (up to 255, 0 for the default: 8 when driven, else the world's)
+		*/
+		bool SetRagdollIterations(uint32_t p_velocity, uint32_t p_position);
+
+		/**
 		* Returns the centre of mass of the ragdoll's parts (world space), or nothing without a ragdoll
 		*/
 		std::optional<OvMaths::FVector3> GetRagdollCenterOfMass() const;
