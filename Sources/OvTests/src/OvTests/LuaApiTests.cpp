@@ -246,7 +246,7 @@ TEST_SUITE("Lua modules")
 		OvCore::Global::ServiceLocator::Provide(engine);
 
 		OvPhysics::Core::PhysicsEngine physics{ {} };
-		OvCore::SceneSystem::SceneManager scenes(project.GetPath());
+		OvCore::SceneSystem::SceneManager scenes(project.GetPath().string());
 		OvCore::Global::ServiceLocator::Provide(scenes);
 		scenes.LoadEmptyScene();
 
