@@ -460,6 +460,9 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **A script that does not load no longer ends the game**: a scene with a behaviour whose script raised an error as it
+  loaded, or could not be read, crashed the game when the scene started. The error is logged once, and the scene goes on
+  without that behaviour.
 - **`OnFixedUpdate` is given the time the physics simulated**: a whole number of steps of 1/60 s, in the game and in
   the editor. It was given the frame's time, whatever the steps: above 60 FPS, a frame that stepped once gave less
   than a step, the frames without a step leaving their time out, so that a script adding up its time fell behind the

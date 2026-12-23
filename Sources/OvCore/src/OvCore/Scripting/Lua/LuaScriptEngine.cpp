@@ -122,8 +122,11 @@ namespace
 	{
 		auto context = p_behaviour.GetScript();
 
-		OVASSERT(context.has_value(), "The given context is null");
-		OVASSERT(context->IsValid(), "The given context is invalid");
+		// A script that did not load has no function to call: its error was logged then, once
+		if (!context.has_value() || !context->IsValid())
+		{
+			return;
+		}
 
 		const sol::table& table = *static_cast<OvCore::Scripting::LuaScript&>(context.value()).GetContext().table;
 
