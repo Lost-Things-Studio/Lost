@@ -208,7 +208,7 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   - Both return false without a ragdoll, and `SetRagdollStrength` also when no part moves the bone.
 - **The load of a joint**: at `JointLoad = 1`, a motor is made for its own part alone, and gives way to the parts it
   carries as much as they are heavier. Where a short part carries heavy ones (the lower back under the chest, the head
-  and the arms), the body lags behind a fast motion by tens of degrees. Higher, a motor is made for its part and all
+  and the arms), the body lags behind a fast motion by ten to twenty degrees. Higher, a motor is made for its part and all
   that hangs below it, up to that many times the part's own inertia: a running body keeps closer to its pose, and a
   shove throws it about half as far. It is set at the start alone, and under 1 it is 1.
 - **Reading it back**: `GetRagdollCenterOfMass()` and `GetRagdollPartVelocity(bone)` (world space, nil without a
