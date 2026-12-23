@@ -190,7 +190,7 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   its bone over that of the part it hangs from. With a `SwingAxis`, a vector in the bone's space, across the capsule,
   `Swing` is about that axis alone and `SwingAcross` (0 by default) about the one across it. A knee that goes from
   straight to 140 degrees has the rotation of 70 degrees as its `Rest`, the axis it bends about as its `SwingAxis`,
-  `Swing = 70` and a few degrees across. A part thrown past the end of its range comes back at the next step.
+  `Swing = 70` and a few degrees across. A part that a blow throws past the end of its range comes back within a few steps.
 - A ragdoll collides with the kinematic body of its own character, which still stands where the character fell: turn
   that body off, or make it a trigger, before starting the ragdoll.
 

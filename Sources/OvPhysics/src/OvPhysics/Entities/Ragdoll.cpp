@@ -63,6 +63,10 @@ namespace
 	// a chain of light parts need them to settle
 	constexpr unsigned kDrivenVelocitySteps = 30;
 
+	// The passes that bring its joints back together and within their ranges at each step, more than the world's: a
+	// light part a heavy one falls on, a hand under a trunk, is thrown far past the end of its range
+	constexpr unsigned kDrivenPositionSteps = 8;
+
 	// A target that moves faster than this jumped (a teleport): it is taken as still from there
 	constexpr float kMaxTargetSpeed = 30.0f;
 	constexpr float kMaxTargetTurnRate = 60.0f;
@@ -801,7 +805,9 @@ void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 	// Passive, the joints go back to the world's iterations
 	for (size_t constraint = 0; constraint < implementation.ragdoll->GetConstraintCount(); ++constraint)
 	{
-		implementation.ragdoll->GetConstraint(static_cast<int>(constraint))->SetNumVelocityStepsOverride(p_driven ? kDrivenVelocitySteps : 0);
+		JPH::TwoBodyConstraint* joint = implementation.ragdoll->GetConstraint(static_cast<int>(constraint));
+		joint->SetNumVelocityStepsOverride(p_driven ? kDrivenVelocitySteps : 0);
+		joint->SetNumPositionStepsOverride(p_driven ? kDrivenPositionSteps : 0);
 	}
 
 	for (size_t part = 0; part < GetPartCount(); ++part)

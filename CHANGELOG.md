@@ -412,6 +412,8 @@ Lost's first version: Overload 1.9 and the changes below.
   Without them, the limits stand all around the pose the ragdoll starts in, as before. In C++,
   `RagdollPartSettings::restRotation`, `swingAxis` and `swingAcrossLimit`. The Lua API is now 1.39. See
   [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **Driven joints hold their range**: a light part that a heavy one falls on, such as a hand under a trunk, was thrown far
+  past the end of its range. The joints of a driven ragdoll now take eight passes at each step to come back together.
 - **A capsule along a direction**: a part of a ragdoll without a bone at its end may have a `Direction`, for the capsule of a
   head not to lean as its neck does. In C++, `RagdollPart::direction`. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
 - **A ragdoll that changes layer**: `SkinnedMeshRenderer:SetRagdollCollisionLayer` puts a running ragdoll, or a part and

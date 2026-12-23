@@ -928,6 +928,36 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(free.JointError(FQuaternion::Identity) > 40.0f);
 	}
 
+	TEST_CASE("a light part thrown hard from a body that is held stays within the range of its joint")
+	{
+		for (const float side : { 1.0f, -1.0f })
+		{
+			Puppet puppet([](OvPhysics::Settings::RagdollPartSettings& p_part)
+			{
+				BendAsKnee(p_part);
+				p_part.mass = 0.5f;
+			});
+			REQUIRE(puppet.ragdoll);
+			puppet.ragdoll->SetDriven(true);
+			puppet.ragdoll->SetPartStrength(1, 0.0f);
+			puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+			puppet.ragdoll->AddImpulse(1, { side * 10.0f, 0.0f, 0.0f });
+			float aside = 0.0f;
+
+			for (int step = 0; step < 30; ++step)
+			{
+				puppet.Step(1.0f / 60.0f);
+
+				const FVector3 up = FQuaternion::Inverse(puppet.ragdoll->GetPartRotation(0)) * puppet.ragdoll->GetPartRotation(1) * FVector3::Up;
+				aside = std::max(aside, std::abs(std::asin(std::clamp(up.x, -1.0f, 1.0f))) * 180.0f / std::numbers::pi_v<float>);
+			}
+
+			// A knee bends by 3 degrees to a side
+			CAPTURE(side);
+			CHECK(aside < 5.0f);
+		}
+	}
+
 	TEST_CASE("a driven joint reaches the targets in its range, and stops at its end for those out of it")
 	{
 		Puppet puppet(BendAsKnee);
