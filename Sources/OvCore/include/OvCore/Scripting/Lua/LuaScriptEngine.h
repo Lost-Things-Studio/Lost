@@ -137,7 +137,7 @@ namespace OvCore::Scripting
 		bool RemoveFrameCallback(uint64_t p_id);
 
 	private:
-		std::optional<std::filesystem::path> ResolveAsset(const std::string& p_path, std::string& p_error) const;
+		std::optional<std::filesystem::path> ResolveAsset(const std::string& p_path) const;
 		sol::object LoadModule(const std::string& p_path, std::string& p_error);
 	};
 }

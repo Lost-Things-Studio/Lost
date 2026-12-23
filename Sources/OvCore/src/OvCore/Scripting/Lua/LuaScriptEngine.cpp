@@ -588,10 +588,11 @@ sol::object OvCore::Scripting::LuaScriptEngine::RequireScript(const std::string&
 
 std::optional<std::string> OvCore::Scripting::LuaScriptEngine::ReadText(const std::string& p_path, std::string& p_error) const
 {
-	const auto realPath = ResolveAsset(p_path, p_error);
+	const auto realPath = ResolveAsset(p_path);
 
 	if (!realPath.has_value())
 	{
+		p_error = "'" + p_path + "' is outside of the assets folders";
 		return std::nullopt;
 	}
 
@@ -610,7 +611,7 @@ std::optional<std::string> OvCore::Scripting::LuaScriptEngine::ReadText(const st
 	return text;
 }
 
-std::optional<std::filesystem::path> OvCore::Scripting::LuaScriptEngine::ResolveAsset(const std::string& p_path, std::string& p_error) const
+std::optional<std::filesystem::path> OvCore::Scripting::LuaScriptEngine::ResolveAsset(const std::string& p_path) const
 {
 	const auto realPath = OvTools::Utils::PathParser::GetRealPath(
 		p_path,
@@ -620,7 +621,6 @@ std::optional<std::filesystem::path> OvCore::Scripting::LuaScriptEngine::Resolve
 
 	if (!IsWithinRoot(realPath, m_context.engineAssetsPath) && !IsWithinRoot(realPath, m_context.projectAssetsPath))
 	{
-		p_error = "'" + p_path + "' is outside of the assets folders";
 		return std::nullopt;
 	}
 
@@ -641,10 +641,11 @@ sol::object OvCore::Scripting::LuaScriptEngine::LoadModule(const std::string& p_
 		path += GetDefaultExtension();
 	}
 
-	const auto resolved = ResolveAsset(path, p_error);
+	const auto resolved = ResolveAsset(path);
 
 	if (!resolved.has_value())
 	{
+		p_error = "'" + p_path + "' is outside of the assets folders";
 		return nil;
 	}
 
