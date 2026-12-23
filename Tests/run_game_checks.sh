@@ -113,15 +113,20 @@ unset LC_ALL LC_MESSAGES
 FAILED=0
 for NAME in "${CHECKS[@]}"; do
 	LOG="$DATA/$NAME.log"
-	# A check ends the game itself: the frame cap only stops one that never does. The physics steps in real time,
-	# so a check that waits for it needs as many frames as the game draws in that time
+
+	# Every frame lasts as long, for a check to go the same way on a slow machine as on a fast one. The settings' check
+	# alone needs the real clock: it measures how max_frame_delta caps a long frame
+	FRAME_TIME=(--frame-time 0.0166667)
+	[ "$NAME" = Settings ] && FRAME_TIME=()
+
+	# A check ends the game itself: the frame cap only stops one that never does
 	SCENE="Scenes/$NAME.loscene"
 	[ -e "$ROOT/Tests/GameChecks/Assets/$SCENE" ] || SCENE="Scenes/$NAME.ovscene"
 	if [ $MODE = built ]; then
-		(cd "$BUILD" && timeout 300 "$GAME" --scene "$SCENE" --frames 20000 --hidden-window --fail-on-error) > "$LOG" 2>&1
+		(cd "$BUILD" && timeout 300 "$GAME" --scene "$SCENE" --frames 20000 "${FRAME_TIME[@]}" --hidden-window --fail-on-error) > "$LOG" 2>&1
 	else
 		timeout 300 "$GAME" --project "$PROJECT" --engine "$ENGINE" \
-			--scene "$SCENE" --frames 20000 --hidden-window --fail-on-error > "$LOG" 2>&1
+			--scene "$SCENE" --frames 20000 "${FRAME_TIME[@]}" --hidden-window --fail-on-error > "$LOG" 2>&1
 	fi
 	CODE=$?
 	VERDICT="$(sed 's/\x1b\[[0-9;]*m//g' "$LOG" | grep -o "CHECK PASSED $NAME .*" | head -1)"

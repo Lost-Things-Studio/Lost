@@ -401,7 +401,8 @@ Lost's first version: Overload 1.9 and the changes below.
   data in JSON files its scripts and its tools both read. In C++, `LuaScriptEngine::ReadText`. The Lua API is now 1.37.
   See [Docs/Scripting.md](Docs/Scripting.md#the-lua-sandbox-and-modules).
 - **`OvGame --frame-time <seconds>`**: every frame lasts this long in the game, whatever the time it takes, so that a
-  test measures the same on a slow machine and on a fast one. `Clock::SetFixedDeltaTime` does it.
+  test measures the same on a slow machine and on a fast one. `Clock::SetFixedDeltaTime` does it, and the in-game
+  checks run with it.
 
 ### Changed
 

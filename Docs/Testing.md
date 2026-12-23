@@ -92,8 +92,9 @@ capture of the logs.
 
 `Tests/run_game_checks.sh` runs each scene of `Tests/GameChecks` (a `.loscene`, or `LegacyFormats.ovscene`) with a
 built `OvGame`, hidden, for 20000 frames at most, with `--fail-on-error`. A check ends the game itself, and the cap only
-stops one that never does: the physics steps in real time, so a check that waits on it takes as many frames as the game
-draws meanwhile.
+stops one that never does. Every frame lasts a sixtieth of a second in the game (`--frame-time`), so that a check goes
+the same way on a slow machine as on a fast one; `Settings` alone runs on the real clock, to measure how it caps a long
+frame.
 
 ```sh
 Tests/run_game_checks.sh Bin/Release/OvGame/OvGame            # every check
