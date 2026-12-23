@@ -40,6 +40,9 @@ namespace
 {
 	constexpr float kMinimumLayerWeight = 0.0001f;
 
+	// The sine of the angle under which a ragdoll part's swing axis is taken to go along its capsule
+	constexpr float kLeastSwingAxis = 0.01f;
+
 	// The inspector reports a layer as a status/details pair, so both cells resolve this once
 	enum class ELayerDiagnostic
 	{
@@ -1238,6 +1241,16 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 
 			end = TransformPoint(restToJoint, GetTranslation(restPose[*endIndex]));
 		}
+		else if (part->direction)
+		{
+			if (!(OvMaths::FVector3::Length(*part->direction) > 0.0f))
+			{
+				OVLOG_WARNING("Ragdoll: the direction of the bone \"" + part->bone + "\" goes nowhere");
+				return false;
+			}
+
+			end = partSettings.position + partSettings.rotation * OvMaths::FVector3::Normalize(*part->direction) * part->length;
+		}
 		else if (node.parentIndex >= 0)
 		{
 			const OvMaths::FVector3 restDirection = GetTranslation(restPose[nodeIndex]) - GetTranslation(restPose[static_cast<size_t>(node.parentIndex)]);
@@ -1255,6 +1268,21 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 		partSettings.mass = part->mass;
 		partSettings.swingLimit = part->swing * std::numbers::pi_v<float> / 180.0f;
 		partSettings.twistLimit = part->twist * std::numbers::pi_v<float> / 180.0f;
+		partSettings.restRotation = part->rest;
+		partSettings.swingAxis = part->swingAxis;
+		partSettings.swingAcrossLimit = part->swingAcross * std::numbers::pi_v<float> / 180.0f;
+
+		if (part->rest && !(OvMaths::FQuaternion::Length(*part->rest) > 0.0f))
+		{
+			OVLOG_WARNING("Ragdoll: the rest of the bone \"" + part->bone + "\" is no rotation");
+			return false;
+		}
+
+		if (part->swingAxis && !(OvMaths::FVector3::Length(OvMaths::FVector3::Cross(OvMaths::FVector3::Normalize(*part->swingAxis), OvMaths::FVector3::Normalize(partSettings.capsuleEnd))) > kLeastSwingAxis))
+		{
+			OVLOG_WARNING("Ragdoll: the swing axis of the bone \"" + part->bone + "\" is not across its capsule");
+			return false;
+		}
 
 		settings.push_back(partSettings);
 		scales.push_back(scale);
@@ -1262,7 +1290,7 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 		parentPart.push_back(partSettings.parent);
 	}
 
-	auto ragdoll = OVSERVICE(OvPhysics::Core::PhysicsEngine).CreateRagdoll(settings, p_linearVelocity);
+	auto ragdoll = OVSERVICE(OvPhysics::Core::PhysicsEngine).CreateRagdoll(settings, p_linearVelocity, p_drive.keepMasses);
 	if (!ragdoll)
 	{
 		return false;
@@ -1344,45 +1372,48 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::IsRagdollDriven() const
 
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollStrength(float p_strength, const std::string& p_boneName)
 {
-	if (!m_ragdoll || !HasCompatibleModel())
+	const std::vector<size_t> parts = FindRagdollParts(p_boneName);
+
+	for (const size_t part : parts)
 	{
-		return false;
+		m_ragdoll->SetPartStrength(part, p_strength);
 	}
 
-	if (p_boneName.empty())
-	{
-		for (size_t part = 0; part < m_ragdoll->GetPartCount(); ++part)
-		{
-			m_ragdoll->SetPartStrength(part, p_strength);
-		}
+	return !parts.empty();
+}
 
-		return true;
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollCollisionLayer(uint16_t p_layer, const std::string& p_boneName)
+{
+	const std::vector<size_t> parts = FindRagdollParts(p_boneName);
+
+	for (const size_t part : parts)
+	{
+		m_ragdoll->SetPartLayer(part, p_layer);
 	}
 
-	const auto nodeIndex = m_model->GetSkeleton()->FindNodeIndex(p_boneName);
-	const int32_t first = nodeIndex.has_value() ? FindRagdollPart(*nodeIndex) : -1;
+	return !parts.empty();
+}
 
-	if (first < 0)
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRange(float p_share, const std::string& p_boneName)
+{
+	const std::vector<size_t> parts = FindRagdollParts(p_boneName);
+
+	for (const size_t part : parts)
 	{
-		return false;
+		m_ragdoll->SetPartRange(part, p_share);
 	}
 
-	// A part comes after the part it hangs from: one pass finds every part below the first
-	std::vector<uint8_t> below(m_ragdollParentPart.size(), 0);
-	below[static_cast<size_t>(first)] = 1;
+	return !parts.empty();
+}
 
-	for (size_t part = static_cast<size_t>(first); part < m_ragdollParentPart.size(); ++part)
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollIterations(uint32_t p_velocity, uint32_t p_position)
+{
+	if (m_ragdoll)
 	{
-		const int32_t parent = m_ragdollParentPart[part];
-
-		if (below[part] || (parent >= 0 && below[static_cast<size_t>(parent)]))
-		{
-			below[part] = 1;
-			m_ragdoll->SetPartStrength(part, p_strength);
-		}
+		m_ragdoll->SetIterations(p_velocity, p_position);
 	}
 
-	return true;
+	return m_ragdoll != nullptr;
 }
 
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRootStrength(float p_strength)
@@ -1477,6 +1508,45 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::DriveRagdoll()
 		DecomposeTransform(m_ragdollTargetPose[m_ragdollNodeByPart[static_cast<size_t>(parent)]], parentPosition, parentRotation, scale);
 		m_ragdoll->SetPartTarget(part, OvMaths::FQuaternion::Normalize(OvMaths::FQuaternion::Inverse(parentRotation) * rotation), ahead);
 	}
+}
+
+std::vector<size_t> OvCore::ECS::Components::CSkinnedMeshRenderer::FindRagdollParts(const std::string& p_boneName) const
+{
+	std::vector<size_t> parts;
+
+	if (!m_ragdoll || !HasCompatibleModel())
+	{
+		return parts;
+	}
+
+	int32_t first = 0;
+
+	if (!p_boneName.empty())
+	{
+		const auto nodeIndex = m_model->GetSkeleton()->FindNodeIndex(p_boneName);
+		first = nodeIndex.has_value() ? FindRagdollPart(*nodeIndex) : -1;
+	}
+
+	if (first < 0)
+	{
+		return parts;
+	}
+
+	// A part comes after the part it hangs from: one pass finds every part below the first
+	std::vector<uint8_t> below(m_ragdollParentPart.size(), 0);
+
+	for (size_t part = static_cast<size_t>(first); part < m_ragdollParentPart.size(); ++part)
+	{
+		const int32_t parent = m_ragdollParentPart[part];
+
+		if (part == static_cast<size_t>(first) || p_boneName.empty() || (parent >= 0 && below[static_cast<size_t>(parent)]))
+		{
+			below[part] = 1;
+			parts.push_back(part);
+		}
+	}
+
+	return parts;
 }
 
 int32_t OvCore::ECS::Components::CSkinnedMeshRenderer::FindRagdollPart(uint32_t p_nodeIndex) const

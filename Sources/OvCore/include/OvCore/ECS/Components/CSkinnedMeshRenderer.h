@@ -55,10 +55,23 @@ namespace OvCore::ECS::Components
 			std::string bone;
 			std::string to;
 			float length = 0.0f;
+
+			// Which way its capsule goes from the bone when it goes to none, in the bone's space: on from the bone's parent
+			// if none
+			std::optional<OvMaths::FVector3> direction;
+
 			float radius = 0.05f;
 			float mass = 1.0f;
 			float swing = 30.0f; // Degrees the part may swing away from its parent
 			float twist = 15.0f; // Degrees it may twist about its own axis, either way
+
+			// The rotation of its bone over the part it hangs from in the middle of its range, the one it starts in if none
+			std::optional<OvMaths::FQuaternion> rest;
+
+			// The axis it swings about, in its bone's space, across its capsule, and the degrees it swings about the one
+			// across that one: without an axis, it swings as far all around
+			std::optional<OvMaths::FVector3> swingAxis;
+			float swingAcross = 0.0f;
 		};
 
 		/**
@@ -70,6 +83,7 @@ namespace OvCore::ECS::Components
 			float strength = 1.0f;		// Every joint's, from 0 (limp) to 1 (stiff)
 			float rootStrength = 1.0f;	// The root's pull towards where the animation has it, from 0 (free) to 1 (held)
 			float jointLoad = 1.0f;		// The most a joint is made for what it carries, over its own part's inertia
+			bool keepMasses = false;	// Whether each part weighs what it was given, driven or not, or is evened out
 		};
 
 		/**
@@ -596,6 +610,32 @@ namespace OvCore::ECS::Components
 		bool SetRagdollRootStrength(float p_strength);
 
 		/**
+		* Puts the ragdoll's parts on a collision layer: every part, or, given a bone, the part that moves it (or the
+		* nearest part above it) and every part below that one. A ragdoll starts on the project's ragdoll layer. Returns
+		* false without a ragdoll, or when no part moves the bone
+		* @param p_layer (0 to 15, clamped)
+		* @param p_boneName
+		*/
+		bool SetRagdollCollisionLayer(uint16_t p_layer, const std::string& p_boneName = {});
+
+		/**
+		* Leaves the joints of the ragdoll a share of their range, around the same middle: every part's, or, given a bone, the
+		* one's of the part that moves it (or the nearest part above it) and of every part below that one. A ragdoll starts
+		* with the whole of it. Returns false without a ragdoll, or when no part moves the bone
+		* @param p_share (0 to 1, clamped)
+		* @param p_boneName
+		*/
+		bool SetRagdollRange(float p_share, const std::string& p_boneName = {});
+
+		/**
+		* Sets how many times the solver goes over the ragdoll's joints at each step: over the velocities, then to bring the
+		* joints back together and within their ranges. Returns false without a ragdoll
+		* @param p_velocity (up to 255, 0 for the default: 30 when driven, else the world's)
+		* @param p_position (up to 255, 0 for the default: 8 when driven, else the world's)
+		*/
+		bool SetRagdollIterations(uint32_t p_velocity, uint32_t p_position);
+
+		/**
 		* Returns the centre of mass of the ragdoll's parts (world space), or nothing without a ragdoll
 		*/
 		std::optional<OvMaths::FVector3> GetRagdollCenterOfMass() const;
@@ -703,6 +743,13 @@ namespace OvCore::ECS::Components
 		bool ConsumePoseEvaluationTime(float p_deltaTime, bool p_force);
 		std::optional<uint32_t> GetNodeIndexFromBoneIndex(uint32_t p_boneIndex) const;
 		int32_t FindRagdollPart(uint32_t p_nodeIndex) const;
+
+		/**
+		* Returns the ragdoll's part that moves a bone, or the nearest part above it, and every part below that one: every
+		* part when the bone has no name, and none without a ragdoll or when no part moves the bone
+		* @param p_boneName
+		*/
+		std::vector<size_t> FindRagdollParts(const std::string& p_boneName) const;
 		void DriveRagdoll();
 		void RecomputeBoneMatricesFromLocalPose();
 		float GetAnimationDurationSeconds(uint32_t p_layer) const;

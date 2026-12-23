@@ -33,13 +33,16 @@ namespace OvPhysics::Entities
 		* @param p_linearVelocity
 		* @param p_objectLayer
 		* @param p_groupID (unique to this ragdoll, its parts colliding with each other's through it)
+		* @param p_keepMasses (false to even the masses out along the limbs, which is steadier: no part then weighs less
+		* than four fifths of the one it hangs from)
 		*/
 		Ragdoll(
 			JPH::PhysicsSystem& p_system,
 			const std::vector<Settings::RagdollPartSettings>& p_parts,
 			const OvMaths::FVector3& p_linearVelocity,
 			uint16_t p_objectLayer,
-			uint32_t p_groupID
+			uint32_t p_groupID,
+			bool p_keepMasses = false
 		);
 
 		/**
@@ -104,6 +107,43 @@ namespace OvPhysics::Entities
 		* Returns the mass of every part together, in kilograms
 		*/
 		float GetMass() const;
+
+		/**
+		* Puts a part on a collision layer, from the next step on, waking the ragdoll up. Its layer is the one the ragdoll
+		* is made on until then. Two parts that touch as the ragdoll is made still go through each other, on any layer
+		* @param p_part
+		* @param p_layer (0 to 15, clamped)
+		*/
+		void SetPartLayer(size_t p_part, uint16_t p_layer);
+
+		/**
+		* Returns the collision layer of a part
+		* @param p_part
+		*/
+		uint16_t GetPartLayer(size_t p_part) const;
+
+		/**
+		* Leaves a part's joint a share of its range, around the same middle, from the next step on, waking the ragdoll up.
+		* The whole of it until then. A part that stands past the end of what is left comes back within a few steps
+		* @param p_part
+		* @param p_share (0 to 1, clamped)
+		*/
+		void SetPartRange(size_t p_part, float p_share);
+
+		/**
+		* Returns the share of its range a part's joint has
+		* @param p_part
+		*/
+		float GetPartRange(size_t p_part) const;
+
+		/**
+		* Sets how many times the solver goes over the ragdoll's joints at each step: over the velocities, then to bring the
+		* joints back together and within their ranges. More of them give less under a heavy blow, and cost more. A step takes
+		* the most asked of what touches one another, the world's included
+		* @param p_velocity (up to 255, 0 for the default: 30 when driven, else the world's)
+		* @param p_position (up to 255, 0 for the default: 8 when driven, else the world's)
+		*/
+		void SetIterations(uint32_t p_velocity, uint32_t p_position);
 
 		/**
 		* Starts or stops driving the ragdoll towards the targets: each joint's motors turn its part towards its target

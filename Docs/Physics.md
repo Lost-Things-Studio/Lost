@@ -170,6 +170,10 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   constraints, from its current pose; `StopRagdoll`, `IsRagdoll`, `AddRagdollImpulse`.
 - A ragdoll's bodies are on the project's `physics_ragdoll_layer`, 15 (`Ragdoll`) by default, and collide as that
   layer does. They raise no collision event, and raycasts never return them.
+- `SetRagdollCollisionLayer(layer[, bone])` puts a running ragdoll, or the part of a bone and those below it, on another
+  layer, from the next step on. A driven body whose feet stand on the ground has them on a layer that goes through it, and
+  its parts on one that does not collide with itself; as it falls, all go to one that collides with everything. Two parts
+  that touch as the ragdoll starts go through each other all along, on any layer.
 - With `physics_ragdoll_ignores_dynamic_bodies=true`, they also go through every dynamic body and every character
   controller, so that a falling body never pushes nor trips a living one; they still fall on static and kinematic bodies
   and on each other. The option is off by default.
@@ -177,6 +181,23 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   their parent. A driven ragdoll is the exception: see below.
 - A part's `Radius` and `Length` are in metres in the world, whatever the scale of the actor and its bones: a smaller
   character passes smaller values.
+- **The capsule** goes from the part's bone to the bone `To`. A part at the end of a limb has none to go to: its capsule is
+  `Length` long, along its `Direction`, a vector in the bone's space, or on from the bone's parent without one. A head
+  leans over its neck: its `Direction` is up. A capsule hardly longer than it is wide, its straight part under a third of
+  its width, is a ball in its middle.
+- **The masses**: by default they are evened out along the limbs, the whole weighing the same, for no part to weigh less than
+  four fifths of the one it hangs from: the joints are steadier, and a hand is nearly as heavy as its forearm. With
+  `{ KeepMasses = true }` as the third argument of `StartRagdoll`, each part weighs its `Mass`. A body driven to a pose keeps
+  closer to it with hands and feet as light as real ones; a heavy part on a light one takes it past its limits further.
+- **The range of a joint**: a part swings away from the middle of its range by `Swing` degrees at most, and twists about
+  its capsule by `Twist` either way. The middle is the pose the ragdoll starts in, or the part's `Rest`: the rotation of
+  its bone over that of the part it hangs from. With a `SwingAxis`, a vector in the bone's space, across the capsule,
+  `Swing` is about that axis alone and `SwingAcross` (0 by default) about the one across it. A knee that goes from
+  straight to 140 degrees has the rotation of 70 degrees as its `Rest`, the axis it bends about as its `SwingAxis`,
+  `Swing = 70` and a few degrees across. A part that a blow throws past the end of its range comes back within a few steps.
+  `SetRagdollRange(share[, bone])` leaves the joints of a running ragdoll, or that of the part of a bone and those below
+  it, a share of their range, around the same middle. A joint gives a little under a heavy body: a limp one stays within
+  what a real one bears with a little less than its whole range, which it needs while an animation drives it.
 - A ragdoll collides with the kinematic body of its own character, which still stands where the character fell: turn
   that body off, or make it a trigger, before starting the ragdoll.
 
@@ -221,14 +242,17 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   at any frame rate, and the drawn body stays with its animation. While it drives a ragdoll, the pose is worked out at
   every frame, whatever the renderer's pose evaluation rate: a frame left out would send the last pose again, as if
   the animation had stopped.
-- **The joint limits** stand around the pose the ragdoll starts in, as for a passive one. A motion that would take a
-  joint past its limit, measured from there, cannot be followed: limits for a driven ragdoll allow both ends of the
-  motions it plays, from wherever it starts (a walk twists the chest over the pelvis both ways).
+- **The joint limits** stand around the pose the ragdoll starts in or each part's `Rest`, as for a passive one. A motion
+  that would take a joint past its limit cannot be followed: limits for a driven ragdoll allow both ends of the motions
+  it plays, from wherever it starts (a walk twists the chest over the pelvis both ways).
 - **In a character**: a driven ragdoll inside its own character controller would push it and be pushed by it, as by
   the character's kinematic body. Set `physics_ragdoll_ignores_dynamic_bodies=true`, so that the ragdolls and the
   characters go through each other.
-- **The cost**: while driven, the ragdoll's joints are solved with 30 velocity iterations, against the world's 10:
-  stiff springs along a chain of light parts need them to settle.
+- **The cost**: while driven, the ragdoll's joints are solved with 30 velocity iterations and 8 position ones, against the
+  world's 10 and 2: stiff springs along a chain of light parts need them to settle. `SetRagdollIterations(velocity,
+  position)` changes them, for a passive ragdoll too, 0 being the default. A trunk that falls on its forearm bends the
+  elbow aside: at a run, by up to 17 degrees past its range with the defaults, and by up to 11 with 50 and 40.
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
-  `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.
+  `SetPartLayer`, `SetPartRange`, `SetIterations`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and
+  `PhysicsEngine::GetTimeSinceStep`.

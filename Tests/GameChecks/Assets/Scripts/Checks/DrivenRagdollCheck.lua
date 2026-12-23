@@ -201,12 +201,25 @@ local function Step(nDt)
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Driven = 1 }) end), "a Driven that is no boolean is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Strength = "full" }) end), "a Strength that is no number is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { JointLoad = "16" }) end), "as is a JointLoad")
+		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { KeepMasses = 1 }) end), "a KeepMasses that is no boolean is refused")
 		oCheck:Expect(Fails(function() oRenderer:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { Stiffness = 1 }) end), "an unknown drive setting is refused")
 		oCheck:Expect(not oRenderer:IsRagdoll(), "and none of them makes a ragdoll")
+		oCheck:Expect(Fails(function() oRenderer:SetRagdollIterations("30", 8) end), "iterations that are no number are refused")
+		oCheck:Expect(Fails(function() oRenderer:SetRagdollIterations(30, 0.5) end), "as is a part of one")
+		oCheck:Expect(not oRenderer:SetRagdollIterations(30, 8), "and there are none without a ragdoll")
+
+		-- Its limbs as light as told, a body has its middle elsewhere than evened out
+		t.oLoose:StartRagdoll(PARTS, Vector3.new(0, 0, 0), { KeepMasses = true })
+		local vKept = t.oLoose:GetRagdollCenterOfMass()
+		t.oLoose:StopRagdoll()
+		t.oLoose:StartRagdoll(PARTS)
+		oCheck:Expect(Vector3.Distance(vKept, t.oLoose:GetRagdollCenterOfMass()) > 0.02, "a ragdoll keeps its masses when asked to")
+		t.oLoose:StopRagdoll()
 
 		-- The loose mannequin hangs as before, its parts with no motor
 		oCheck:Expect(t.oLoose:StartRagdoll(PARTS), "a ragdoll that is not driven starts")
 		oCheck:Expect(t.oLoose:IsRagdoll() and not t.oLoose:IsRagdollDriven(), "and is not driven")
+		oCheck:Expect(t.oLoose:SetRagdollIterations(50, 1000), "its joints are solved as finely as asked")
 		oCheck:Equal(t.oLoose:GetRagdollRootOffset(), nil, "it has no root offset")
 		oCheck:Expect(t.oLoose:GetRagdollCenterOfMass() ~= nil, "but a centre of mass")
 

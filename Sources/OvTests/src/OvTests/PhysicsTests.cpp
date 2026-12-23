@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -621,7 +622,11 @@ namespace
 	{
 		std::unique_ptr<OvPhysics::Entities::Ragdoll> ragdoll;
 
-		Puppet()
+		/**
+		* @param p_range (what changes the joint's range, if anything)
+		* @param p_settings
+		*/
+		explicit Puppet(const std::function<void(OvPhysics::Settings::RagdollPartSettings&)>& p_range = nullptr, const PhysicsSettings& p_settings = MakeSettings()) : World(p_settings)
 		{
 			OvPhysics::Settings::RagdollPartSettings root;
 			root.position = { 0.0f, 10.0f, 0.0f };
@@ -635,6 +640,11 @@ namespace
 			upper.radius = 0.06f;
 			upper.swingLimit = std::numbers::pi_v<float> / 3.0f;
 			upper.twistLimit = std::numbers::pi_v<float> / 6.0f;
+
+			if (p_range)
+			{
+				p_range(upper);
+			}
 
 			ragdoll = engine.CreateRagdoll({ root, upper }, FVector3::Zero);
 		}
@@ -655,15 +665,103 @@ namespace
 		}
 	};
 
+	FQuaternion AboutX(float p_degrees)
+	{
+		const float half = p_degrees * std::numbers::pi_v<float> / 360.0f;
+		return { std::sin(half), 0.0f, 0.0f, std::cos(half) };
+	}
+
 	FQuaternion AboutZ(float p_degrees)
 	{
 		const float half = p_degrees * std::numbers::pi_v<float> / 360.0f;
 		return { 0.0f, 0.0f, std::sin(half), std::cos(half) };
 	}
 
+	/**
+	* The range of a knee: from straight, where the puppet stands, to 140 degrees about X, and next to nothing to the sides
+	*/
+	void BendAsKnee(OvPhysics::Settings::RagdollPartSettings& p_part)
+	{
+		p_part.restRotation = AboutX(70.0f);
+		p_part.swingAxis = FVector3{ 1.0f, 0.0f, 0.0f };
+		p_part.swingLimit = 70.0f * std::numbers::pi_v<float> / 180.0f;
+		p_part.swingAcrossLimit = 3.0f * std::numbers::pi_v<float> / 180.0f;
+	}
+
 	bool IsFinite(const FVector3& p_vector)
 	{
 		return std::isfinite(p_vector.x) && std::isfinite(p_vector.y) && std::isfinite(p_vector.z);
+	}
+}
+
+TEST_SUITE("Passive ragdolls")
+{
+	TEST_CASE("the masses are evened out along the limbs, or kept as they are given")
+	{
+		// A light part on a heavy one, their middles 0.4 m apart
+		const auto GetShareAbove = [](bool p_keepMasses)
+		{
+			World world;
+			std::vector<OvPhysics::Settings::RagdollPartSettings> parts(2);
+
+			for (int index = 0; index < 2; ++index)
+			{
+				auto& part = parts[index];
+				part.parent = index - 1;
+				part.position = { 0.0f, 10.0f + 0.4f * index, 0.0f };
+				part.capsuleEnd = { 0.0f, 0.4f, 0.0f };
+				part.mass = index == 0 ? 19.0f : 1.0f;
+			}
+
+			const auto ragdoll = world.engine.CreateRagdoll(parts, FVector3::Zero, p_keepMasses);
+			REQUIRE(ragdoll);
+			CHECK(ragdoll->GetMass() == doctest::Approx(20.0f).epsilon(0.01));
+
+			return (ragdoll->GetCenterOfMass().y - 10.2f) / 0.4f;
+		};
+
+		CHECK(GetShareAbove(true) == doctest::Approx(0.05f).epsilon(0.01));
+		CHECK(GetShareAbove(false) == doctest::Approx(0.8f / 1.8f).epsilon(0.01));
+	}
+
+	TEST_CASE("a part comes out of the ground it landed in, however short it is and whichever way it stands")
+	{
+		constexpr float kRadius = 0.1f;
+
+		// The length of the part, over its radius: a ball, hardly longer, which is made one, and long
+		for (const float length : { 2.0f, 2.5f, 3.0f, 6.0f })
+		{
+			for (const float tilt : { 0.0f, 10.0f, 90.0f })
+			{
+				World world;
+				world.AddBox({ 0.0f, -0.5f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+
+				// In the ground by most of its radius, as after a hard fall
+				const float half = length < 2.6f ? 0.0f : (length * 0.5f - 1.0f) * kRadius;
+				const float stands = kRadius + half * std::cos(tilt * std::numbers::pi_v<float> / 180.0f);
+				OvPhysics::Settings::RagdollPartSettings part;
+				part.radius = kRadius;
+				part.mass = 5.0f;
+				part.capsuleStart = { 0.0f, -length * kRadius * 0.5f, 0.0f };
+				part.capsuleEnd = part.capsuleStart * -1.0f;
+				part.position = { 0.0f, stands - 0.07f, 0.0f };
+				part.rotation = FQuaternion{ FVector3{ tilt, 0.0f, 0.0f } };
+
+				const auto ragdoll = world.engine.CreateRagdoll({ part }, FVector3::Zero);
+				REQUIRE(ragdoll);
+
+				// Before it has had the time to fall over
+				float highest = 0.0f;
+				for (int step = 0; step < 15; ++step)
+				{
+					world.Step(1.0f / 60.0f);
+					highest = std::max(highest, ragdoll->GetPartPosition(0).y);
+				}
+
+				INFO("length ", length, " radii, tilted by ", tilt);
+				CHECK(highest > stands - 0.03f);
+			}
+		}
 	}
 }
 
@@ -792,6 +890,131 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(loadedLeft < 1.0f);
 	}
 
+	TEST_CASE("a joint with a range bends about its axis, from one end of the range to the other, and no further")
+	{
+		constexpr float kDegrees = std::numbers::pi_v<float> / 180.0f;
+
+		struct Reach
+		{
+			float bent = 0.0f;
+			float back = 0.0f;
+			float aside = 0.0f;
+			float left = 0.0f;
+		};
+
+		// How far a knee's limp upper part goes each way as an impulse throws it, and where it is left, in degrees from
+		// the root
+		const auto Throw = [](const FVector3& p_impulse)
+		{
+			Puppet puppet(BendAsKnee);
+			REQUIRE(puppet.ragdoll);
+			puppet.ragdoll->SetDriven(true);
+			puppet.ragdoll->SetPartStrength(1, 0.0f);
+			puppet.ragdoll->AddImpulse(1, p_impulse);
+			Reach reach;
+
+			for (int step = 0; step < 120; ++step)
+			{
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+
+				const FVector3 up = FQuaternion::Inverse(puppet.ragdoll->GetPartRotation(0)) * puppet.ragdoll->GetPartRotation(1) * FVector3::Up;
+				const float bend = std::atan2(up.z, up.y) / kDegrees;
+				reach.left = bend;
+				reach.bent = std::max(reach.bent, bend);
+				reach.back = std::min(reach.back, bend);
+				reach.aside = std::max(reach.aside, std::abs(std::asin(std::clamp(up.x, -1.0f, 1.0f)) / kDegrees));
+			}
+
+			return reach;
+		};
+
+		const Reach forward = Throw({ 0.0f, 0.0f, 8.0f });
+		CAPTURE(forward.bent);
+		CAPTURE(forward.back);
+
+		// It hangs from the end of its range. A joint past its limit is brought back at the next step
+		CHECK(forward.left == doctest::Approx(140.0f).epsilon(0.01));
+		CHECK(forward.bent < 150.0f);
+		CHECK(forward.back > -3.0f);
+
+		const Reach backward = Throw({ 0.0f, 0.0f, -8.0f });
+		CAPTURE(backward.back);
+		CHECK(backward.back > -5.0f);
+
+		const Reach sideways = Throw({ 8.0f, 0.0f, 0.0f });
+		CAPTURE(sideways.aside);
+		CHECK(sideways.aside < 8.0f);
+
+		// Without a range, the same throw takes it to the end of its cone, whichever way
+		Puppet free;
+		REQUIRE(free.ragdoll);
+		free.ragdoll->SetDriven(true);
+		free.ragdoll->SetPartStrength(1, 0.0f);
+		free.ragdoll->AddImpulse(1, { 8.0f, 0.0f, 0.0f });
+		free.Step(0.5f);
+		CHECK(free.JointError(FQuaternion::Identity) > 40.0f);
+	}
+
+	TEST_CASE("a light part thrown hard from a body that is held stays within the range of its joint")
+	{
+		for (const float side : { 1.0f, -1.0f })
+		{
+			Puppet puppet([](OvPhysics::Settings::RagdollPartSettings& p_part)
+			{
+				BendAsKnee(p_part);
+				p_part.mass = 0.5f;
+			});
+			REQUIRE(puppet.ragdoll);
+			puppet.ragdoll->SetDriven(true);
+			puppet.ragdoll->SetPartStrength(1, 0.0f);
+			puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+			puppet.ragdoll->AddImpulse(1, { side * 10.0f, 0.0f, 0.0f });
+			float aside = 0.0f;
+
+			for (int step = 0; step < 30; ++step)
+			{
+				puppet.Step(1.0f / 60.0f);
+
+				const FVector3 up = FQuaternion::Inverse(puppet.ragdoll->GetPartRotation(0)) * puppet.ragdoll->GetPartRotation(1) * FVector3::Up;
+				aside = std::max(aside, std::abs(std::asin(std::clamp(up.x, -1.0f, 1.0f))) * 180.0f / std::numbers::pi_v<float>);
+			}
+
+			// A knee bends by 3 degrees to a side
+			CAPTURE(side);
+			CHECK(aside < 5.0f);
+		}
+	}
+
+	TEST_CASE("a driven joint reaches the targets in its range, and stops at its end for those out of it")
+	{
+		Puppet puppet(BendAsKnee);
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+
+		// The target is given at every step: between two, it goes on at the speed it had
+		const auto Bend = [&](float p_degrees)
+		{
+			for (int step = 0; step < 90; ++step)
+			{
+				puppet.ragdoll->SetPartTarget(1, AboutX(p_degrees));
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+			}
+		};
+
+		for (const float bend : { 20.0f, 70.0f, 120.0f, 0.0f })
+		{
+			CAPTURE(bend);
+			Bend(bend);
+			CHECK(puppet.JointError(AboutX(bend)) < 3.0f);
+		}
+
+		// Asked to bend backwards, it stays straight
+		Bend(-40.0f);
+		CHECK(puppet.JointError(FQuaternion::Identity) < 3.0f);
+	}
+
 	TEST_CASE("a root let go falls with the ragdoll, and is pulled back once held again")
 	{
 		Puppet puppet;
@@ -823,6 +1046,122 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) == 0.0f);
 		puppet.Step(0.5f);
 		CHECK(puppet.ragdoll->GetPartPosition(0).y < 9.0f);
+	}
+
+	TEST_CASE("a part put on another layer collides as that layer does, and no other part with it")
+	{
+		// The ragdoll's layer goes through the floor, the floor's own does not
+		PhysicsSettings settings = MakeSettings();
+		settings.collisionMasks[3] &= static_cast<uint16_t>(~(1u << settings.ragdollLayer));
+
+		Puppet puppet(nullptr, settings);
+		REQUIRE(puppet.ragdoll);
+		puppet.AddBox({ 0.0f, 8.5f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		CHECK(puppet.ragdoll->GetPartLayer(0) == settings.ragdollLayer);
+
+		// The upper part alone is stopped by the floor, at 9 m: the root hangs under it
+		puppet.ragdoll->SetPartLayer(1, 3);
+		CHECK(puppet.ragdoll->GetPartLayer(0) == settings.ragdollLayer);
+		CHECK(puppet.ragdoll->GetPartLayer(1) == 3);
+		puppet.Step(3.0f);
+		CHECK(puppet.ragdoll->GetPartPosition(1).y > 8.9f);
+		CHECK(puppet.ragdoll->GetPartPosition(0).y < 8.9f);
+
+		// Asleep on the floor, it falls once it goes through it
+		puppet.Step(5.0f);
+		puppet.ragdoll->SetPartLayer(1, settings.ragdollLayer);
+		puppet.Step(1.0f);
+		CHECK(puppet.ragdoll->GetPartPosition(1).y < 8.0f);
+
+		// A layer that is not one is the last one
+		puppet.ragdoll->SetPartLayer(0, 99);
+		CHECK(puppet.ragdoll->GetPartLayer(0) == PhysicsSettings::kLayerCount - 1);
+	}
+
+	TEST_CASE("a joint left a share of its range stays within it, and has the whole of it back")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+		puppet.ragdoll->SetPartStrength(1, 0.0f);
+
+		// Limp, the upper part leans over as far as it may: 60 degrees with the whole range
+		const auto Lean = [&puppet](float p_share)
+		{
+			puppet.ragdoll->SetPartRange(1, p_share);
+			puppet.ragdoll->AddImpulse(1, { 0.5f, 0.0f, 0.0f });
+
+			for (int step = 0; step < 120; ++step)
+			{
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+			}
+
+			return puppet.JointError(FQuaternion::Identity);
+		};
+
+		CHECK(puppet.ragdoll->GetPartRange(1) == 1.0f);
+		CHECK(Lean(1.0f) == doctest::Approx(60.0f).epsilon(0.05));
+		CHECK(Lean(0.5f) == doctest::Approx(30.0f).epsilon(0.05));
+		CHECK(puppet.ragdoll->GetPartRange(1) == 0.5f);
+		CHECK(Lean(1.0f) == doctest::Approx(60.0f).epsilon(0.05));
+
+		// Out of 0 to 1, it is clamped, and one that is no number is the whole range. The root has no joint
+		puppet.ragdoll->SetPartRange(1, -1.0f);
+		CHECK(puppet.ragdoll->GetPartRange(1) == 0.0f);
+		puppet.ragdoll->SetPartRange(1, std::numeric_limits<float>::quiet_NaN());
+		CHECK(puppet.ragdoll->GetPartRange(1) == 1.0f);
+		puppet.ragdoll->SetPartRange(0, 0.5f);
+		CHECK(puppet.ragdoll->GetPartRange(0) == 1.0f);
+	}
+
+	TEST_CASE("a joint solved more finely gives less as a heavy part falls on a light one")
+	{
+		// A heavy part that comes down on the light one it carries below, leaning, as a trunk on a forearm. The furthest
+		// their joint turns, whose range ends at 10 degrees
+		const auto Fall = [](uint32_t p_velocity, uint32_t p_position)
+		{
+			World world;
+			world.AddBox({ 0.0f, -0.5f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 0);
+			const FQuaternion lean = AboutZ(30.0f);
+			std::vector<OvPhysics::Settings::RagdollPartSettings> parts(2);
+			parts[0].position = { 0.0f, 1.0f, 0.0f };
+			parts[0].rotation = lean;
+			parts[0].capsuleEnd = { 0.0f, 0.4f, 0.0f };
+			parts[0].radius = 0.1f;
+			parts[0].mass = 30.0f;
+			parts[1] = parts[0];
+			parts[1].parent = 0;
+			parts[1].capsuleEnd = { 0.0f, -0.3f, 0.0f };
+			parts[1].radius = 0.04f;
+			parts[1].mass = 1.0f;
+			parts[1].swingLimit = 10.0f * std::numbers::pi_v<float> / 180.0f;
+
+			const auto ragdoll = world.engine.CreateRagdoll(parts, { 0.0f, -6.0f, 0.0f }, true);
+			REQUIRE(ragdoll);
+			ragdoll->SetDriven(true);
+			ragdoll->SetRootStrength(0.0f);
+			ragdoll->SetPartStrength(1, 0.0f);
+			ragdoll->SetIterations(p_velocity, p_position);
+			float most = 0.0f;
+
+			for (int step = 0; step < 60; ++step)
+			{
+				world.Step(1.0f / 60.0f);
+				const FQuaternion local = FQuaternion::Inverse(ragdoll->GetPartRotation(0)) * ragdoll->GetPartRotation(1);
+				most = std::max(most, 2.0f * std::acos(std::min(std::abs(local.w), 1.0f)) * 180.0f / std::numbers::pi_v<float>);
+			}
+
+			return most;
+		};
+
+		const float asDriven = Fall(0, 0);
+		const float finely = Fall(100, 60);
+		CAPTURE(asDriven);
+		CAPTURE(finely);
+		CHECK(asDriven > 15.0f);
+		CHECK(finely < asDriven - 3.0f);
+		CHECK(Fall(30, 8) == asDriven);
 	}
 
 	TEST_CASE("a target that jumps is taken as still, not as a speed")

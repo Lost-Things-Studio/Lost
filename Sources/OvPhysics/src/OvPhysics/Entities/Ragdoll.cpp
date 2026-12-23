@@ -15,6 +15,7 @@
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Constraints/SixDOFConstraint.h>
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 #include <Jolt/Physics/PhysicsStepListener.h>
@@ -25,6 +26,7 @@
 #include <OvDebug/Logger.h>
 
 #include <OvPhysics/Entities/Ragdoll.h>
+#include <OvPhysics/Settings/PhysicsSettings.h>
 #include <OvPhysics/Tools/Conversion.h>
 
 using namespace OvPhysics::Tools;
@@ -33,6 +35,11 @@ namespace
 {
 	constexpr float kMinimumRadius = 0.005f;
 	constexpr float kMinimumHalfHeight = 0.001f;
+
+	// The least half height of a capsule, over its radius: a shorter one is a ball. Jolt takes the contact of a short
+	// capsule on its side even when it stands on its end: it would sink into the ground by its radius
+	constexpr float kLeastHalfHeightShare = 1.0f / 3.0f;
+
 	constexpr float kMinimumMass = 0.1f;
 	constexpr float kMinimumAxisLength = 0.0001f;
 	constexpr float kFriction = 0.8f;
@@ -55,6 +62,13 @@ namespace
 	// The iterations the ragdoll's joints are solved with while driven, more than the world's: their stiff springs on
 	// a chain of light parts need them to settle
 	constexpr unsigned kDrivenVelocitySteps = 30;
+
+	// The passes that bring its joints back together and within their ranges at each step, more than the world's: a
+	// light part a heavy one falls on, a hand under a trunk, is thrown far past the end of its range
+	constexpr unsigned kDrivenPositionSteps = 8;
+
+	// The most iterations the solver can be asked for
+	constexpr uint32_t kMostIterations = 255;
 
 	// A target that moves faster than this jumped (a teleport): it is taken as still from there
 	constexpr float kMaxTargetSpeed = 30.0f;
@@ -115,7 +129,8 @@ namespace
 	}
 
 	/**
-	* A capsule along the segment between two points of the body's space
+	* A capsule along the segment between two points of the body's space, or a ball in its middle if it is hardly longer
+	* than it is wide
 	*/
 	JPH::Ref<JPH::Shape> CreatePartShape(const OvPhysics::Settings::RagdollPartSettings& p_part)
 	{
@@ -126,38 +141,67 @@ namespace
 		const float radius = std::max(p_part.radius, kMinimumRadius);
 		const float halfHeight = std::max(length * 0.5f - radius, kMinimumHalfHeight);
 
+		JPH::Ref<JPH::Shape> shape;
+		if (halfHeight < radius * kLeastHalfHeightShare)
+		{
+			shape = new JPH::SphereShape(radius);
+		}
+		else
+		{
+			shape = new JPH::CapsuleShape(halfHeight, radius);
+		}
+
 		// Jolt's capsules stand along Y
 		const JPH::Quat rotation = length > kMinimumAxisLength ?
 			JPH::Quat::sFromTo(JPH::Vec3::sAxisY(), axis / length) :
 			JPH::Quat::sIdentity();
 
-		const JPH::RotatedTranslatedShapeSettings settings((start + end) * 0.5f, rotation, new JPH::CapsuleShape(halfHeight, radius));
+		const JPH::RotatedTranslatedShapeSettings settings((start + end) * 0.5f, rotation, shape);
 		const JPH::ShapeSettings::ShapeResult result = settings.Create();
 
 		return result.IsValid() ? result.Get() : JPH::Ref<JPH::Shape>{};
 	}
 
 	/**
-	* The joint between a part and its parent, at the part's origin: the part twists about its own capsule's axis and
-	* swings within a cone around it, starting from the pose the ragdoll is created in
+	* The axis a part swings about, across its capsule: the one asked for, squared with the capsule, or any
 	*/
-	JPH::Ref<JPH::SwingTwistConstraintSettings> CreatePartConstraint(const OvPhysics::Settings::RagdollPartSettings& p_part)
+	JPH::Vec3 GetSwingAxis(const OvPhysics::Settings::RagdollPartSettings& p_part, JPH::Vec3Arg p_twist)
+	{
+		const JPH::Vec3 asked = p_part.swingAxis ? Conversion::ToJoltVector3(*p_part.swingAxis) : JPH::Vec3::sZero();
+		const JPH::Vec3 across = asked - p_twist * asked.Dot(p_twist);
+
+		return across.Length() > kMinimumAxisLength ? across.Normalized() : p_twist.GetNormalizedPerpendicular();
+	}
+
+	/**
+	* The joint between a part and its parent, at the part's origin: the part twists about its own capsule's axis and
+	* swings within a cone around it, from the middle of its range or, without one, the pose the ragdoll is created in
+	*/
+	JPH::Ref<JPH::SwingTwistConstraintSettings> CreatePartConstraint(const OvPhysics::Settings::RagdollPartSettings& p_part, const OvPhysics::Settings::RagdollPartSettings& p_parent)
 	{
 		const JPH::Vec3 axis = Conversion::ToJoltVector3(p_part.capsuleEnd - p_part.capsuleStart);
 		const JPH::Vec3 localTwist = axis.Length() > kMinimumAxisLength ? axis.Normalized() : JPH::Vec3::sAxisY();
-		const JPH::Vec3 twist = Conversion::ToJoltQuaternion(p_part.rotation) * localTwist;
-		const JPH::Vec3 plane = twist.GetNormalizedPerpendicular();
+		const JPH::Vec3 localPlane = GetSwingAxis(p_part, localTwist);
+		const JPH::Quat rotation = Conversion::ToJoltQuaternion(p_part.rotation);
+		const JPH::Quat middle = p_part.restRotation ?
+			(Conversion::ToJoltQuaternion(p_parent.rotation) * Conversion::ToJoltQuaternion(*p_part.restRotation)).Normalized() :
+			rotation;
 		const JPH::RVec3 position = Conversion::ToJoltVector3(p_part.position);
 		const float swing = std::clamp(p_part.swingLimit, 0.0f, std::numbers::pi_v<float>);
+		const float across = p_part.swingAxis ? std::clamp(p_part.swingAcrossLimit, 0.0f, std::numbers::pi_v<float>) : swing;
 		const float twistLimit = std::clamp(p_part.twistLimit, 0.0f, std::numbers::pi_v<float>);
 
 		JPH::Ref<JPH::SwingTwistConstraintSettings> settings = new JPH::SwingTwistConstraintSettings();
 		settings->mSpace = JPH::EConstraintSpace::WorldSpace;
 		settings->mPosition1 = settings->mPosition2 = position;
-		settings->mTwistAxis1 = settings->mTwistAxis2 = twist;
-		settings->mPlaneAxis1 = settings->mPlaneAxis2 = plane;
+		settings->mTwistAxis1 = middle * localTwist;
+		settings->mPlaneAxis1 = middle * localPlane;
+		settings->mTwistAxis2 = rotation * localTwist;
+		settings->mPlaneAxis2 = rotation * localPlane;
+
+		// Jolt names a swing by the axis it leans towards: the one about the plane's axis goes towards the normal's
 		settings->mNormalHalfConeAngle = swing;
-		settings->mPlaneHalfConeAngle = swing;
+		settings->mPlaneHalfConeAngle = across;
 		settings->mTwistMinAngle = -twistLimit;
 		settings->mTwistMaxAngle = twistLimit;
 		return settings;
@@ -167,6 +211,28 @@ namespace
 struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsStepListener
 {
 	explicit Implementation(JPH::PhysicsSystem& p_system) : system(p_system) {}
+
+	/**
+	* Has the solver go over the joints as many times as asked, or as a driven ragdoll needs. Passive, 0 leaves them the
+	* world's
+	*/
+	void ApplyIterations()
+	{
+		const unsigned velocity = velocityIterations > 0 ? velocityIterations : (driven ? kDrivenVelocitySteps : 0);
+		const unsigned position = positionIterations > 0 ? positionIterations : (driven ? kDrivenPositionSteps : 0);
+
+		for (size_t constraint = 0; ragdoll && constraint < ragdoll->GetConstraintCount(); ++constraint)
+		{
+			JPH::TwoBodyConstraint* joint = ragdoll->GetConstraint(static_cast<int>(constraint));
+			joint->SetNumVelocityStepsOverride(velocity);
+			joint->SetNumPositionStepsOverride(position);
+		}
+
+		if (rootAnchor)
+		{
+			rootAnchor->SetNumVelocityStepsOverride(velocity);
+		}
+	}
 
 	/**
 	* Sets a joint's motors from its part's strength, off while the ragdoll is not driven
@@ -415,6 +481,13 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 	std::vector<float> masses;
 	std::vector<std::vector<size_t>> partsBelow;
 
+	// The share of its range each part's joint has
+	std::vector<float> rangeShares;
+
+	// How many times the solver goes over its joints, 0 for the default
+	uint32_t velocityIterations = 0;
+	uint32_t positionIterations = 0;
+
 	bool driven = false;
 	std::vector<float> strengths;
 	float rootStrength = 1.0f;
@@ -444,7 +517,8 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 	const std::vector<Settings::RagdollPartSettings>& p_parts,
 	const OvMaths::FVector3& p_linearVelocity,
 	uint16_t p_objectLayer,
-	uint32_t p_groupID
+	uint32_t p_groupID,
+	bool p_keepMasses
 ) : m_implementation(std::make_unique<Implementation>(p_system))
 {
 	if (p_parts.empty())
@@ -494,13 +568,13 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 
 		if (part.parent >= 0)
 		{
-			body.mToParent = CreatePartConstraint(part);
+			body.mToParent = CreatePartConstraint(part, p_parts[part.parent]);
 		}
 
 		jointMatrices[index] = JPH::Mat44::sRotationTranslation(body.mRotation, body.mPosition);
 	}
 
-	if (!settings->Stabilize())
+	if (!p_keepMasses && !settings->Stabilize())
 	{
 		OVLOG_WARNING("Ragdoll: its masses could not be stabilized");
 	}
@@ -543,6 +617,7 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 		}
 	}
 
+	m_implementation->rangeShares.assign(p_parts.size(), 1.0f);
 	m_implementation->strengths.assign(p_parts.size(), 1.0f);
 	m_implementation->hasPartTarget.assign(p_parts.size(), 0);
 	m_implementation->partTargets.assign(p_parts.size(), JPH::Quat::sIdentity());
@@ -679,6 +754,63 @@ float OvPhysics::Entities::Ragdoll::GetMass() const
 	return total;
 }
 
+void OvPhysics::Entities::Ragdoll::SetPartLayer(size_t p_part, uint16_t p_layer)
+{
+	const uint16_t layer = std::min(p_layer, static_cast<uint16_t>(Settings::PhysicsSettings::kLayerCount - 1));
+
+	if (p_part < GetPartCount() && GetPartLayer(p_part) != layer)
+	{
+		// Asleep, it would keep resting on what it now goes through
+		m_implementation->system.GetBodyInterface().SetObjectLayer(m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part)), layer);
+		m_implementation->ragdoll->Activate();
+	}
+}
+
+uint16_t OvPhysics::Entities::Ragdoll::GetPartLayer(size_t p_part) const
+{
+	return p_part < GetPartCount() ?
+		m_implementation->system.GetBodyInterface().GetObjectLayer(m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part))) :
+		uint16_t{ 0 };
+}
+
+void OvPhysics::Entities::Ragdoll::SetPartRange(size_t p_part, float p_share)
+{
+	auto& implementation = *m_implementation;
+
+	// A share that is not a number is taken as the whole
+	const float share = std::isfinite(p_share) ? std::clamp(p_share, 0.0f, 1.0f) : 1.0f;
+	const int constraintIndex = p_part < GetPartCount() ? implementation.settings->GetConstraintIndexForBodyIndex(static_cast<int>(p_part)) : -1;
+
+	if (constraintIndex < 0 || implementation.rangeShares[p_part] == share)
+	{
+		return;
+	}
+
+	const auto& range = static_cast<const JPH::SwingTwistConstraintSettings&>(*implementation.settings->mParts[p_part].mToParent);
+	auto* joint = static_cast<JPH::SwingTwistConstraint*>(implementation.ragdoll->GetConstraint(constraintIndex));
+
+	implementation.rangeShares[p_part] = share;
+	joint->SetNormalHalfConeAngle(range.mNormalHalfConeAngle * share);
+	joint->SetPlaneHalfConeAngle(range.mPlaneHalfConeAngle * share);
+	joint->SetTwistMinAngle(range.mTwistMinAngle * share);
+	joint->SetTwistMaxAngle(range.mTwistMaxAngle * share);
+
+	// Asleep, it would stay past the end of what is left
+	implementation.ragdoll->Activate();
+}
+
+float OvPhysics::Entities::Ragdoll::GetPartRange(size_t p_part) const
+{
+	return p_part < m_implementation->rangeShares.size() ? m_implementation->rangeShares[p_part] : 1.0f;
+}
+
+void OvPhysics::Entities::Ragdoll::SetIterations(uint32_t p_velocity, uint32_t p_position)
+{
+	m_implementation->velocityIterations = std::min(p_velocity, kMostIterations);
+	m_implementation->positionIterations = std::min(p_position, kMostIterations);
+	m_implementation->ApplyIterations();
+}
+
 void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 {
 	auto& implementation = *m_implementation;
@@ -714,7 +846,6 @@ void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 
 		if (implementation.rootAnchor)
 		{
-			implementation.rootAnchor->SetNumVelocityStepsOverride(kDrivenVelocitySteps);
 			implementation.system.AddConstraint(implementation.rootAnchor);
 
 			// Until a target is set, it holds the root where it stands
@@ -742,11 +873,7 @@ void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 		}
 	}
 
-	// Passive, the joints go back to the world's iterations
-	for (size_t constraint = 0; constraint < implementation.ragdoll->GetConstraintCount(); ++constraint)
-	{
-		implementation.ragdoll->GetConstraint(static_cast<int>(constraint))->SetNumVelocityStepsOverride(p_driven ? kDrivenVelocitySteps : 0);
-	}
+	implementation.ApplyIterations();
 
 	for (size_t part = 0; part < GetPartCount(); ++part)
 	{

@@ -257,25 +257,34 @@ function SkinnedMeshRenderer:SetBoneLocalRotation(boneIndex, rotation) end
 function SkinnedMeshRenderer:SetBoneLocalScale(boneIndex, scale) end
 
 --- One part of a ragdoll: the bone it moves, and a capsule from it to the bone To, or, without To, running Length
---- metres on from the bone's parent. Swing and Twist are degrees
+--- metres along a Direction in the bone's space, by default on from the bone's parent. Swing and Twist are the degrees it may turn away from the middle of its range, Rest:
+--- the rotation of its bone over that of the part it hangs from, by default the one it starts in. With a SwingAxis, in
+--- the bone's space and across the capsule, Swing is about that axis alone, and SwingAcross, 0 by default, about the one
+--- across it: a knee bends about one axis
 ---@class RagdollPart
 ---@field Bone string
 ---@field To string|nil
 ---@field Length number|nil
+---@field Direction Vector3|nil
 ---@field Radius number|nil
 ---@field Mass number|nil
 ---@field Swing number|nil
 ---@field Twist number|nil
+---@field Rest Quaternion|nil
+---@field SwingAxis Vector3|nil
+---@field SwingAcross number|nil
 
 --- How a ragdoll is driven towards the pose the animation asks: Driven (false by default), Strength, every joint's from
 --- 0 (limp) to 1 (stiff), and RootStrength, the root's pull towards where the animation has it, from 0 (free) to 1
 --- (held), both 1 by default. JointLoad is how many times its own part's inertia a joint's motor is made for at most,
---- to hold the parts below it too: 1 by default, for the part alone
+--- to hold the parts below it too: 1 by default, for the part alone. KeepMasses, for a ragdoll that is not driven too, has
+--- each part weigh its Mass: by default they are evened out along the limbs, a hand made nearly as heavy as its forearm
 ---@class RagdollDrive
 ---@field Driven boolean|nil
 ---@field Strength number|nil
 ---@field RootStrength number|nil
 ---@field JointLoad number|nil
+---@field KeepMasses boolean|nil
 
 --- Hands the skeleton over to physics from the current pose: every part becomes a capsule joined to the nearest part
 --- above it, and the animation stops driving the skeleton until StopRagdoll. The ragdoll falls on everything but the
@@ -319,6 +328,30 @@ function SkinnedMeshRenderer:SetRagdollStrength(strength, boneName) end
 ---@param strength number
 ---@return boolean
 function SkinnedMeshRenderer:SetRagdollRootStrength(strength) end
+
+--- Leaves the ragdoll's joints a share of their range, from 0 to 1 (clamped), around the same middle: every joint, or,
+--- given a bone, the one of the part that moves it (or the nearest part above it) and those of every part below that one.
+--- A ragdoll starts with the whole of it. Returns false without a ragdoll, or when no part moves the bone
+---@param share number
+---@param boneName string|nil
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollRange(share, boneName) end
+
+--- Sets how many times the solver goes over the ragdoll's joints at each step, over the velocities, then to bring the
+--- joints back together and within their ranges: up to 255, or 0 for the default, 30 and 8 when driven, else the world's.
+--- With more of them, the joints give less under a heavy blow, for a higher cost. Returns false without a ragdoll
+---@param velocity integer
+---@param position integer
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollIterations(velocity, position) end
+
+--- Puts the ragdoll on a collision layer (0 to 15, clamped with a warning; Physics.GetLayerIndex gives a name's): every
+--- part, or, given a bone, the part that moves it (or the nearest part above it) and every part below that one. A ragdoll
+--- starts on the project's ragdoll layer. Returns false without a ragdoll, or when no part moves the bone
+---@param layer integer
+---@param boneName string|nil
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollCollisionLayer(layer, boneName) end
 
 --- Returns the centre of mass of the ragdoll's parts (world space), or nil without a ragdoll
 ---@return Vector3|nil

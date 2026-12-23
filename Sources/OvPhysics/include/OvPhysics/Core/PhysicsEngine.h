@@ -173,8 +173,9 @@ namespace OvPhysics::Core
 		* ragdoll layer, and raycasts never see them. When the settings ask it, they go through the dynamic bodies
 		* @param p_parts (a parent always comes before its children)
 		* @param p_linearVelocity
+		* @param p_keepMasses (false to even the masses out along the limbs, which is steadier)
 		*/
-		std::unique_ptr<Entities::Ragdoll> CreateRagdoll(const std::vector<Settings::RagdollPartSettings>& p_parts, const OvMaths::FVector3& p_linearVelocity);
+		std::unique_ptr<Entities::Ragdoll> CreateRagdoll(const std::vector<Settings::RagdollPartSettings>& p_parts, const OvMaths::FVector3& p_linearVelocity, bool p_keepMasses = false);
 
 	private:
 		void PreUpdate();

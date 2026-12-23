@@ -407,6 +407,28 @@ Lost's first version: Overload 1.9 and the changes below.
   of a driven ragdoll for the parts below its own too, up to that many times its own part's inertia, for a running body
   to keep to its pose. 1 by default, as before. In C++, `Ragdoll::SetJointLoad`. The Lua API is now 1.38.
   See [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
+- **Joints that bend as real ones do**: a part given to `SkinnedMeshRenderer:StartRagdoll` may have a `Rest`, the middle
+  of its joint's range, and a `SwingAxis` with a `SwingAcross`, for a knee or an elbow to bend about one axis and one way.
+  Without them, the limits stand all around the pose the ragdoll starts in, as before. In C++,
+  `RagdollPartSettings::restRotation`, `swingAxis` and `swingAcrossLimit`. The Lua API is now 1.39. See
+  [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **Driven joints hold their range**: a light part that a heavy one falls on, such as a hand under a trunk, was thrown far
+  past the end of its range. The joints of a driven ragdoll now take eight passes at each step to come back together.
+- **A capsule along a direction**: a part of a ragdoll without a bone at its end may have a `Direction`, for the capsule of a
+  head not to lean as its neck does. In C++, `RagdollPart::direction`. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **A ragdoll that changes layer**: `SkinnedMeshRenderer:SetRagdollCollisionLayer` puts a running ragdoll, or a part and
+  those below it, on another collision layer, for a body that stands to go through what the same body falls on. In C++,
+  `Ragdoll::SetPartLayer`. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **A ragdoll whose joints tighten**: `SkinnedMeshRenderer:SetRagdollRange` leaves the joints of a running ragdoll, or
+  that of a part and those below it, a share of their range, for a body to stiffen or to fall within what real joints bear.
+  In C++, `Ragdoll::SetPartRange`. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **Ragdolls solved as finely as needed**: `SkinnedMeshRenderer:SetRagdollIterations` sets how many times the solver goes
+  over a ragdoll's joints at each step, for them to give less under a heavy blow. In C++, `Ragdoll::SetIterations`. See
+  [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
+- **Ragdolls that weigh what they are told**: `KeepMasses`, in the third argument of `SkinnedMeshRenderer:StartRagdoll`, has
+  each part weigh its `Mass`, for hands and feet as light as real ones. By default the masses are evened out along the
+  limbs, as before. In C++, the last argument of `PhysicsEngine::CreateRagdoll`. See
+  [Docs/Physics.md](Docs/Physics.md#ragdolls).
 
 ### Changed
 
@@ -475,6 +497,9 @@ Lost's first version: Overload 1.9 and the changes below.
 - **A driven ragdoll's bones keep their lengths**: each part was drawn where its body stood, and a joint the physics
   left apart, under a shove or in a fast motion, showed as a stretched or a shortened limb, by centimetres; an IK chain
   over it could then fall short of its target. Each part is now drawn at its joint, turned as its body is.
+- **A ragdoll's short parts sank into the ground**: a part about as long as it is wide, such as a head, was a capsule with
+  next to no straight part. The physics took its contacts on its side even as it stood on its end, and a hard fall left
+  it in the ground by up to its radius. It is now a ball. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
 - **A destroyed actor's callbacks**: an actor destroyed in the middle of a frame still had its update, collision and
   trigger callbacks called until the end of it, while its handles already failed: `self.owner:GetTransform()` logged
   "attempt to use a destroyed actor". They are no longer called; `OnDisable` and `OnDestroy` still are.
