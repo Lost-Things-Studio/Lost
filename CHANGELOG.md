@@ -467,6 +467,8 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **Building on Ubuntu 24.04 with libstdc++ 14**: Clang 18 stopped on the actors' Lua bindings, "instantiating fold
+  expression with 264 arguments exceeded expression nesting limit of 256".
 - **A destroyed actor's callbacks**: an actor destroyed in the middle of a frame still had its update, collision and
   trigger callbacks called until the end of it, while its handles already failed: `self.owner:GetTransform()` logged
   "attempt to use a destroyed actor". They are no longer called; `OnDisable` and `OnDestroy` still are.
