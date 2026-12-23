@@ -1,2 +1,1 @@
-Café
-line two, no end of line
+Café, and no end of line

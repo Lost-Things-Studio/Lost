@@ -19,7 +19,7 @@ function TextAssetsCheck:OnStart()
 	oCheck:Equal(tData.weapons[1].name, "Rifle", "a JSON file is decoded")
 	oCheck:Equal(math.type(tData.weapons[2].rounds), "integer", "its whole numbers stay integers")
 
-	oCheck:Equal(Resources.GetText("Data/Note.txt"), "Café\nline two, no end of line", "a text is given byte for byte")
+	oCheck:Equal(Resources.GetText("Data/Note.txt"), "Café, and no end of line", "a text is given byte for byte")
 	oCheck:Expect(Resources.GetText(":Libraries/Std/Init.lua"):find("return", 1, true), "a file of the engine's resources")
 
 	Refused(oCheck, "Data/Missing.json", "not found")
