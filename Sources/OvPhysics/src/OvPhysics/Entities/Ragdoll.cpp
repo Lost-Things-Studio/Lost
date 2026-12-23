@@ -456,6 +456,9 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 	std::vector<float> masses;
 	std::vector<std::vector<size_t>> partsBelow;
 
+	// The share of its range each part's joint has
+	std::vector<float> rangeShares;
+
 	bool driven = false;
 	std::vector<float> strengths;
 	float rootStrength = 1.0f;
@@ -585,6 +588,7 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 		}
 	}
 
+	m_implementation->rangeShares.assign(p_parts.size(), 1.0f);
 	m_implementation->strengths.assign(p_parts.size(), 1.0f);
 	m_implementation->hasPartTarget.assign(p_parts.size(), 0);
 	m_implementation->partTargets.assign(p_parts.size(), JPH::Quat::sIdentity());
@@ -738,6 +742,37 @@ uint16_t OvPhysics::Entities::Ragdoll::GetPartLayer(size_t p_part) const
 	return p_part < GetPartCount() ?
 		m_implementation->system.GetBodyInterface().GetObjectLayer(m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part))) :
 		uint16_t{ 0 };
+}
+
+void OvPhysics::Entities::Ragdoll::SetPartRange(size_t p_part, float p_share)
+{
+	auto& implementation = *m_implementation;
+
+	// A share that is not a number is taken as the whole
+	const float share = std::isfinite(p_share) ? std::clamp(p_share, 0.0f, 1.0f) : 1.0f;
+	const int constraintIndex = p_part < GetPartCount() ? implementation.settings->GetConstraintIndexForBodyIndex(static_cast<int>(p_part)) : -1;
+
+	if (constraintIndex < 0 || implementation.rangeShares[p_part] == share)
+	{
+		return;
+	}
+
+	const auto& range = static_cast<const JPH::SwingTwistConstraintSettings&>(*implementation.settings->mParts[p_part].mToParent);
+	auto* joint = static_cast<JPH::SwingTwistConstraint*>(implementation.ragdoll->GetConstraint(constraintIndex));
+
+	implementation.rangeShares[p_part] = share;
+	joint->SetNormalHalfConeAngle(range.mNormalHalfConeAngle * share);
+	joint->SetPlaneHalfConeAngle(range.mPlaneHalfConeAngle * share);
+	joint->SetTwistMinAngle(range.mTwistMinAngle * share);
+	joint->SetTwistMaxAngle(range.mTwistMaxAngle * share);
+
+	// Asleep, it would stay past the end of what is left
+	implementation.ragdoll->Activate();
+}
+
+float OvPhysics::Entities::Ragdoll::GetPartRange(size_t p_part) const
+{
+	return p_part < m_implementation->rangeShares.size() ? m_implementation->rangeShares[p_part] : 1.0f;
 }
 
 void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)

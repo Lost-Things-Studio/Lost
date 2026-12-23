@@ -195,6 +195,9 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   `Swing` is about that axis alone and `SwingAcross` (0 by default) about the one across it. A knee that goes from
   straight to 140 degrees has the rotation of 70 degrees as its `Rest`, the axis it bends about as its `SwingAxis`,
   `Swing = 70` and a few degrees across. A part that a blow throws past the end of its range comes back within a few steps.
+  `SetRagdollRange(share[, bone])` leaves the joints of a running ragdoll, or that of the part of a bone and those below
+  it, a share of their range, around the same middle. A joint gives a little under a heavy body: a limp one stays within
+  what a real one bears with a little less than its whole range, which it needs while an animation drives it.
 - A ragdoll collides with the kinematic body of its own character, which still stands where the character fell: turn
   that body off, or make it a trigger, before starting the ragdoll.
 
@@ -249,4 +252,4 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   stiff springs along a chain of light parts need them to settle.
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
-  `SetPartLayer`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.
+  `SetPartLayer`, `SetPartRange`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.

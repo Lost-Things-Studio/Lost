@@ -1394,6 +1394,18 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollCollisionLayer(uin
 	return !parts.empty();
 }
 
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRange(float p_share, const std::string& p_boneName)
+{
+	const std::vector<size_t> parts = FindRagdollParts(p_boneName);
+
+	for (const size_t part : parts)
+	{
+		m_ragdoll->SetPartRange(part, p_share);
+	}
+
+	return !parts.empty();
+}
+
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRootStrength(float p_strength)
 {
 	if (!m_ragdoll)

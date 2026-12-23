@@ -1,6 +1,6 @@
 -- The range of a ragdoll's joint, set from a script. A driven mannequin whose left elbow is given a narrow range around
--- 90 degrees keeps it bent there, though the animation has the arm nearly straight; a twin without the range follows the
--- animation. What is not a range is refused, or makes no ragdoll. The capsule of a head goes along its direction
+-- 90 degrees keeps it bent there, though the animation has the arm nearly straight, and closer to its middle once it is
+-- left a share of that range; a twin without the range follows the animation. What is not a range is refused, or makes no ragdoll. The capsule of a head goes along its direction
 local Check = require("Scripts/Checks/Check")
 
 local RagdollRangeCheck = {}
@@ -15,6 +15,9 @@ local BENT = 90
 local SWING = 10
 local ACROSS = 5
 local SLACK = 3
+
+-- The share of that range it is left then
+local SHARE = 0.2
 
 -- How long the capsule of the part at the end of the neck is, in metres
 local LENGTH = 0.4
@@ -125,6 +128,26 @@ local function Begin()
 	oCheck:Expect(Start(t.oTwin), "and one without")
 end
 
+-- The elbow, once left a share of its range, and what is no share
+local function FinishTightened(nRanged)
+	t.nTightened = nWaited > 2.5 and math.max(t.nTightened or 0, nRanged) or nil
+
+	if nWaited < 3 then
+		return
+	end
+
+	local nMost = math.sqrt(2) * SWING * SHARE + SLACK
+	oCheck:Expect(t.nTightened < nMost, string.format("it stays within that share: %.1f degrees from its middle, %.1f allowed", t.nTightened, nMost))
+	oCheck:Expect(not pcall(t.oRanged.SetRagdollRange, t.oRanged, "0.5"), "a share that is no number is refused")
+	oCheck:Expect(not pcall(t.oRanged.SetRagdollRange, t.oRanged, 0.5, 2), "as is a bone that is no name")
+	oCheck:Expect(not t.oRanged:SetRagdollRange(0.5, "tail"), "an unknown bone has no range")
+	t.oRanged:StopRagdoll()
+	t.oTwin:StopRagdoll()
+	oCheck:Expect(not t.oRanged:SetRagdollRange(0.5), "nor has a mannequin without a ragdoll")
+	bDone = true
+	oCheck:Finish()
+end
+
 function RagdollRangeCheck:OnUpdate(nDt)
 	if bDone then
 		return
@@ -142,6 +165,12 @@ function RagdollRangeCheck:OnUpdate(nDt)
 	end
 
 	local nRanged, nTwin = Angle(GetElbow(t.oRanged), t.qRest), Angle(GetElbow(t.oTwin), t.qRest)
+
+	if t.bTightened then
+		FinishTightened(nRanged)
+		return
+	end
+
 	Debug.Log(string.format("RagdollRange: the elbow %.1f degrees from the middle of its range, %.1f without one", nRanged, nTwin))
 	t.nWorst = math.max(t.nWorst or 0, nRanged)
 	t.nLeast = math.min(t.nLeast or 360, nTwin)
@@ -151,10 +180,8 @@ function RagdollRangeCheck:OnUpdate(nDt)
 		local nMost = math.sqrt(2) * SWING + SLACK
 		oCheck:Expect(t.nWorst < nMost, string.format("the elbow stays in its range: %.1f degrees from its middle at worst, %.1f allowed", t.nWorst, nMost))
 		oCheck:Expect(t.nLeast > BENT / 2, string.format("where the animation does not have it: %.1f degrees away at least", t.nLeast))
-		t.oRanged:StopRagdoll()
-		t.oTwin:StopRagdoll()
-		bDone = true
-		oCheck:Finish()
+		oCheck:Expect(t.oRanged:SetRagdollRange(SHARE, "lowerarm.l"), "a running ragdoll's joint is left a share of its range")
+		t.bTightened = true
 	end
 end
 

@@ -329,6 +329,14 @@ function SkinnedMeshRenderer:SetRagdollStrength(strength, boneName) end
 ---@return boolean
 function SkinnedMeshRenderer:SetRagdollRootStrength(strength) end
 
+--- Leaves the ragdoll's joints a share of their range, from 0 to 1 (clamped), around the same middle: every joint, or,
+--- given a bone, the one of the part that moves it (or the nearest part above it) and those of every part below that one.
+--- A ragdoll starts with the whole of it. Returns false without a ragdoll, or when no part moves the bone
+---@param share number
+---@param boneName string|nil
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollRange(share, boneName) end
+
 --- Puts the ragdoll on a collision layer (0 to 15, clamped with a warning; Physics.GetLayerIndex gives a name's): every
 --- part, or, given a bone, the part that moves it (or the nearest part above it) and every part below that one. A ragdoll
 --- starts on the project's ragdoll layer. Returns false without a ragdoll, or when no part moves the bone

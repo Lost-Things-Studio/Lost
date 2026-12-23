@@ -123,6 +123,20 @@ namespace OvPhysics::Entities
 		uint16_t GetPartLayer(size_t p_part) const;
 
 		/**
+		* Leaves a part's joint a share of its range, around the same middle, from the next step on, waking the ragdoll up.
+		* The whole of it until then. A part that stands past the end of what is left comes back within a few steps
+		* @param p_part
+		* @param p_share (0 to 1, clamped)
+		*/
+		void SetPartRange(size_t p_part, float p_share);
+
+		/**
+		* Returns the share of its range a part's joint has
+		* @param p_part
+		*/
+		float GetPartRange(size_t p_part) const;
+
+		/**
 		* Starts or stops driving the ragdoll towards the targets: each joint's motors turn its part towards its target
 		* rotation over its parent part, and the root is pulled towards its target in the world. A driven ragdoll never
 		* sleeps; one that is not driven hangs loose, its motors off

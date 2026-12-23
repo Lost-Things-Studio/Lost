@@ -1078,6 +1078,43 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(puppet.ragdoll->GetPartLayer(0) == PhysicsSettings::kLayerCount - 1);
 	}
 
+	TEST_CASE("a joint left a share of its range stays within it, and has the whole of it back")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+		puppet.ragdoll->SetPartStrength(1, 0.0f);
+
+		// Limp, the upper part leans over as far as it may: 60 degrees with the whole range
+		const auto Lean = [&puppet](float p_share)
+		{
+			puppet.ragdoll->SetPartRange(1, p_share);
+			puppet.ragdoll->AddImpulse(1, { 0.5f, 0.0f, 0.0f });
+
+			for (int step = 0; step < 120; ++step)
+			{
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.Step(1.0f / 60.0f);
+			}
+
+			return puppet.JointError(FQuaternion::Identity);
+		};
+
+		CHECK(puppet.ragdoll->GetPartRange(1) == 1.0f);
+		CHECK(Lean(1.0f) == doctest::Approx(60.0f).epsilon(0.05));
+		CHECK(Lean(0.5f) == doctest::Approx(30.0f).epsilon(0.05));
+		CHECK(puppet.ragdoll->GetPartRange(1) == 0.5f);
+		CHECK(Lean(1.0f) == doctest::Approx(60.0f).epsilon(0.05));
+
+		// Out of 0 to 1, it is clamped, and one that is no number is the whole range. The root has no joint
+		puppet.ragdoll->SetPartRange(1, -1.0f);
+		CHECK(puppet.ragdoll->GetPartRange(1) == 0.0f);
+		puppet.ragdoll->SetPartRange(1, std::numeric_limits<float>::quiet_NaN());
+		CHECK(puppet.ragdoll->GetPartRange(1) == 1.0f);
+		puppet.ragdoll->SetPartRange(0, 0.5f);
+		CHECK(puppet.ragdoll->GetPartRange(0) == 1.0f);
+	}
+
 	TEST_CASE("a target that jumps is taken as still, not as a speed")
 	{
 		Puppet puppet;

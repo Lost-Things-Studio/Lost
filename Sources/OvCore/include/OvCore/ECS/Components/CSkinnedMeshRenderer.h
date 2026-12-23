@@ -619,6 +619,15 @@ namespace OvCore::ECS::Components
 		bool SetRagdollCollisionLayer(uint16_t p_layer, const std::string& p_boneName = {});
 
 		/**
+		* Leaves the joints of the ragdoll a share of their range, around the same middle: every part's, or, given a bone, the
+		* one's of the part that moves it (or the nearest part above it) and of every part below that one. A ragdoll starts
+		* with the whole of it. Returns false without a ragdoll, or when no part moves the bone
+		* @param p_share (0 to 1, clamped)
+		* @param p_boneName
+		*/
+		bool SetRagdollRange(float p_share, const std::string& p_boneName = {});
+
+		/**
 		* Returns the centre of mass of the ragdoll's parts (world space), or nothing without a ragdoll
 		*/
 		std::optional<OvMaths::FVector3> GetRagdollCenterOfMass() const;

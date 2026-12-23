@@ -925,6 +925,20 @@ void BindLuaComponents(sol::state& p_luaState)
 
 			return p_this.SetRagdollRootStrength(p_strength.as<float>());
 		},
+		"SetRagdollRange", [](CSkinnedMeshRenderer& p_this, sol::object p_share, sol::object p_boneName)
+		{
+			if (p_share.get_type() != sol::type::number)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollRange: the share must be a number");
+			}
+
+			if (p_boneName.valid() && p_boneName.get_type() != sol::type::lua_nil && p_boneName.get_type() != sol::type::string)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollRange: the bone must be a name");
+			}
+
+			return p_this.SetRagdollRange(p_share.as<float>(), p_boneName.is<std::string>() ? p_boneName.as<std::string>() : std::string{});
+		},
 		"SetRagdollCollisionLayer", [](CSkinnedMeshRenderer& p_this, sol::object p_layer, sol::object p_boneName)
 		{
 			constexpr int kLastLayer = OvPhysics::Settings::PhysicsSettings::kLayerCount - 1;
