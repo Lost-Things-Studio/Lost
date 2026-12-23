@@ -276,6 +276,8 @@ arm, a leg) so that the last one reaches a target, over the animation: hands on 
     above the tip and the one above that; the tip must hang under the mid and the mid under the root);
   - `hingeAxis` (a `Vector3`, none by default): the axis the mid bone turns about, in its own axes, a knee's or an
     elbow's. A positive turn bends the chain;
+  - `hingeRest` (a `Quaternion`, none by default): with a hinge, the mid bone's rotation in the root bone's axes from which
+    it turns about it, such as that of a straight limb;
   - `weight` (0 to 1, how much of the solved pose replaces the animation's, 1), `positionWeight` (how far the goal
     goes from the animated tip to the target, 1), `rotationWeight` (how much the tip takes the target's rotation, 1),
     `hintWeight` (how much the bend turns towards the hint, 1), `softness` (0 to 0.5, the share of the chain's length
@@ -292,6 +294,9 @@ arm, a leg) so that the last one reaches a target, over the animation: hands on 
   hair, it may be any plane: the hint then twists the root bone to bring the middle joint to it. With one, the mid turns
   about it alone, one way, and the hint turns the hinge itself. A limb posed by the physics, or one that goes from bent to
   straight, needs it. One that lies along either bone cannot bend the chain, and is left out.
+- **Its rest**: with a `hingeAxis` alone, the mid turns from where the pose has it, and keeps what no hinge does: a knee that
+  the physics lean by a few degrees still leans. With a `hingeRest`, it turns from there, and the pose's lean and twist go. A
+  part of the chain's weight takes that part of them away. A `Vector3` or a `Quaternion` of no length is none.
 - **The solve** (`OvCore::Animation::TwoBoneIKSolver`): the analytic one, in the model's space. The middle joint opens
   or closes to the distance of the goal by the law of cosines, then the root turns the tip onto the goal, then the
   chain turns about the line to the goal to bring the middle joint towards the hint. The bones keep their lengths and

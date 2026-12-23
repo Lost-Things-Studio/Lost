@@ -50,9 +50,21 @@ namespace
 		return std::acos(std::clamp(cosine, -1.0f, 1.0f));
 	}
 
-	// The mid's hinge in the model's space, square to the bone that turns about it. Nothing for one that could not bend the
-	// chain: along either bone
-	std::optional<FVector3> FindHinge(const OvCore::Animation::TwoBoneIKInput& p_input, const FVector3& p_upper, const FVector3& p_lower)
+	// What takes the mid from the pose to the hinge's rest, in the model's space: nothing to do without one
+	FQuaternion TurnToRest(const OvCore::Animation::TwoBoneIKInput& p_input)
+	{
+		if (!p_input.hingeRest || FQuaternion::Length(*p_input.hingeRest) < kEpsilon)
+		{
+			return FQuaternion::Identity;
+		}
+
+		const FQuaternion rest = SafeNormalize(p_input.rootRotation) * SafeNormalize(*p_input.hingeRest);
+		return SafeNormalize(rest * FQuaternion::Inverse(SafeNormalize(p_input.midRotation)));
+	}
+
+	// The mid's hinge in the model's space, square to the bone that turns about it, for a mid that is turned first. Nothing
+	// for one that could not bend the chain: along either bone
+	std::optional<FVector3> FindHinge(const OvCore::Animation::TwoBoneIKInput& p_input, const FQuaternion& p_turn, const FVector3& p_upper, const FVector3& p_lower)
 	{
 		if (!p_input.hingeAxis || FVector3::Length(*p_input.hingeAxis) < kEpsilon)
 		{
@@ -60,7 +72,7 @@ namespace
 		}
 
 		const FVector3 along = FVector3::Normalize(p_lower);
-		const FVector3 axis = SafeNormalize(p_input.midRotation) * FVector3::Normalize(*p_input.hingeAxis);
+		const FVector3 axis = p_turn * (SafeNormalize(p_input.midRotation) * FVector3::Normalize(*p_input.hingeAxis));
 		const FVector3 square = axis - along * FVector3::Dot(axis, along);
 
 		if (FVector3::Length(square) < kLeastHinge)
@@ -173,6 +185,7 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 		(!p_input.targetRotation || IsFinite(*p_input.targetRotation)) &&
 		(!p_input.hintPosition || IsFinite(*p_input.hintPosition)) &&
 		(!p_input.hingeAxis || IsFinite(*p_input.hingeAxis)) &&
+		(!p_input.hingeRest || IsFinite(*p_input.hingeRest)) &&
 		std::isfinite(p_settings.positionWeight) && std::isfinite(p_settings.rotationWeight) &&
 		std::isfinite(p_settings.hintWeight) && std::isfinite(p_settings.softness);
 
@@ -187,8 +200,12 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 	const FVector3 c = p_input.tipPosition;
 	const FVector3 goal = FVector3::Lerp(c, p_input.targetPosition, std::clamp(p_settings.positionWeight, 0.0f, 1.0f));
 
+	// The mid's hinge, if it has one, and where the mid turns about it from: its rest, or the pose
 	const FVector3 ab = b - a;
-	const FVector3 bc = c - b;
+	const FQuaternion toRest = TurnToRest(p_input);
+	const auto hinge = FindHinge(p_input, toRest, ab, toRest * (c - b));
+	const FQuaternion fromPose = hinge ? toRest : FQuaternion::Identity;
+	const FVector3 bc = fromPose * (c - b);
 	const float upper = FVector3::Length(ab);
 	const float lower = FVector3::Length(bc);
 	const float length = upper + lower;
@@ -211,7 +228,6 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 
 	// The plane to bend in: the hinge's, else the animation's, else the hint's, else the last frame's, else one square to
 	// the chain
-	const auto hinge = FindHinge(p_input, ab, bc);
 	const float bent = 0.0001f * upper * lower;
 	FVector3 axis = hinge.value_or(FVector3::Cross(ab, bc));
 
@@ -243,8 +259,8 @@ OvCore::Animation::TwoBoneIKResult OvCore::Animation::TwoBoneIKSolver::Solve(con
 	const float after = InteriorAngle(wanted, upper, lower);
 	const FQuaternion midTurn = AngleAxis(axis, hinge ? HingeTurn(axis, ab, bc, after) : before - after);
 
-	FQuaternion midRotation = SafeNormalize(midTurn * p_input.midRotation);
-	FQuaternion tipRotation = SafeNormalize(midTurn * p_input.tipRotation);
+	FQuaternion midRotation = SafeNormalize(midTurn * fromPose * p_input.midRotation);
+	FQuaternion tipRotation = SafeNormalize(midTurn * fromPose * p_input.tipRotation);
 	const FVector3 bentTip = b + midTurn * bc;
 
 	// The root turns the tip onto the line to the goal

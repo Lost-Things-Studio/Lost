@@ -433,6 +433,9 @@ Lost's first version: Overload 1.9 and the changes below.
   about, for a knee or an elbow to bend as it does whatever the pose. Without it, a limb that is nearly straight takes any
   plane, and the hint twists it. In C++, `CTwoBoneIK::Chain::hingeAxis` and `TwoBoneIKInput::hingeAxis`. The Lua API is now
   1.40. See [Docs/Animation.md](Docs/Animation.md#two-bone-ik).
+- **The rest of that hinge**: `hingeRest`, in the same settings, is the rotation the middle bone turns from, as a straight knee
+  has it. What else the pose has it do, a lean or a twist that the physics leave in a knee, goes. In C++,
+  `CTwoBoneIK::Chain::hingeRest` and `TwoBoneIKInput::hingeRest`. The Lua API is now 1.41.
 
 ### Changed
 

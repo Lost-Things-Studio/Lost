@@ -178,6 +178,21 @@ OvCore::ECS::Components::CTwoBoneIK::Chain OvCore::ECS::Components::CTwoBoneIK::
 		p_chain.hingeAxis = std::isfinite(length) && length > 0.000001f ? std::optional{ *p_chain.hingeAxis / length } : std::nullopt;
 	}
 
+	if (p_chain.hingeRest)
+	{
+		const float length = FQuaternion::Length(*p_chain.hingeRest);
+
+		if (!std::isfinite(length) || length <= 0.000001f)
+		{
+			p_chain.hingeRest.reset();
+		}
+		// One that is a rounding away from unit length is left: a file is written again as it was read
+		else if (std::abs(length - 1.0f) > 0.00001f)
+		{
+			p_chain.hingeRest = *p_chain.hingeRest / length;
+		}
+	}
+
 	if (FQuaternion::Length(p_chain.rotationOffset) < 0.000001f)
 	{
 		p_chain.rotationOffset = FQuaternion::Identity;
@@ -580,6 +595,7 @@ void OvCore::ECS::Components::CTwoBoneIK::SolveChain(
 	input.hintPosition = p_runtime.lastHint;
 	input.fallbackAxis = p_runtime.bendAxis;
 	input.hingeAxis = p_chain.hingeAxis;
+	input.hingeRest = p_chain.hingeRest;
 
 	Animation::TwoBoneIKSettings settings = p_chain.settings;
 	settings.weight = status.currentWeight;
@@ -662,6 +678,11 @@ void OvCore::ECS::Components::CTwoBoneIK::OnSerialize(tinyxml2::XMLDocument& p_d
 		{
 			Serializer::SerializeVec3(p_doc, chainNode, "hinge_axis", *chain.hingeAxis);
 		}
+
+		if (chain.hingeRest)
+		{
+			Serializer::SerializeQuat(p_doc, chainNode, "hinge_rest", *chain.hingeRest);
+		}
 	}
 }
 
@@ -725,6 +746,13 @@ void OvCore::ECS::Components::CTwoBoneIK::OnDeserialize(tinyxml2::XMLDocument& p
 			FVector3 axis;
 			Serializer::DeserializeVec3(p_doc, chainNode, "hinge_axis", axis);
 			chain.hingeAxis = axis;
+		}
+
+		if (chainNode->FirstChildElement("hinge_rest"))
+		{
+			FQuaternion rest;
+			Serializer::DeserializeQuat(p_doc, chainNode, "hinge_rest", rest);
+			chain.hingeRest = rest;
 		}
 
 		// A name read twice keeps the first chain
@@ -821,6 +849,12 @@ void OvCore::ECS::Components::CTwoBoneIK::BuildWidgets(OvUI::Internal::WidgetCon
 		GUIDrawer::DrawVec3(columns, "Hinge Axis",
 			[this, i] { return i < m_chains.size() ? m_chains[i].hingeAxis.value_or(FVector3{}) : FVector3{}; },
 			[edit](FVector3 p_value) { edit([&](Chain& p_chain) { p_chain.hingeAxis = p_value; }); },
+			0.05f);
+
+		// Zero for none: the mid then turns about its hinge from where the animation has it
+		GUIDrawer::DrawQuat(columns, "Hinge Rest",
+			[this, i] { return i < m_chains.size() ? m_chains[i].hingeRest.value_or(FQuaternion{ 0.0f, 0.0f, 0.0f, 0.0f }) : FQuaternion::Identity; },
+			[edit](FQuaternion p_value) { edit([&](Chain& p_chain) { p_chain.hingeRest = p_value; }); },
 			0.05f);
 
 		number("Weight", &Animation::TwoBoneIKSettings::weight, 1.0f);
