@@ -217,7 +217,7 @@ TEST_SUITE("Lua modules")
 			REQUIRE(updates.has_value());
 			CHECK(std::get<double>(*updates) == 1.0);
 			CHECK(logs.Count(OvDebug::ELogLevel::LOG_ERROR) == 1);
-			CHECK(logs.Contains(OvDebug::ELogLevel::LOG_ERROR, "Scripts/Broken.lua:1: boom"));
+			CHECK(logs.Contains(OvDebug::ELogLevel::LOG_ERROR, "Broken.lua:1: boom"));
 		}
 	}
 
