@@ -412,6 +412,9 @@ Lost's first version: Overload 1.9 and the changes below.
   Without them, the limits stand all around the pose the ragdoll starts in, as before. In C++,
   `RagdollPartSettings::restRotation`, `swingAxis` and `swingAcrossLimit`. The Lua API is now 1.39. See
   [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **A ragdoll that changes layer**: `SkinnedMeshRenderer:SetRagdollCollisionLayer` puts a running ragdoll, or a part and
+  those below it, on another collision layer, for a body that stands to go through what the same body falls on. In C++,
+  `Ragdoll::SetPartLayer`. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
 
 ### Changed
 

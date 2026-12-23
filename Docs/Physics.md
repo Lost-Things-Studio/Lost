@@ -170,6 +170,10 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   constraints, from its current pose; `StopRagdoll`, `IsRagdoll`, `AddRagdollImpulse`.
 - A ragdoll's bodies are on the project's `physics_ragdoll_layer`, 15 (`Ragdoll`) by default, and collide as that
   layer does. They raise no collision event, and raycasts never return them.
+- `SetRagdollCollisionLayer(layer[, bone])` puts a running ragdoll, or the part of a bone and those below it, on another
+  layer, from the next step on. A driven body whose feet stand on the ground has them on a layer that goes through it, and
+  its parts on one that does not collide with itself; as it falls, all go to one that collides with everything. Two parts
+  that touch as the ragdoll starts go through each other all along, on any layer.
 - With `physics_ragdoll_ignores_dynamic_bodies=true`, they also go through every dynamic body and every character
   controller, so that a falling body never pushes nor trips a living one; they still fall on static and kinematic bodies
   and on each other. The option is off by default.
@@ -237,4 +241,4 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   stiff springs along a chain of light parts need them to settle.
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
-  `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.
+  `SetPartLayer`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and `PhysicsEngine::GetTimeSinceStep`.

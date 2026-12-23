@@ -923,6 +923,30 @@ void BindLuaComponents(sol::state& p_luaState)
 
 			return p_this.SetRagdollRootStrength(p_strength.as<float>());
 		},
+		"SetRagdollCollisionLayer", [](CSkinnedMeshRenderer& p_this, sol::object p_layer, sol::object p_boneName)
+		{
+			constexpr int kLastLayer = OvPhysics::Settings::PhysicsSettings::kLayerCount - 1;
+
+			const double number = p_layer.get_type() == sol::type::number ? p_layer.as<double>() : std::numeric_limits<double>::quiet_NaN();
+
+			if (number != std::floor(number))
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollCollisionLayer: the layer must be an integer");
+			}
+
+			if (p_boneName.valid() && p_boneName.get_type() != sol::type::lua_nil && p_boneName.get_type() != sol::type::string)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollCollisionLayer: the bone must be a name");
+			}
+
+			const auto layer = static_cast<uint16_t>(std::clamp(number, 0.0, static_cast<double>(kLastLayer)));
+			if (layer != number)
+			{
+				OVLOG_WARNING(std::format("SkinnedMeshRenderer:SetRagdollCollisionLayer: no layer {}, {} is used", number, layer));
+			}
+
+			return p_this.SetRagdollCollisionLayer(layer, p_boneName.is<std::string>() ? p_boneName.as<std::string>() : std::string{});
+		},
 		"GetRagdollCenterOfMass", &CSkinnedMeshRenderer::GetRagdollCenterOfMass,
 		"GetRagdollPartVelocity", &CSkinnedMeshRenderer::GetRagdollPartVelocity,
 		"GetRagdollRootOffset", &CSkinnedMeshRenderer::GetRagdollRootOffset

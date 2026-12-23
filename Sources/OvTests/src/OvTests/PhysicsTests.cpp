@@ -624,8 +624,9 @@ namespace
 
 		/**
 		* @param p_range (what changes the joint's range, if anything)
+		* @param p_settings
 		*/
-		explicit Puppet(const std::function<void(OvPhysics::Settings::RagdollPartSettings&)>& p_range = nullptr)
+		explicit Puppet(const std::function<void(OvPhysics::Settings::RagdollPartSettings&)>& p_range = nullptr, const PhysicsSettings& p_settings = MakeSettings()) : World(p_settings)
 		{
 			OvPhysics::Settings::RagdollPartSettings root;
 			root.position = { 0.0f, 10.0f, 0.0f };
@@ -944,6 +945,36 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) == 0.0f);
 		puppet.Step(0.5f);
 		CHECK(puppet.ragdoll->GetPartPosition(0).y < 9.0f);
+	}
+
+	TEST_CASE("a part put on another layer collides as that layer does, and no other part with it")
+	{
+		// The ragdoll's layer goes through the floor, the floor's own does not
+		PhysicsSettings settings = MakeSettings();
+		settings.collisionMasks[3] &= static_cast<uint16_t>(~(1u << settings.ragdollLayer));
+
+		Puppet puppet(nullptr, settings);
+		REQUIRE(puppet.ragdoll);
+		puppet.AddBox({ 0.0f, 8.5f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		CHECK(puppet.ragdoll->GetPartLayer(0) == settings.ragdollLayer);
+
+		// The upper part alone is stopped by the floor, at 9 m: the root hangs under it
+		puppet.ragdoll->SetPartLayer(1, 3);
+		CHECK(puppet.ragdoll->GetPartLayer(0) == settings.ragdollLayer);
+		CHECK(puppet.ragdoll->GetPartLayer(1) == 3);
+		puppet.Step(3.0f);
+		CHECK(puppet.ragdoll->GetPartPosition(1).y > 8.9f);
+		CHECK(puppet.ragdoll->GetPartPosition(0).y < 8.9f);
+
+		// Asleep on the floor, it falls once it goes through it
+		puppet.Step(5.0f);
+		puppet.ragdoll->SetPartLayer(1, settings.ragdollLayer);
+		puppet.Step(1.0f);
+		CHECK(puppet.ragdoll->GetPartPosition(1).y < 8.0f);
+
+		// A layer that is not one is the last one
+		puppet.ragdoll->SetPartLayer(0, 99);
+		CHECK(puppet.ragdoll->GetPartLayer(0) == PhysicsSettings::kLayerCount - 1);
 	}
 
 	TEST_CASE("a target that jumps is taken as still, not as a speed")

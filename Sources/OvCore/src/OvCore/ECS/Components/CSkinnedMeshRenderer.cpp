@@ -1362,45 +1362,26 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::IsRagdollDriven() const
 
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollStrength(float p_strength, const std::string& p_boneName)
 {
-	if (!m_ragdoll || !HasCompatibleModel())
+	const std::vector<size_t> parts = FindRagdollParts(p_boneName);
+
+	for (const size_t part : parts)
 	{
-		return false;
+		m_ragdoll->SetPartStrength(part, p_strength);
 	}
 
-	if (p_boneName.empty())
-	{
-		for (size_t part = 0; part < m_ragdoll->GetPartCount(); ++part)
-		{
-			m_ragdoll->SetPartStrength(part, p_strength);
-		}
+	return !parts.empty();
+}
 
-		return true;
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollCollisionLayer(uint16_t p_layer, const std::string& p_boneName)
+{
+	const std::vector<size_t> parts = FindRagdollParts(p_boneName);
+
+	for (const size_t part : parts)
+	{
+		m_ragdoll->SetPartLayer(part, p_layer);
 	}
 
-	const auto nodeIndex = m_model->GetSkeleton()->FindNodeIndex(p_boneName);
-	const int32_t first = nodeIndex.has_value() ? FindRagdollPart(*nodeIndex) : -1;
-
-	if (first < 0)
-	{
-		return false;
-	}
-
-	// A part comes after the part it hangs from: one pass finds every part below the first
-	std::vector<uint8_t> below(m_ragdollParentPart.size(), 0);
-	below[static_cast<size_t>(first)] = 1;
-
-	for (size_t part = static_cast<size_t>(first); part < m_ragdollParentPart.size(); ++part)
-	{
-		const int32_t parent = m_ragdollParentPart[part];
-
-		if (below[part] || (parent >= 0 && below[static_cast<size_t>(parent)]))
-		{
-			below[part] = 1;
-			m_ragdoll->SetPartStrength(part, p_strength);
-		}
-	}
-
-	return true;
+	return !parts.empty();
 }
 
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRootStrength(float p_strength)
@@ -1495,6 +1476,45 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::DriveRagdoll()
 		DecomposeTransform(m_ragdollTargetPose[m_ragdollNodeByPart[static_cast<size_t>(parent)]], parentPosition, parentRotation, scale);
 		m_ragdoll->SetPartTarget(part, OvMaths::FQuaternion::Normalize(OvMaths::FQuaternion::Inverse(parentRotation) * rotation), ahead);
 	}
+}
+
+std::vector<size_t> OvCore::ECS::Components::CSkinnedMeshRenderer::FindRagdollParts(const std::string& p_boneName) const
+{
+	std::vector<size_t> parts;
+
+	if (!m_ragdoll || !HasCompatibleModel())
+	{
+		return parts;
+	}
+
+	int32_t first = 0;
+
+	if (!p_boneName.empty())
+	{
+		const auto nodeIndex = m_model->GetSkeleton()->FindNodeIndex(p_boneName);
+		first = nodeIndex.has_value() ? FindRagdollPart(*nodeIndex) : -1;
+	}
+
+	if (first < 0)
+	{
+		return parts;
+	}
+
+	// A part comes after the part it hangs from: one pass finds every part below the first
+	std::vector<uint8_t> below(m_ragdollParentPart.size(), 0);
+
+	for (size_t part = static_cast<size_t>(first); part < m_ragdollParentPart.size(); ++part)
+	{
+		const int32_t parent = m_ragdollParentPart[part];
+
+		if (part == static_cast<size_t>(first) || p_boneName.empty() || (parent >= 0 && below[static_cast<size_t>(parent)]))
+		{
+			below[part] = 1;
+			parts.push_back(part);
+		}
+	}
+
+	return parts;
 }
 
 int32_t OvCore::ECS::Components::CSkinnedMeshRenderer::FindRagdollPart(uint32_t p_nodeIndex) const

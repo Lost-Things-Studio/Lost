@@ -25,6 +25,7 @@
 #include <OvDebug/Logger.h>
 
 #include <OvPhysics/Entities/Ragdoll.h>
+#include <OvPhysics/Settings/PhysicsSettings.h>
 #include <OvPhysics/Tools/Conversion.h>
 
 using namespace OvPhysics::Tools;
@@ -696,6 +697,25 @@ float OvPhysics::Entities::Ragdoll::GetMass() const
 	}
 
 	return total;
+}
+
+void OvPhysics::Entities::Ragdoll::SetPartLayer(size_t p_part, uint16_t p_layer)
+{
+	const uint16_t layer = std::min(p_layer, static_cast<uint16_t>(Settings::PhysicsSettings::kLayerCount - 1));
+
+	if (p_part < GetPartCount() && GetPartLayer(p_part) != layer)
+	{
+		// Asleep, it would keep resting on what it now goes through
+		m_implementation->system.GetBodyInterface().SetObjectLayer(m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part)), layer);
+		m_implementation->ragdoll->Activate();
+	}
+}
+
+uint16_t OvPhysics::Entities::Ragdoll::GetPartLayer(size_t p_part) const
+{
+	return p_part < GetPartCount() ?
+		m_implementation->system.GetBodyInterface().GetObjectLayer(m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part))) :
+		uint16_t{ 0 };
 }
 
 void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)

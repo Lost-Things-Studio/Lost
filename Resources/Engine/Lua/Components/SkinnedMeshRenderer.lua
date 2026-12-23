@@ -326,6 +326,14 @@ function SkinnedMeshRenderer:SetRagdollStrength(strength, boneName) end
 ---@return boolean
 function SkinnedMeshRenderer:SetRagdollRootStrength(strength) end
 
+--- Puts the ragdoll on a collision layer (0 to 15, clamped with a warning; Physics.GetLayerIndex gives a name's): every
+--- part, or, given a bone, the part that moves it (or the nearest part above it) and every part below that one. A ragdoll
+--- starts on the project's ragdoll layer. Returns false without a ragdoll, or when no part moves the bone
+---@param layer integer
+---@param boneName string|nil
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollCollisionLayer(layer, boneName) end
+
 --- Returns the centre of mass of the ragdoll's parts (world space), or nil without a ragdoll
 ---@return Vector3|nil
 function SkinnedMeshRenderer:GetRagdollCenterOfMass() end

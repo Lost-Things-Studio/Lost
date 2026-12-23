@@ -106,6 +106,20 @@ namespace OvPhysics::Entities
 		float GetMass() const;
 
 		/**
+		* Puts a part on a collision layer, from the next step on, waking the ragdoll up. Its layer is the one the ragdoll
+		* is made on until then. Two parts that touch as the ragdoll is made still go through each other, on any layer
+		* @param p_part
+		* @param p_layer (0 to 15, clamped)
+		*/
+		void SetPartLayer(size_t p_part, uint16_t p_layer);
+
+		/**
+		* Returns the collision layer of a part
+		* @param p_part
+		*/
+		uint16_t GetPartLayer(size_t p_part) const;
+
+		/**
 		* Starts or stops driving the ragdoll towards the targets: each joint's motors turn its part towards its target
 		* rotation over its parent part, and the root is pulled towards its target in the world. A driven ragdoll never
 		* sleeps; one that is not driven hangs loose, its motors off

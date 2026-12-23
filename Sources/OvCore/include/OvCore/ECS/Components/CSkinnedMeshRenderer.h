@@ -604,6 +604,15 @@ namespace OvCore::ECS::Components
 		bool SetRagdollRootStrength(float p_strength);
 
 		/**
+		* Puts the ragdoll's parts on a collision layer: every part, or, given a bone, the part that moves it (or the
+		* nearest part above it) and every part below that one. A ragdoll starts on the project's ragdoll layer. Returns
+		* false without a ragdoll, or when no part moves the bone
+		* @param p_layer (0 to 15, clamped)
+		* @param p_boneName
+		*/
+		bool SetRagdollCollisionLayer(uint16_t p_layer, const std::string& p_boneName = {});
+
+		/**
 		* Returns the centre of mass of the ragdoll's parts (world space), or nothing without a ragdoll
 		*/
 		std::optional<OvMaths::FVector3> GetRagdollCenterOfMass() const;
@@ -711,6 +720,13 @@ namespace OvCore::ECS::Components
 		bool ConsumePoseEvaluationTime(float p_deltaTime, bool p_force);
 		std::optional<uint32_t> GetNodeIndexFromBoneIndex(uint32_t p_boneIndex) const;
 		int32_t FindRagdollPart(uint32_t p_nodeIndex) const;
+
+		/**
+		* Returns the ragdoll's part that moves a bone, or the nearest part above it, and every part below that one: every
+		* part when the bone has no name, and none without a ragdoll or when no part moves the bone
+		* @param p_boneName
+		*/
+		std::vector<size_t> FindRagdollParts(const std::string& p_boneName) const;
 		void DriveRagdoll();
 		void RecomputeBoneMatricesFromLocalPose();
 		float GetAnimationDurationSeconds(uint32_t p_layer) const;
