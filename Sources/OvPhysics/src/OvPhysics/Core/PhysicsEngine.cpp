@@ -64,7 +64,7 @@ namespace
 
 	// What a step works in, set aside once. Room for every contact takes 9.4 MiB of it, however few there are. What the
 	// bodies and their joints take grows with them, and a step takes from the heap what goes past the rest
-	constexpr size_t kTempAllocatorSize = 10 * 1024 * 1024;
+	constexpr uint32_t kTempAllocatorSize = 10 * 1024 * 1024;
 
 	using PhysicalObjectEvent = OvTools::Eventing::Event<PhysicalObject&> PhysicalObject::*;
 
