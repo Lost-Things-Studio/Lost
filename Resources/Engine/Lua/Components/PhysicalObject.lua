@@ -80,6 +80,33 @@ function PhysicalObject:AddForce(force) end
 ---@param impulse Vector3
 function PhysicalObject:AddImpulse(impulse) end
 
+--- Adds a force at a point of the world, applied over the next physics step: out of line with the center of mass, it turns
+--- the object as well. A character controller takes it as AddForce does, and never turns
+---@param force Vector3
+---@param point Vector3
+function PhysicalObject:AddForceAtPoint(force, point) end
+
+--- Adds an impulse at a point of the world: out of line with the center of mass, it turns the object as well. A character
+--- controller takes it as AddImpulse does, and never turns
+---@param impulse Vector3
+---@param point Vector3
+function PhysicalObject:AddImpulseAtPoint(impulse, point) end
+
+--- Adds a torque, in world space, along the axis it turns about, applied over the next physics step
+---@param torque Vector3
+function PhysicalObject:AddTorque(torque) end
+
+--- Adds an angular impulse, in world space: the angular velocity changes at once
+---@param impulse Vector3
+function PhysicalObject:AddAngularImpulse(impulse) end
+
+--- Returns the torque that gives the object an angular acceleration, in radians a second squared, as its mass is spread and
+--- it is turned now. The axes its angular factor locks take none, and neither does a static or kinematic object, nor a
+--- character controller
+---@param angularAcceleration Vector3
+---@return Vector3
+function PhysicalObject:GetTorqueFor(angularAcceleration) end
+
 --- Clear forces
 function PhysicalObject:ClearForces() end
 

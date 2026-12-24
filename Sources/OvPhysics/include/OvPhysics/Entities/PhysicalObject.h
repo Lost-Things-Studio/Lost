@@ -72,6 +72,41 @@ namespace OvPhysics::Entities
 		virtual void AddImpulse(const OvMaths::FVector3& p_impulse);
 
 		/**
+		* Adds a force at a point, applied over the next physics step: out of line with the center of mass, it turns the
+		* physical object as well
+		* @param p_force
+		* @param p_point (in world space)
+		*/
+		virtual void AddForceAtPoint(const OvMaths::FVector3& p_force, const OvMaths::FVector3& p_point);
+
+		/**
+		* Adds an impulse at a point: out of line with the center of mass, it turns the physical object as well
+		* @param p_impulse
+		* @param p_point (in world space)
+		*/
+		virtual void AddImpulseAtPoint(const OvMaths::FVector3& p_impulse, const OvMaths::FVector3& p_point);
+
+		/**
+		* Adds a torque, applied over the next physics step. It does nothing to a character controller
+		* @param p_torque (in world space, along the axis it turns about)
+		*/
+		void AddTorque(const OvMaths::FVector3& p_torque);
+
+		/**
+		* Adds an angular impulse: the angular velocity changes at once. It does nothing to a character controller
+		* @param p_impulse (in world space, along the axis it turns about)
+		*/
+		void AddAngularImpulse(const OvMaths::FVector3& p_impulse);
+
+		/**
+		* Returns the torque that gives the physical object an angular acceleration, as its mass is spread and it is turned
+		* now. The axes its angular factor locks take none, and neither does what the physics does not turn: a static or
+		* kinematic object, a character controller
+		* @param p_angularAcceleration (in world space, in radians a second squared)
+		*/
+		OvMaths::FVector3 GetTorqueFor(const OvMaths::FVector3& p_angularAcceleration) const;
+
+		/**
 		* Clear forces
 		*/
 		virtual void ClearForces();

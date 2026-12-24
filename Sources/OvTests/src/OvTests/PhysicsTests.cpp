@@ -382,6 +382,180 @@ TEST_SUITE("Physics debris")
 	}
 }
 
+namespace
+{
+	constexpr float kPushStep = 1.0f / 60.0f;
+
+	/**
+	* A plank alone, without gravity, turned aside: 1 x 0.4 x 0.2 m and 6 kg, its inertia about its own axes that of a full
+	* box
+	*/
+	struct Plank : World
+	{
+		const float mass = 6.0f;
+		const FVector3 size = { 1.0f, 0.4f, 0.2f };
+		const FQuaternion rotation = FQuaternion({ 20.0f, 65.0f, -40.0f });
+		const FVector3 inertia =
+		{
+			mass * (size.y * size.y + size.z * size.z) / 12.0f,
+			mass * (size.x * size.x + size.z * size.z) / 12.0f,
+			mass * (size.x * size.x + size.y * size.y) / 12.0f
+		};
+		PhysicalBox& body = AddBox({ 3.0f, 2.0f, -1.0f }, size * 0.5f, 0, false);
+
+		Plank()
+		{
+			engine.SetGravity(FVector3::Zero);
+			body.SetMass(mass);
+			transforms[0]->SetLocalRotation(rotation);
+			Step(kPushStep);
+		}
+
+		/**
+		* The angular velocity an angular impulse gives the plank, both in world space
+		*/
+		FVector3 GetSpinFrom(const FVector3& p_impulse) const
+		{
+			const FVector3 local = FQuaternion::RotatePoint(p_impulse, FQuaternion::Inverse(rotation));
+			return FQuaternion::RotatePoint({ local.x / inertia.x, local.y / inertia.y, local.z / inertia.z }, rotation);
+		}
+	};
+
+	void CheckVector(const FVector3& p_actual, const FVector3& p_expected, float p_tolerance = 0.001f)
+	{
+		CAPTURE(p_actual.x);
+		CAPTURE(p_actual.y);
+		CAPTURE(p_actual.z);
+		CAPTURE(p_expected.x);
+		CAPTURE(p_expected.y);
+		CAPTURE(p_expected.z);
+		CHECK(FVector3::Distance(p_actual, p_expected) <= p_tolerance);
+	}
+}
+
+TEST_SUITE("Physics pushes")
+{
+	TEST_CASE("an impulse at a point moves a body as one at its center does, and turns it by its lever")
+	{
+		Plank plank;
+		const FVector3 impulse = { 1.5f, -3.0f, 6.0f };
+		const FVector3 center = plank.body.GetTransform().GetWorldPosition();
+
+		SUBCASE("beside its center")
+		{
+			const FVector3 lever = { 0.3f, 0.1f, -0.2f };
+			plank.body.AddImpulseAtPoint(impulse, center + lever);
+			CheckVector(plank.body.GetLinearVelocity(), impulse / plank.mass);
+			CheckVector(plank.body.GetAngularVelocity(), plank.GetSpinFrom(FVector3::Cross(lever, impulse)));
+		}
+
+		SUBCASE("in line with its center: it does not turn")
+		{
+			plank.body.AddImpulseAtPoint(impulse, center - impulse * 0.1f);
+			CheckVector(plank.body.GetLinearVelocity(), impulse / plank.mass);
+			CheckVector(plank.body.GetAngularVelocity(), FVector3::Zero);
+		}
+	}
+
+	TEST_CASE("a force at a point counts over the next step alone, and can be cleared before it")
+	{
+		Plank plank;
+		const FVector3 force = { 20.0f, 40.0f, -30.0f };
+		const FVector3 lever = { -0.1f, 0.2f, 0.3f };
+		const FVector3 point = plank.body.GetTransform().GetWorldPosition() + lever;
+
+		plank.body.AddForceAtPoint(force, point);
+		CheckVector(plank.body.GetLinearVelocity(), FVector3::Zero);
+		plank.body.ClearForces();
+		plank.Step(kPushStep);
+		CheckVector(plank.body.GetLinearVelocity(), FVector3::Zero);
+		CheckVector(plank.body.GetAngularVelocity(), FVector3::Zero);
+
+		plank.body.AddForceAtPoint(force, point);
+		plank.Step(kPushStep);
+		CheckVector(plank.body.GetLinearVelocity(), force * kPushStep / plank.mass);
+		CheckVector(plank.body.GetAngularVelocity(), plank.GetSpinFrom(FVector3::Cross(lever, force) * kPushStep), 0.01f);
+
+		plank.Step(kPushStep);
+		CheckVector(plank.body.GetLinearVelocity(), force * kPushStep / plank.mass);
+	}
+
+	TEST_CASE("a torque and an angular impulse turn a body where it is, as its mass is spread")
+	{
+		Plank plank;
+		const FVector3 impulse = { 0.05f, -0.1f, 0.08f };
+
+		SUBCASE("an angular impulse: at once")
+		{
+			plank.body.AddAngularImpulse(impulse);
+			CheckVector(plank.body.GetAngularVelocity(), plank.GetSpinFrom(impulse));
+		}
+
+		SUBCASE("a torque: over the next step")
+		{
+			plank.body.AddTorque(impulse / kPushStep);
+			CheckVector(plank.body.GetAngularVelocity(), FVector3::Zero);
+			plank.Step(kPushStep);
+			CheckVector(plank.body.GetAngularVelocity(), plank.GetSpinFrom(impulse), 0.01f);
+		}
+
+		CheckVector(plank.body.GetLinearVelocity(), FVector3::Zero);
+	}
+
+	TEST_CASE("the torque for an angular acceleration gives it, whatever way the body is turned and whatever axes it has")
+	{
+		Plank plank;
+		const FVector3 spin = { 1.0f, -2.0f, 0.5f };
+
+		SUBCASE("free")
+		{
+			plank.body.AddAngularImpulse(plank.body.GetTorqueFor(spin));
+			CheckVector(plank.body.GetAngularVelocity(), spin);
+		}
+
+		SUBCASE("one axis locked: none is asked about it")
+		{
+			plank.body.SetAngularFactor({ 1.0f, 0.0f, 1.0f });
+			const FVector3 torque = plank.body.GetTorqueFor(spin);
+			CHECK(torque.y == doctest::Approx(0.0f));
+			plank.body.AddAngularImpulse(torque);
+			CheckVector(plank.body.GetAngularVelocity(), { spin.x, 0.0f, spin.z });
+		}
+
+		SUBCASE("every axis locked: none at all")
+		{
+			plank.body.SetAngularFactor(FVector3::Zero);
+			CheckVector(plank.body.GetTorqueFor(spin), FVector3::Zero);
+		}
+
+		SUBCASE("kinematic: none at all")
+		{
+			plank.body.SetKinematic(true);
+			CheckVector(plank.body.GetTorqueFor(spin), FVector3::Zero);
+		}
+
+		SUBCASE("static: none at all")
+		{
+			plank.body.SetStatic(true);
+			CheckVector(plank.body.GetTorqueFor(spin), FVector3::Zero);
+		}
+	}
+
+	TEST_CASE("a static body is moved by none of them")
+	{
+		Plank plank;
+		plank.body.SetStatic(true);
+		const FVector3 before = plank.body.GetTransform().GetWorldPosition();
+
+		plank.body.AddForceAtPoint({ 0.0f, 900.0f, 0.0f }, FVector3::Zero);
+		plank.body.AddImpulseAtPoint({ 0.0f, 90.0f, 0.0f }, FVector3::Zero);
+		plank.body.AddTorque({ 90.0f, 0.0f, 0.0f });
+		plank.body.AddAngularImpulse({ 9.0f, 0.0f, 0.0f });
+		plank.Step(0.5f);
+		CheckVector(plank.body.GetTransform().GetWorldPosition(), before);
+	}
+}
+
 TEST_SUITE("Physics sleep")
 {
 	/**
@@ -436,6 +610,29 @@ TEST_SUITE("Physics sleep")
 		REQUIRE(rest.crate.IsSleeping());
 		rest.crate.SetAngularVelocity({ 0.0f, 6.0f, 0.0f });
 		CHECK_FALSE(rest.crate.IsSleeping());
+	}
+
+	TEST_CASE("a push at a point, a torque and an angular impulse wake a sleeping body, and none of nothing does")
+	{
+		Rest rest;
+		const FVector3 corner = { 0.25f, 1.0f, 0.25f };
+		const std::vector<std::function<void(const FVector3&)>> pushes =
+		{
+			[&](const FVector3& p_push) { rest.crate.AddForceAtPoint(p_push, corner); },
+			[&](const FVector3& p_push) { rest.crate.AddImpulseAtPoint(p_push, corner); },
+			[&](const FVector3& p_push) { rest.crate.AddTorque(p_push); },
+			[&](const FVector3& p_push) { rest.crate.AddAngularImpulse(p_push); }
+		};
+
+		for (const auto& push : pushes)
+		{
+			REQUIRE(rest.crate.IsSleeping());
+			push(FVector3::Zero);
+			CHECK(rest.crate.IsSleeping());
+			push({ 0.0f, 0.1f, 0.0f });
+			CHECK_FALSE(rest.crate.IsSleeping());
+			rest.Step(3.0f);
+		}
 	}
 
 	TEST_CASE("a sleeping body wakes when what it rests on is removed, moved, made a trigger or goes through it")

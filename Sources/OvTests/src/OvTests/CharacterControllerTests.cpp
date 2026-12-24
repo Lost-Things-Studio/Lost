@@ -442,6 +442,21 @@ TEST_SUITE("Character controller")
 		world.Step(kStep);
 		CHECK(character.GetLinearVelocity().z == doctest::Approx(1.0f));
 
+		// Wherever they are given, they move it as much, and nothing turns it
+		const FVector3 shoulder = { 0.3f, kStandingHeight + 0.5f, 0.0f };
+		character.SetLinearVelocity({ 0.0f, 0.0f, 0.0f });
+		character.AddImpulseAtPoint({ 140.0f, 0.0f, 0.0f }, shoulder);
+		character.AddForceAtPoint({ 0.0f, 0.0f, 70.0f * 60.0f }, shoulder);
+		character.AddTorque({ 0.0f, 50.0f, 0.0f });
+		character.AddAngularImpulse({ 0.0f, 50.0f, 0.0f });
+		world.Step(kStep);
+		CHECK(character.GetLinearVelocity().x == doctest::Approx(2.0f));
+		CHECK(character.GetLinearVelocity().z == doctest::Approx(1.0f));
+		CHECK(character.GetAngularVelocity().y == 0.0f);
+		CHECK(character.GetTorqueFor({ 0.0f, 1.0f, 0.0f }).y == 0.0f);
+		character.SetLinearVelocity({ 0.0f, 0.0f, 1.0f });
+		character.GetTransform().SetLocalPosition({ 0.0f, kStandingHeight, 0.0f });
+
 		auto& box = world.AddBox({ 2.0f, 0.5f, 5.0f }, { 0.5f, 0.5f, 0.5f }, FQuaternion::Identity, false);
 		box.SetMass(5.0f);
 		world.Step(0.5f);
