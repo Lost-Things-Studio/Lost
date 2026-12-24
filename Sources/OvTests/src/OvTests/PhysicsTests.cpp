@@ -18,6 +18,7 @@
 #include <OvPhysics/Core/PhysicsEngine.h>
 #include <OvPhysics/Entities/PhysicalBox.h>
 #include <OvPhysics/Entities/Ragdoll.h>
+#include <OvTests/TestUtils.h>
 
 using OvMaths::FQuaternion;
 using OvMaths::FVector3;
@@ -560,6 +561,34 @@ TEST_SUITE("Physics sleep")
 	}
 }
 
+namespace
+{
+#ifdef NDEBUG
+	constexpr bool kPhysicsAsserts = false;
+#else
+	// Jolt's own assertions stop a debug build as soon as a step leaves a contact out
+	constexpr bool kPhysicsAsserts = true;
+#endif
+
+	/**
+	* Dynamic boxes a metre wide in rows, columns and layers, the lowest layer standing at height 0
+	* @param p_world
+	* @param p_side (the boxes in a row, and the rows in a layer)
+	* @param p_layers
+	* @param p_spacing (from the centre of a box to the next one's, in metres)
+	*/
+	void AddHeap(World& p_world, int p_side, int p_layers, float p_spacing)
+	{
+		for (int index = 0; index < p_side * p_side * p_layers; ++index)
+		{
+			const float x = static_cast<float>(index % p_side);
+			const float y = static_cast<float>(index / (p_side * p_side));
+			const float z = static_cast<float>(index / p_side % p_side);
+			p_world.AddBox({ x * p_spacing, y * p_spacing + 0.5f, z * p_spacing }, { 0.5f, 0.5f, 0.5f }, 0, false);
+		}
+	}
+}
+
 TEST_SUITE("Physics engine")
 {
 	TEST_CASE("an engine created after another is gone gets the new bodies")
@@ -610,6 +639,17 @@ TEST_SUITE("Physics engine")
 		// The box, on no gravity along X and without damping, went as far as the time given says
 		CHECK(simulated == doctest::Approx(14.0f * kStep));
 		CHECK(box.GetTransform().GetWorldPosition().x == doctest::Approx(6.0f * simulated).epsilon(1e-4));
+	}
+
+	TEST_CASE("a step that leaves contacts out says so, once" * doctest::skip(kPhysicsAsserts))
+	{
+		// Boxes that all touch their neighbours, some 27,000 contacts
+		World world;
+		AddHeap(world, 24, 16, 0.99f);
+
+		OvTests::LogCapture logs;
+		world.Step(0.1f);
+		CHECK(logs.Count(OvDebug::ELogLevel::LOG_ERROR) == 1);
 	}
 }
 
@@ -696,6 +736,37 @@ namespace
 
 TEST_SUITE("Passive ragdolls")
 {
+	TEST_CASE("a crowd of them is simulated, whatever a step takes of the memory set aside for it")
+	{
+		constexpr size_t kParts = 16;
+		constexpr size_t kRagdolls = 200;
+
+		// Bodies of as many parts as a person's, one hanging from the other
+		std::vector<OvPhysics::Settings::RagdollPartSettings> parts(kParts);
+		PhysicsEngine engine(MakeSettings());
+		std::vector<std::unique_ptr<OvPhysics::Entities::Ragdoll>> ragdolls;
+
+		for (size_t index = 0; index < kRagdolls; ++index)
+		{
+			for (size_t part = 0; part < kParts; ++part)
+			{
+				parts[part].parent = static_cast<int>(part) - 1;
+				parts[part].position = { static_cast<float>(index), 0.3f * static_cast<float>(part), 0.0f };
+				parts[part].capsuleEnd = { 0.0f, 0.3f, 0.0f };
+				parts[part].radius = 0.08f;
+				parts[part].mass = 5.0f;
+			}
+
+			ragdolls.push_back(engine.CreateRagdoll(parts, FVector3::Zero));
+			REQUIRE(ragdolls.back());
+		}
+
+		engine.Update(0.1f);
+
+		const auto fell = [](const auto& p_ragdoll) { return p_ragdoll->GetPartPosition(0).y < -0.01f; };
+		CHECK(std::count_if(ragdolls.begin(), ragdolls.end(), fell) == static_cast<std::ptrdiff_t>(kRagdolls));
+	}
+
 	TEST_CASE("the masses are evened out along the limbs, or kept as they are given")
 	{
 		// A light part on a heavy one, their middles 0.4 m apart

@@ -205,6 +205,7 @@ namespace OvPhysics::Core
 		std::unique_ptr<ContactListener> m_contactListener;
 		std::unique_ptr<JPH::PhysicsSystem> m_physicsSystem;
 		float m_accumulatedTime = 0.0f;
+		bool m_contactsLost = false; // Whether a step ever left contacts out, which is told once
 		uint32_t m_ragdollCount = 0;
 		OvTools::Eventing::ListenerID m_createdListener = 0;
 		OvTools::Eventing::ListenerID m_destroyedListener = 0;
