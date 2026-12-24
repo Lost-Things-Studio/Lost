@@ -59,6 +59,12 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
 - Heights given by `SetHeights` and a mesh collider's triangles come from scripts and are not saved with the scene or
   the prefab: the script that sets them sets them again when the scene loads.
 
+## How much a step holds
+
+- A step holds 20,480 contacts at most, between all the bodies awake. Beyond, some are left out and bodies may go through
+  one another: an error tells it once in the log. Boxes in a heap make about three each.
+- There can be 65,536 bodies, ragdolls' parts included. A step takes the memory they and their joints need.
+
 ## Triggers and contacts
 
 - A trigger has no collision response. A collider can be switched to a trigger and back at run time

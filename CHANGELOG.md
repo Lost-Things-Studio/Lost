@@ -653,3 +653,7 @@ Lost's first version: Overload 1.9 and the changes below.
   float, which rounds every seed past 16777216, and 4294967296 passed.
 - **A game's output sent to a file or a pipe on Windows** gets there. A release build wrote it to the terminal it was
   started from instead, and the file stayed empty.
+- **A crowd of ragdolls no longer ends the game**: a step of the physics worked in 10 MiB set aside, and aborted without a
+  word when its bodies and joints took more, from some 150 ragdolls of 16 parts. It now takes what it lacks from the heap.
+- **Contacts left out are told**: a step that meets more than the 20,480 it can hold logs an error, once. Bodies went
+  through one another without a word. See [Docs/Physics.md](Docs/Physics.md#how-much-a-step-holds).

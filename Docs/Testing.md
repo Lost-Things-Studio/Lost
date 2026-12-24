@@ -25,7 +25,7 @@ It covers:
 | Save storage | The paths a script may name, writing and reading, the errors, the limits, links never followed |
 | Lua Json, Lua Storage | The bindings in a bare Lua state: round trips, refused values, the project's limits, the sandbox |
 | Project settings | Layer names and ignored pairs, the save folder's name, the runtime limits and their ranges |
-| Physics layers, queries, engine | Layers by name, bodies that go through each other, casts and overlaps on a column of boxes, a second engine, the time an update simulates (whole steps, ten at most) |
+| Physics layers, queries, engine | Layers by name, bodies that go through each other, casts and overlaps on a column of boxes, a second engine, the time an update simulates (whole steps, ten at most), a step that leaves contacts out telling it once, a crowd of 200 ragdolls |
 | Physics debris | Debris resting on static and kinematic bodies, through a dynamic body and other debris; no event and no query meeting it, until it is an ordinary body again |
 | Physics sleep | A body at rest asleep, a zero velocity leaving it so, woken by an impulse, a force, a velocity, a spin; woken when the floor under it is switched off, moved down, made a trigger or put on a layer it goes through, when a kinematic platform under it moves, when it is moved itself, when a static body appears where it rests, and by a change of gravity; contact and trigger stays kept between bodies asleep, and a stop once one leaves |
 | Frame info | The primitives a draw makes in each mode, and none from too few elements |

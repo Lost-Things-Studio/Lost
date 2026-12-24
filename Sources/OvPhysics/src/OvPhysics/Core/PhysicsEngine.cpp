@@ -61,6 +61,9 @@ namespace
 	constexpr uint32_t kMaxContactConstraints = 20480;
 	constexpr uint32_t kObjectLayerCount = OvPhysics::Settings::PhysicsSettings::kLayerCount;
 	constexpr uint32_t kBroadPhaseLayerCount = 1;
+
+	// What a step works in, set aside once. Room for every contact takes 9.4 MiB of it, however few there are. What the
+	// bodies and their joints take grows with them, and a step takes from the heap what goes past the rest
 	constexpr size_t kTempAllocatorSize = 10 * 1024 * 1024;
 
 	using PhysicalObjectEvent = OvTools::Eventing::Event<PhysicalObject&> PhysicalObject::*;
@@ -355,7 +358,7 @@ OvPhysics::Core::PhysicsEngine::PhysicsEngine(const Settings::PhysicsSettings & 
 	JPH::Factory::sInstance = m_factory.get();
 	JPH::RegisterTypes();
 
-	m_tempAllocator = std::make_unique<JPH::TempAllocatorImpl>(kTempAllocatorSize);
+	m_tempAllocator = std::make_unique<JPH::TempAllocatorImplWithMallocFallback>(kTempAllocatorSize);
 	m_jobSystem = std::make_unique<JPH::JobSystemThreadPool>(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers);
 
 	m_broadPhaseLayerInterface = std::make_unique<JPH::BroadPhaseLayerInterfaceTable>(kObjectLayerCount, kBroadPhaseLayerCount);
@@ -465,7 +468,13 @@ float OvPhysics::Core::PhysicsEngine::Update(float p_deltaTime)
 	// The characters move first, against the world as it is, then their bodies follow them during the simulation
 	UpdateCharacters(simulatedTime);
 
-	m_physicsSystem->Update(simulatedTime, simulatedStepCount, m_tempAllocator.get(), m_jobSystem.get());
+	const auto errors = m_physicsSystem->Update(simulatedTime, simulatedStepCount, m_tempAllocator.get(), m_jobSystem.get());
+
+	if (errors != JPH::EPhysicsUpdateError::None && !m_contactsLost)
+	{
+		m_contactsLost = true;
+		OVLOG_ERROR("Physics: a step met more contacts than the " + std::to_string(kMaxContactConstraints) + " it can hold and left some out. Bodies may go through one another");
+	}
 
 	PostUpdate();
 
