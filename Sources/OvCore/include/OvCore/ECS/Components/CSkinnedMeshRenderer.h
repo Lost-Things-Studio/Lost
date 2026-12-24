@@ -17,6 +17,7 @@
 #include <OvMaths/FMatrix4.h>
 #include <OvMaths/FQuaternion.h>
 #include <OvMaths/FVector3.h>
+#include <OvPhysics/Settings/RagdollLoad.h>
 
 namespace OvCore::ECS { class Actor; }
 namespace OvPhysics::Entities { class Ragdoll; }
@@ -626,6 +627,15 @@ namespace OvCore::ECS::Components
 		* @param p_boneName
 		*/
 		bool SetRagdollRange(float p_share, const std::string& p_boneName = {});
+
+		/**
+		* Has the ragdoll's part of a bone carry masses fixed to it, in place of those it carried: it weighs them too, its
+		* centre of mass goes towards them, and it is as much harder to turn as they are far from it. None takes them all
+		* away, and a ragdoll starts without any. Returns false without a ragdoll, or when no part has that very bone
+		* @param p_boneName
+		* @param p_loads (in the bone's space, in metres whatever the scale of the bone)
+		*/
+		bool SetRagdollLoads(const std::string& p_boneName, const std::vector<OvPhysics::Settings::RagdollLoad>& p_loads);
 
 		/**
 		* Sets how many times the solver goes over the ragdoll's joints at each step: over the velocities, then to bring the

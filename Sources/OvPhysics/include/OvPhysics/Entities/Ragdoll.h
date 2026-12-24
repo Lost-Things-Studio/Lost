@@ -13,6 +13,7 @@
 
 #include <OvMaths/FQuaternion.h>
 #include <OvMaths/FVector3.h>
+#include <OvPhysics/Settings/RagdollLoad.h>
 #include <OvPhysics/Settings/RagdollPartSettings.h>
 
 namespace JPH { class PhysicsSystem; }
@@ -107,6 +108,15 @@ namespace OvPhysics::Entities
 		* Returns the mass of every part together, in kilograms
 		*/
 		float GetMass() const;
+
+		/**
+		* Has a part carry masses fixed to it, in place of those it carried, waking the ragdoll up: it weighs them too, its
+		* centre of mass goes towards them, and it is as much harder to turn as they are far from it. None takes them all
+		* away. A load whose mass is not above zero, or whose place is not a number, is left out
+		* @param p_part
+		* @param p_loads
+		*/
+		void SetPartLoads(size_t p_part, const std::vector<Settings::RagdollLoad>& p_loads);
 
 		/**
 		* Puts a part on a collision layer, from the next step on, waking the ragdoll up. Its layer is the one the ragdoll

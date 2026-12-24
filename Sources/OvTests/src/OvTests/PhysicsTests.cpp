@@ -1593,3 +1593,189 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(FVector3::Length(puppet.ragdoll->GetPartAngularVelocity(9)) == 0.0f);
 	}
 }
+
+TEST_SUITE("Ragdoll loads")
+{
+	using OvPhysics::Settings::RagdollLoad;
+
+	TEST_CASE("a part weighs what it carries, where it carries it, until it carries it no more")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		const FVector3 bare = puppet.ragdoll->GetCenterOfMass();
+
+		const auto IsAt = [&](const FVector3& p_center) { return FVector3::Distance(puppet.ragdoll->GetCenterOfMass(), p_center) < 0.0005f; };
+
+		// Two masses, of 6 and 4 kg, on a part at 10.4 m
+		puppet.ragdoll->SetPartLoads(1, { { 6.0f, { 0.5f, 0.0f, 0.0f } }, { 4.0f, { 0.0f, 0.1f, 0.3f } } });
+		CHECK(puppet.ragdoll->GetMass() == doctest::Approx(20.0f).epsilon(0.001));
+		CHECK(IsAt((bare * 10.0f + FVector3{ 0.5f, 10.4f, 0.0f } * 6.0f + FVector3{ 0.0f, 10.5f, 0.3f } * 4.0f) / 20.0f));
+
+		// The part itself stays where it is
+		CHECK(FVector3::Distance(puppet.ragdoll->GetPartPosition(1), { 0.0f, 10.4f, 0.0f }) < 0.0001f);
+
+		// Others take their place
+		puppet.ragdoll->SetPartLoads(1, { { 10.0f, { 0.0f, 0.0f, -0.4f } } });
+		CHECK(puppet.ragdoll->GetMass() == doctest::Approx(20.0f).epsilon(0.001));
+		CHECK(IsAt((bare * 10.0f + FVector3{ 0.0f, 10.4f, -0.4f } * 10.0f) / 20.0f));
+
+		puppet.ragdoll->SetPartLoads(1, {});
+		CHECK(puppet.ragdoll->GetMass() == doctest::Approx(10.0f).epsilon(0.001));
+		CHECK(IsAt(bare));
+	}
+
+	TEST_CASE("a load that weighs nothing or is nowhere is left out, and a part that is not there carries none")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float infinity = std::numeric_limits<float>::infinity();
+
+		puppet.ragdoll->SetPartLoads(0, { { 0.0f, FVector3::One }, { -3.0f, FVector3::One }, { nan, FVector3::One }, { infinity, FVector3::One }, { 5.0f, { nan, 0.0f, 0.0f } }, { 5.0f, { 0.0f, infinity, 0.0f } } });
+		puppet.ragdoll->SetPartLoads(9, { { 5.0f, FVector3::Zero } });
+		CHECK(puppet.ragdoll->GetMass() == doctest::Approx(10.0f).epsilon(0.001));
+
+		puppet.Step(0.5f);
+		CHECK(IsFinite(puppet.ragdoll->GetPartPosition(1)));
+	}
+
+	/**
+	* A light part hung from a held root, and left to swing about their joint with the given loads
+	* Returns the time it takes to come back where it goes the same way, in seconds
+	*/
+	float MeasureSwing(const std::vector<RagdollLoad>& p_loads)
+	{
+		World world;
+		std::vector<OvPhysics::Settings::RagdollPartSettings> parts(2);
+
+		parts[0].position = { 0.0f, 10.0f, 0.0f };
+		parts[0].capsuleEnd = { 0.0f, 0.4f, 0.0f };
+		parts[0].mass = 100.0f;
+		parts[1].parent = 0;
+		parts[1].position = { 0.0f, 10.0f, 0.0f };
+		parts[1].capsuleEnd = { 0.0f, -0.4f, 0.0f };
+		parts[1].mass = 0.1f;
+		parts[1].swingLimit = std::numbers::pi_v<float> / 3.0f;
+
+		const auto ragdoll = world.engine.CreateRagdoll(parts, FVector3::Zero, true);
+		REQUIRE(ragdoll);
+		ragdoll->SetDriven(true);
+		ragdoll->SetPartStrength(1, 0.0f);
+		ragdoll->SetPartLoads(1, p_loads);
+		ragdoll->AddImpulse(1, { 1.0f, 0.0f, 0.0f });
+
+		// Between the first two times it goes through the middle the way it was sent
+		std::vector<float> through;
+		float before = 1.0f;
+		for (float time = 0.0f; time < 10.0f && through.size() < 2; time += 1.0f / 60.0f)
+		{
+			ragdoll->SetRootTarget(parts[0].position, FQuaternion::Identity);
+			world.Step(1.0f / 60.0f);
+
+			const float turn = ragdoll->GetPartRotation(1).z;
+			if (before < 0.0f && turn >= 0.0f)
+			{
+				through.push_back(time - turn / (turn - before) / 60.0f);
+			}
+
+			before = turn;
+		}
+
+		REQUIRE(through.size() == 2);
+		return through[1] - through[0];
+	}
+
+	TEST_CASE("a part is as much harder to turn as what it carries is far from its joint: it swings as a pendulum of such masses")
+	{
+		const float gravity = 9.81f;
+
+		const auto GetPendulum = [&](const std::vector<RagdollLoad>& p_loads)
+		{
+			float inertia = 0.0f;
+			float moment = 0.0f;
+			for (const auto& load : p_loads)
+			{
+				inertia += load.mass * FVector3::Dot(load.position, load.position);
+				moment -= load.mass * load.position.y;
+			}
+
+			return 2.0f * std::numbers::pi_v<float> * std::sqrt(inertia / (gravity * moment));
+		};
+
+		// The same mass with the same centre, close to it, along the part and across it
+		const std::vector<RagdollLoad> close{ { 20.0f, { 0.0f, -0.4f, 0.0f } } };
+		const std::vector<RagdollLoad> along{ { 10.0f, { 0.0f, -1.0f, 0.0f } }, { 10.0f, { 0.0f, 0.2f, 0.0f } } };
+		const std::vector<RagdollLoad> across{ { 10.0f, { 0.6f, -0.4f, 0.0f } }, { 10.0f, { -0.6f, -0.4f, 0.0f } } };
+
+		for (const auto& loads : { close, along, across })
+		{
+			CHECK(MeasureSwing(loads) == doctest::Approx(GetPendulum(loads)).epsilon(0.02));
+		}
+	}
+
+	TEST_CASE("a part that spins goes on as it went once it carries something, no point of it faster")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->AddImpulse(1, { 3.0f, 0.0f, 8.0f });
+		puppet.Step(0.1f);
+
+		const FVector3 turning = puppet.ragdoll->GetPartAngularVelocity(1);
+		const FVector3 ahead = puppet.ragdoll->GetPartPosition(1, 0.05f);
+		REQUIRE(FVector3::Length(turning) > 1.0f);
+
+		puppet.ragdoll->SetPartLoads(1, { { 15.0f, { 0.4f, 0.3f, 0.0f } } });
+		CHECK(FVector3::Distance(puppet.ragdoll->GetPartAngularVelocity(1), turning) < 0.001f);
+		CHECK(FVector3::Distance(puppet.ragdoll->GetPartPosition(1, 0.05f), ahead) < 0.0005f);
+	}
+
+	TEST_CASE("a joint is made for what its part carries: it brings it to a new target as fast as the bare part")
+	{
+		// What is left of 20 degrees after two steps
+		const auto GetLeft = [](const std::vector<RagdollLoad>& p_loads)
+		{
+			Puppet puppet;
+			REQUIRE(puppet.ragdoll);
+			puppet.ragdoll->SetDriven(true);
+			puppet.ragdoll->SetPartLoads(1, p_loads);
+
+			// A root that the part does not turn as it goes
+			puppet.ragdoll->SetPartLoads(0, { { 500.0f, { -1.0f, 0.4f, -1.0f } }, { 500.0f, { 1.0f, 0.4f, 1.0f } } });
+
+			for (int step = 0; step < 2; ++step)
+			{
+				puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+				puppet.ragdoll->SetPartTarget(1, AboutX(20.0f));
+				puppet.Step(1.0f / 60.0f);
+			}
+
+			return puppet.JointError(AboutX(20.0f));
+		};
+
+		const float bare = GetLeft({});
+		CHECK(bare < 10.0f);
+		CHECK(GetLeft({ { 15.0f, { 0.0f, 0.4f, 0.0f } } }) < bare * 1.1f);
+	}
+
+	TEST_CASE("a driven body holds what it carries, and its parts stay together")
+	{
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+		puppet.ragdoll->SetPartLoads(1, { { 20.0f, { 0.0f, 0.2f, 0.25f } } });
+		puppet.ragdoll->SetPartLoads(0, { { 5.0f, { 0.2f, 0.0f, 0.0f } } });
+
+		for (int step = 0; step < 120; ++step)
+		{
+			puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+			puppet.ragdoll->SetPartTarget(1, FQuaternion::Identity);
+			puppet.Step(1.0f / 60.0f);
+		}
+
+		CHECK(puppet.JointError(FQuaternion::Identity) < 1.0f);
+		CHECK(FVector3::Length(puppet.ragdoll->GetRootOffset()) < 0.005f);
+
+		const FVector3 joint = puppet.ragdoll->GetPartPosition(0) + puppet.ragdoll->GetPartRotation(0) * FVector3{ 0.0f, 0.4f, 0.0f };
+		CHECK(FVector3::Distance(puppet.ragdoll->GetPartPosition(1), joint) < 0.003f);
+	}
+}
