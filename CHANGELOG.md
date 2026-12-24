@@ -436,6 +436,10 @@ Lost's first version: Overload 1.9 and the changes below.
 - **The rest of that hinge**: `hingeRest`, in the same settings, is the rotation the middle bone turns from, as a straight knee
   has it. What else the pose has it do, a lean or a twist that the physics leave in a knee, goes. In C++,
   `CTwoBoneIK::Chain::hingeRest` and `TwoBoneIKInput::hingeRest`. The Lua API is now 1.41.
+- **Bodies pushed at a point, and turned by a torque**: `PhysicalObject:AddForceAtPoint` and `AddImpulseAtPoint` push a body
+  where they are given and turn it as well, `AddTorque` and `AddAngularImpulse` turn it alone, and `GetTorqueFor` tells the
+  torque that gives it an angular acceleration, for a script to hold it with a bounded strength. The same names in C++, on
+  `CPhysicalObject` and `PhysicalObject`. The Lua API is now 1.42. See [Docs/Physics.md](Docs/Physics.md#moving-bodies).
 
 ### Changed
 

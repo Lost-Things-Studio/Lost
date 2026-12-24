@@ -39,6 +39,38 @@ namespace OvCore::ECS::Components
 		void AddImpulse(const OvMaths::FVector3& p_impulse);
 
 		/**
+		* Adds a force at a point, applied over the next physics step (see OvPhysics::Entities::PhysicalObject)
+		* @param p_force
+		* @param p_point (in world space)
+		*/
+		void AddForceAtPoint(const OvMaths::FVector3& p_force, const OvMaths::FVector3& p_point);
+
+		/**
+		* Adds an impulse at a point (see OvPhysics::Entities::PhysicalObject)
+		* @param p_impulse
+		* @param p_point (in world space)
+		*/
+		void AddImpulseAtPoint(const OvMaths::FVector3& p_impulse, const OvMaths::FVector3& p_point);
+
+		/**
+		* Adds a torque, applied over the next physics step
+		* @param p_torque (in world space)
+		*/
+		void AddTorque(const OvMaths::FVector3& p_torque);
+
+		/**
+		* Adds an angular impulse
+		* @param p_impulse (in world space)
+		*/
+		void AddAngularImpulse(const OvMaths::FVector3& p_impulse);
+
+		/**
+		* Returns the torque that gives the body an angular acceleration, in radians a second squared
+		* @param p_angularAcceleration (in world space)
+		*/
+		OvMaths::FVector3 GetTorqueFor(const OvMaths::FVector3& p_angularAcceleration) const;
+
+		/**
 		* Clear forces
 		*/
 		void ClearForces();

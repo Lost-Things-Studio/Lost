@@ -204,6 +204,16 @@ void OvPhysics::Entities::CharacterController::AddImpulse(const OvMaths::FVector
 	}
 }
 
+void OvPhysics::Entities::CharacterController::AddForceAtPoint(const OvMaths::FVector3& p_force, const OvMaths::FVector3&)
+{
+	AddForce(p_force);
+}
+
+void OvPhysics::Entities::CharacterController::AddImpulseAtPoint(const OvMaths::FVector3& p_impulse, const OvMaths::FVector3&)
+{
+	AddImpulse(p_impulse);
+}
+
 void OvPhysics::Entities::CharacterController::ClearForces()
 {
 	m_force = OvMaths::FVector3::Zero;

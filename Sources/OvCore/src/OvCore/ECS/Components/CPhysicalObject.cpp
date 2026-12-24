@@ -36,6 +36,31 @@ void OvCore::ECS::Components::CPhysicalObject::AddImpulse(const OvMaths::FVector
 	m_physicalObject->AddImpulse(p_impulse);
 }
 
+void OvCore::ECS::Components::CPhysicalObject::AddForceAtPoint(const OvMaths::FVector3& p_force, const OvMaths::FVector3& p_point)
+{
+	m_physicalObject->AddForceAtPoint(p_force, p_point);
+}
+
+void OvCore::ECS::Components::CPhysicalObject::AddImpulseAtPoint(const OvMaths::FVector3& p_impulse, const OvMaths::FVector3& p_point)
+{
+	m_physicalObject->AddImpulseAtPoint(p_impulse, p_point);
+}
+
+void OvCore::ECS::Components::CPhysicalObject::AddTorque(const OvMaths::FVector3& p_torque)
+{
+	m_physicalObject->AddTorque(p_torque);
+}
+
+void OvCore::ECS::Components::CPhysicalObject::AddAngularImpulse(const OvMaths::FVector3& p_impulse)
+{
+	m_physicalObject->AddAngularImpulse(p_impulse);
+}
+
+OvMaths::FVector3 OvCore::ECS::Components::CPhysicalObject::GetTorqueFor(const OvMaths::FVector3& p_angularAcceleration) const
+{
+	return m_physicalObject->GetTorqueFor(p_angularAcceleration);
+}
+
 void OvCore::ECS::Components::CPhysicalObject::ClearForces()
 {
 	m_physicalObject->ClearForces();

@@ -78,6 +78,15 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   given, even against a wall. Measure real speed from displacement, or move the body with a character controller,
   whose `GetRealVelocity()` gives it.
 - A script that rewrites the linear velocity every step wipes any impulse; apply pushes through the same script.
+- `AddForce(force)` pushes a dynamic body at its centre of mass over the next step, and `AddImpulse(impulse)` at once.
+  `AddForceAtPoint(force, point)` and `AddImpulseAtPoint(impulse, point)` push it at a point of the world, and so turn it
+  as well: a door by its handle, a crate by its corner. `AddTorque(torque)` and `AddAngularImpulse(impulse)` turn it
+  alone. All are in world space, wake the body, and do nothing to a static or kinematic one. Forces and torques add up
+  until the next step, which uses them up; `ClearForces` drops them.
+- `GetTorqueFor(angularAcceleration)` is the torque that gives a body an angular acceleration, in radians a second squared,
+  as its mass is spread and it is turned now; `GetMass()` times an acceleration is the same for a force. To hold a body
+  to a place with a strength that gives way, work out in `OnFixedUpdate` the acceleration that takes it there, turn it into a
+  force and a torque, and bound them.
 - A body only moves on physics steps, 60 a second: above 60 FPS, it and whatever follows it (a camera, a model) move
   in jerks, unless it is interpolated.
 - A kinematic body follows its transform by jumping to it at each step, at no speed: it pushes what is in its way but

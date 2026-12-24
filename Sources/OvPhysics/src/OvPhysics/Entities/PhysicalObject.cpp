@@ -152,6 +152,80 @@ void OvPhysics::Entities::PhysicalObject::AddImpulse(const OvMaths::FVector3& p_
 	}
 }
 
+void OvPhysics::Entities::PhysicalObject::AddForceAtPoint(const OvMaths::FVector3& p_force, const OvMaths::FVector3& p_point)
+{
+	if (m_body->IsDynamic())
+	{
+		m_body->AddForce(Conversion::ToJoltVector3(p_force), Conversion::ToJoltVector3(p_point));
+
+		if (!IsZero(p_force))
+		{
+			WakeUp();
+		}
+	}
+}
+
+void OvPhysics::Entities::PhysicalObject::AddImpulseAtPoint(const OvMaths::FVector3& p_impulse, const OvMaths::FVector3& p_point)
+{
+	if (m_body->IsDynamic())
+	{
+		m_body->AddImpulse(Conversion::ToJoltVector3(p_impulse), Conversion::ToJoltVector3(p_point));
+
+		if (!IsZero(p_impulse))
+		{
+			WakeUp();
+		}
+	}
+}
+
+void OvPhysics::Entities::PhysicalObject::AddTorque(const OvMaths::FVector3& p_torque)
+{
+	if (m_body->IsDynamic())
+	{
+		m_body->AddTorque(Conversion::ToJoltVector3(p_torque));
+
+		if (!IsZero(p_torque))
+		{
+			WakeUp();
+		}
+	}
+}
+
+void OvPhysics::Entities::PhysicalObject::AddAngularImpulse(const OvMaths::FVector3& p_impulse)
+{
+	if (m_body->IsDynamic())
+	{
+		m_body->AddAngularImpulse(Conversion::ToJoltVector3(p_impulse));
+
+		if (!IsZero(p_impulse))
+		{
+			WakeUp();
+		}
+	}
+}
+
+OvMaths::FVector3 OvPhysics::Entities::PhysicalObject::GetTorqueFor(const OvMaths::FVector3& p_angularAcceleration) const
+{
+	if (!m_body->IsDynamic())
+	{
+		return OvMaths::FVector3::Zero;
+	}
+
+	const JPH::Vec3 free
+	{
+		m_angularFactor.x != 0.0f ? 1.0f : 0.0f,
+		m_angularFactor.y != 0.0f ? 1.0f : 0.0f,
+		m_angularFactor.z != 0.0f ? 1.0f : 0.0f
+	};
+
+	// The inverse of the inertia has nothing along a locked axis. A 1 there leaves the others as they are, and lets it be
+	// inverted
+	const JPH::Mat44 inverseInertia = m_body->GetInverseInertia() + JPH::Mat44::sScale(JPH::Vec3::sReplicate(1.0f) - free);
+	const JPH::Vec3 acceleration = Conversion::ToJoltVector3(p_angularAcceleration) * free;
+
+	return Conversion::ToOvVector3(inverseInertia.Inversed3x3().Multiply3x3(acceleration));
+}
+
 void OvPhysics::Entities::PhysicalObject::ClearForces()
 {
 	if (m_body->IsDynamic())

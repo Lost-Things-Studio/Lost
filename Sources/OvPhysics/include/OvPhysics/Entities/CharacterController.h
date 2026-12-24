@@ -145,6 +145,20 @@ namespace OvPhysics::Entities
 		void AddImpulse(const OvMaths::FVector3& p_impulse) override;
 
 		/**
+		* Adds a force, whatever its point: a character is never turned by a push
+		* @param p_force
+		* @param p_point
+		*/
+		void AddForceAtPoint(const OvMaths::FVector3& p_force, const OvMaths::FVector3& p_point) override;
+
+		/**
+		* Adds an impulse, whatever its point: a character is never turned by a push
+		* @param p_impulse
+		* @param p_point
+		*/
+		void AddImpulseAtPoint(const OvMaths::FVector3& p_impulse, const OvMaths::FVector3& p_point) override;
+
+		/**
 		* Clears the forces not applied yet
 		*/
 		void ClearForces() override;
