@@ -8,12 +8,14 @@
 #include <cmath>
 #include <numbers>
 #include <string>
+#include <utility>
 
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Constraints/SixDOFConstraint.h>
@@ -205,6 +207,56 @@ namespace
 		settings->mTwistMinAngle = -twistLimit;
 		settings->mTwistMaxAngle = twistLimit;
 		return settings;
+	}
+
+	/**
+	* What a body weighs, how its mass is spread about its centre, and where that centre is in the body's own space
+	*/
+	struct Bulk
+	{
+		JPH::MassProperties mass;
+		JPH::Vec3 center = JPH::Vec3::sZero();
+	};
+
+	/**
+	* A body with loads fixed to it. A load whose mass is not above zero, or whose place is not a number, is left out
+	*/
+	Bulk AddLoads(const Bulk& p_bare, const std::vector<OvPhysics::Settings::RagdollLoad>& p_loads)
+	{
+		std::vector<std::pair<float, JPH::Vec3>> points{ { p_bare.mass.mMass, p_bare.center } };
+		for (const auto& load : p_loads)
+		{
+			const float distance = OvMaths::FVector3::Length(load.position);
+
+			if (std::isfinite(load.mass) && load.mass > 0.0f && std::isfinite(distance))
+			{
+				points.emplace_back(load.mass, Conversion::ToJoltVector3(load.position));
+			}
+		}
+
+		Bulk whole;
+		whole.mass.mMass = 0.0f;
+		for (const auto& [mass, position] : points)
+		{
+			whole.mass.mMass += mass;
+			whole.center += mass * position;
+		}
+
+		whole.center /= whole.mass.mMass;
+
+		// The body's own inertia, and that of each mass away from the centre of them all
+		whole.mass.mInertia = p_bare.mass.mInertia;
+		for (const auto& [mass, position] : points)
+		{
+			JPH::MassProperties point;
+			point.mMass = mass;
+			point.mInertia = JPH::Mat44::sZero();
+			point.Translate(position - whole.center);
+			whole.mass.mInertia += point.mInertia;
+		}
+
+		whole.mass.mInertia.SetColumn4(3, JPH::Vec4(0.0f, 0.0f, 0.0f, 1.0f));
+		return whole;
 	}
 }
 
@@ -752,6 +804,51 @@ float OvPhysics::Entities::Ragdoll::GetMass() const
 	}
 
 	return total;
+}
+
+void OvPhysics::Entities::Ragdoll::SetPartLoads(size_t p_part, const std::vector<Settings::RagdollLoad>& p_loads)
+{
+	if (p_part >= GetPartCount())
+	{
+		return;
+	}
+
+	auto& implementation = *m_implementation;
+	const JPH::BodyCreationSettings& made = implementation.settings->mParts[p_part];
+	const Bulk bare{ made.GetMassProperties(), made.GetShape()->GetCenterOfMass() };
+	const Bulk whole = AddLoads(bare, p_loads);
+
+	const JPH::BodyID bodyID = implementation.ragdoll->GetBodyID(static_cast<int>(p_part));
+	JPH::BodyInterface& bodies = implementation.system.GetBodyInterface();
+	const JPH::Vec3 moved = whole.center - bodies.GetShape(bodyID)->GetCenterOfMass();
+
+	// The velocity is the centre of mass's, which goes elsewhere in the part: no point of the part goes faster for it
+	const JPH::Vec3 velocity = bodies.GetPointVelocity(bodyID, bodies.GetWorldTransform(bodyID) * whole.center);
+	const JPH::Shape* shape = p_loads.empty() ? made.GetShape() : new JPH::OffsetCenterOfMassShape(made.GetShape(), whole.center - bare.center);
+	bodies.SetShape(bodyID, shape, false, JPH::EActivation::DontActivate);
+	bodies.SetLinearVelocity(bodyID, velocity);
+
+	{
+		const JPH::BodyLockWrite lock(implementation.system.GetBodyLockInterface(), bodyID);
+		if (lock.Succeeded())
+		{
+			lock.GetBody().GetMotionProperties()->SetMassProperties(JPH::EAllowedDOFs::All, whole.mass);
+		}
+	}
+
+	// The joints know their points by the centres of mass
+	for (size_t constraint = 0; constraint < implementation.ragdoll->GetConstraintCount(); ++constraint)
+	{
+		implementation.ragdoll->GetConstraint(static_cast<int>(constraint))->NotifyShapeChanged(bodyID, moved);
+	}
+
+	if (implementation.rootAnchor)
+	{
+		implementation.rootAnchor->NotifyShapeChanged(bodyID, moved);
+	}
+
+	implementation.masses[p_part] = whole.mass.mMass;
+	implementation.ragdoll->Activate();
 }
 
 void OvPhysics::Entities::Ragdoll::SetPartLayer(size_t p_part, uint16_t p_layer)

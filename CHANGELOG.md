@@ -440,6 +440,10 @@ Lost's first version: Overload 1.9 and the changes below.
   where they are given and turn it as well, `AddTorque` and `AddAngularImpulse` turn it alone, and `GetTorqueFor` tells the
   torque that gives it an angular acceleration, for a script to hold it with a bounded strength. The same names in C++, on
   `CPhysicalObject` and `PhysicalObject`. The Lua API is now 1.42. See [Docs/Physics.md](Docs/Physics.md#moving-bodies).
+- **What the parts of a ragdoll carry**: `SkinnedMeshRenderer:SetRagdollLoads(bone, { { Mass, Position }, ... })` fixes masses
+  to the part of a bone while the ragdoll runs, a vest or a pack. The part weighs them, its centre of mass goes towards them,
+  and it is harder to turn as they are far from it. In C++, `OvPhysics::Entities::Ragdoll::SetPartLoads` and
+  `CSkinnedMeshRenderer::SetRagdollLoads`. The Lua API is now 1.43. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
 
 ### Changed
 

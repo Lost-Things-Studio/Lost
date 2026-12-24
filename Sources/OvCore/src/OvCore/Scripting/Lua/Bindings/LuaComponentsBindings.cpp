@@ -939,6 +939,48 @@ void BindLuaComponents(sol::state& p_luaState)
 
 			return p_this.SetRagdollRange(p_share.as<float>(), p_boneName.is<std::string>() ? p_boneName.as<std::string>() : std::string{});
 		},
+		"SetRagdollLoads", [](CSkinnedMeshRenderer& p_this, sol::object p_boneName, sol::object p_loads)
+		{
+			if (p_boneName.get_type() != sol::type::string)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollLoads: the bone must be a name");
+			}
+
+			if (p_loads.get_type() != sol::type::table)
+			{
+				throw sol::error("SkinnedMeshRenderer:SetRagdollLoads: the loads are a list of { Mass, Position }");
+			}
+
+			std::vector<OvPhysics::Settings::RagdollLoad> loads;
+			const sol::table list = p_loads.as<sol::table>();
+
+			for (size_t index = 1; index <= list.size(); ++index)
+			{
+				const sol::object entry = list[index];
+				if (entry.get_type() != sol::type::table)
+				{
+					throw sol::error("SkinnedMeshRenderer:SetRagdollLoads: a load is a table { Mass, Position }");
+				}
+
+				const sol::object mass = entry.as<sol::table>()["Mass"];
+				const sol::object position = entry.as<sol::table>()["Position"];
+
+				// Lua would take a string of digits for a number
+				if (mass.get_type() != sol::type::number || !(mass.as<float>() > 0.0f) || !std::isfinite(mass.as<float>()))
+				{
+					throw sol::error("SkinnedMeshRenderer:SetRagdollLoads: a load's 'Mass' must be a number above 0");
+				}
+
+				if (!position.is<FVector3>() || !std::isfinite(FVector3::Length(position.as<FVector3>())))
+				{
+					throw sol::error("SkinnedMeshRenderer:SetRagdollLoads: a load's 'Position' must be a Vector3 of finite numbers");
+				}
+
+				loads.push_back({ mass.as<float>(), position.as<FVector3>() });
+			}
+
+			return p_this.SetRagdollLoads(p_boneName.as<std::string>(), loads);
+		},
 		"SetRagdollIterations", [](CSkinnedMeshRenderer& p_this, sol::object p_velocity, sol::object p_position)
 		{
 			const auto read = [](const sol::object& p_count, const char* p_name)

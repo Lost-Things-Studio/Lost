@@ -1406,6 +1406,25 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollRange(float p_shar
 	return !parts.empty();
 }
 
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollLoads(const std::string& p_boneName, const std::vector<OvPhysics::Settings::RagdollLoad>& p_loads)
+{
+	if (!m_ragdoll || !HasCompatibleModel())
+	{
+		return false;
+	}
+
+	const auto nodeIndex = m_model->GetSkeleton()->FindNodeIndex(p_boneName);
+	const int32_t part = nodeIndex.has_value() ? m_ragdollPartByNode[*nodeIndex] : -1;
+
+	if (part < 0)
+	{
+		return false;
+	}
+
+	m_ragdoll->SetPartLoads(static_cast<size_t>(part), p_loads);
+	return true;
+}
+
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::SetRagdollIterations(uint32_t p_velocity, uint32_t p_position)
 {
 	if (m_ragdoll)

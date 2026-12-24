@@ -204,6 +204,12 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   four fifths of the one it hangs from: the joints are steadier, and a hand is nearly as heavy as its forearm. With
   `{ KeepMasses = true }` as the third argument of `StartRagdoll`, each part weighs its `Mass`. A body driven to a pose keeps
   closer to it with hands and feet as light as real ones; a heavy part on a light one takes it past its limits further.
+- **What a part carries**: `SetRagdollLoads(bone, { { Mass = 12, Position = Vector3.new(0, 0.1, 0.15) }, ... })` fixes masses
+  to the part of a bone, in place of those it carried, while the ragdoll runs: a vest on a chest, a pack, tools on a belt.
+  Each is at a point of the bone's space, in metres whatever the bone's scale. The part weighs them too, its centre of mass
+  goes towards them, and it is as much harder to turn as they are far from it; its capsule stays as it is. The joints of a
+  driven ragdoll are made for them, up to their `JointLoad`. An empty list takes them away, and a ragdoll starts without any.
+  The bone must have a part of its own: false for another one, or without a ragdoll.
 - **The range of a joint**: a part swings away from the middle of its range by `Swing` degrees at most, and twists about
   its capsule by `Twist` either way. The middle is the pose the ragdoll starts in, or the part's `Rest`: the rotation of
   its bone over that of the part it hangs from. With a `SwingAxis`, a vector in the bone's space, across the capsule,
@@ -269,5 +275,5 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   elbow aside: at a run, by up to 17 degrees past its range with the defaults, and by up to 11 with 50 and 40.
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
-  `SetPartLayer`, `SetPartRange`, `SetIterations`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and
+  `SetPartLayer`, `SetPartRange`, `SetPartLoads`, `SetIterations`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and
   `PhysicsEngine::GetTimeSinceStep`.

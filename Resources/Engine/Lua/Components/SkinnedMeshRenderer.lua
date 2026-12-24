@@ -337,6 +337,20 @@ function SkinnedMeshRenderer:SetRagdollRootStrength(strength) end
 ---@return boolean
 function SkinnedMeshRenderer:SetRagdollRange(share, boneName) end
 
+--- A mass fixed to a part of a ragdoll: how much, in kilograms, above 0, and where, in the space of the part's bone, in
+--- metres whatever the bone's scale
+---@class RagdollLoad
+---@field Mass number
+---@field Position Vector3
+
+--- Has the ragdoll's part of a bone carry masses fixed to it, in place of those it carried: it weighs them too, its centre
+--- of mass goes towards them, and it is as much harder to turn as they are far from it. An empty list takes them all away,
+--- and a ragdoll starts without any. Returns false without a ragdoll, or when no part has that very bone
+---@param boneName string
+---@param loads RagdollLoad[]
+---@return boolean
+function SkinnedMeshRenderer:SetRagdollLoads(boneName, loads) end
+
 --- Sets how many times the solver goes over the ragdoll's joints at each step, over the velocities, then to bring the
 --- joints back together and within their ranges: up to 255, or 0 for the default, 30 and 8 when driven, else the world's.
 --- With more of them, the joints give less under a heavy blow, for a higher cost. Returns false without a ragdoll
