@@ -35,7 +35,7 @@ namespace OvEditor::Core
 	class ProjectHubPanel : public OvUI::Panels::PanelWindow
 	{
 	public:
-		ProjectHubPanel() : PanelWindow("Overload - Project Hub", true)
+		ProjectHubPanel() : PanelWindow("Lost - Project Hub", true)
 		{
 			resizable = false;
 			movable = false;
@@ -274,7 +274,7 @@ void OvEditor::Core::ProjectHub::SetupContext()
 	/* Settings */
 	OvWindowing::Settings::DeviceSettings deviceSettings;
 	OvWindowing::Settings::WindowSettings windowSettings;
-	windowSettings.title = "Overload - Project Hub";
+	windowSettings.title = "Lost - Project Hub";
 	windowSettings.width = 1000;
 	windowSettings.height = 580;
 	windowSettings.maximized = false;
@@ -302,7 +302,7 @@ void OvEditor::Core::ProjectHub::SetupContext()
 		Settings::EditorSettings::BetaDpiAwarenessDialogPresented.Set(true);
 		const auto dpiAwarenessDialog = OvWindowing::Dialogs::MessageBox(
 			"High DPI Monitor Detected",
-			"Overload has detected that you might be running the editor from a high DPI monitor.\n\n"
+			"Lost has detected that you might be running the editor from a high DPI monitor.\n\n"
 			"Support for automatic DPI-scaling is currently in BETA and might result in weird spacings, "
 			"icon sizes, layouts, and window sizes.\n\n"
 			"Do you want to enable automatic DPI scaling anyway?\n\n"

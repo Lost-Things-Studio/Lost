@@ -57,12 +57,12 @@ namespace
 	bool TryRun(const std::filesystem::path& projectPath)
 	{
 		const auto errorEvent = [](OvWindowing::Context::EDeviceError, std::string errMsg) {
-			errMsg = "Overload requires OpenGL 4.5 or newer.\r\n" + errMsg;
+			errMsg = "Lost requires OpenGL 4.5 or newer.\r\n" + errMsg;
 #ifdef _WIN32
 			MessageBox(0, errMsg.c_str(), "Lost", MB_OK | MB_ICONSTOP);
 #else
 			// Use zenity for error message on Linux
-			std::string command = "zenity --error --title=\"Overload\" --text=\"" + errMsg + "\" 2>/dev/null";
+			std::string command = "zenity --error --title=\"Lost\" --text=\"" + errMsg + "\" 2>/dev/null";
 			std::system(command.c_str());
 #endif
 		};
@@ -207,7 +207,7 @@ int main(int argc, char** argv)
 
 #ifndef WIN32
 	if (std::system("command -v zenity >/dev/null 2>&1") != 0) {
-		OVLOG_ERROR("Zenity is required to run Overload!");
+		OVLOG_ERROR("Zenity is required to run Lost!");
 	}
 #endif
 

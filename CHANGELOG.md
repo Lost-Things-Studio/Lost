@@ -450,6 +450,10 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Changed
 
+- **Lost's own icon and name**: the editor, and a game whose project sets no `window_icon`, show Lost's compass
+  (`Textures/Lost.png`, and the Windows executables' icons); the Project Hub's title and the editor's messages say
+  Lost. `Textures/Overload.png` stays among the engine's resources for the projects that use it. The logo's files
+  are in `Docs/Images`.
 - **A build that fails says why and leaves nothing behind**: the game executable of the build type and the start scene
   (under either name of its format) are checked before anything is written, the message box gives the reason, and a
   failed step no longer goes on to the next one.
