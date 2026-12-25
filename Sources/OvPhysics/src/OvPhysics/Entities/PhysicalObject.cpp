@@ -14,6 +14,7 @@
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
 #include <Jolt/Physics/Collision/ObjectLayer.h>
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 
 #include <OvDebug/Assertion.h>
 #include <OvDebug/Logger.h>
@@ -31,6 +32,82 @@ OvTools::Eventing::Event<OvPhysics::Entities::PhysicalObject&>	OvPhysics::Entiti
 namespace
 {
 	constexpr float kMinimumMass = 0.0000001f;
+
+	// Half of the least a part of a mass measures along an axis, as a share of how far the parts of the body are from its
+	// center of mass, then in metres. A body whose masses are all on a line would oppose nothing to a turn about it, and
+	// next to nothing is lost in the rounding of the rest
+	constexpr float kLeastShare = 0.02f;
+	constexpr float kLeastHalfExtent = 0.001f;
+
+	/**
+	* Where the center of mass of parts is, in a body of a scale
+	*/
+	JPH::Vec3 FindCenter(const std::vector<MassPart>& p_parts, const OvMaths::FVector3& p_scale)
+	{
+		JPH::Vec3 moment = JPH::Vec3::sZero();
+		float mass = 0.0f;
+
+		for (const MassPart& part : p_parts)
+		{
+			moment += part.mass * Conversion::ToJoltVector3(part.position * p_scale);
+			mass += part.mass;
+		}
+
+		return moment / mass;
+	}
+
+	/**
+	* What parts weigh together, and how hard they are to turn about their center, in a body of a shape and a scale
+	*/
+	JPH::MassProperties AddParts(const std::vector<MassPart>& p_parts, const JPH::Shape& p_shape, const OvMaths::FVector3& p_scale)
+	{
+		const JPH::Vec3 center = FindCenter(p_parts, p_scale);
+		float furthest = 0.0f;
+
+		for (const MassPart& part : p_parts)
+		{
+			furthest = std::max(furthest, (Conversion::ToJoltVector3(part.position * p_scale) - center).Length());
+		}
+
+		const JPH::Vec3 least = JPH::Vec3::sReplicate(std::max(kLeastHalfExtent, kLeastShare * furthest));
+		JPH::MassProperties whole;
+		whole.mMass = 0.0f;
+		whole.mInertia = JPH::Mat44::sZero();
+
+		for (const MassPart& part : p_parts)
+		{
+			JPH::MassProperties spread;
+
+			if (part.halfExtents)
+			{
+				spread.SetMassAndInertiaOfSolidBox(2.0f * JPH::Vec3::sMax(Conversion::ToJoltVector3(*part.halfExtents * p_scale).Abs(), least), 1.0f);
+			}
+			else
+			{
+				spread = p_shape.GetMassProperties();
+			}
+
+			spread.ScaleToMass(part.mass);
+			spread.Translate(Conversion::ToJoltVector3(part.position * p_scale) - center);
+			whole.mMass += spread.mMass;
+			whole.mInertia += spread.mInertia;
+		}
+
+		whole.mInertia.SetColumn4(3, JPH::Vec4(0.0f, 0.0f, 0.0f, 1.0f));
+		return whole;
+	}
+
+	/**
+	* The shape a body was given, without the center of mass its parts gave it
+	*/
+	const JPH::Shape* GetBareShape(const JPH::Body& p_body)
+	{
+		const JPH::Shape* shape = p_body.GetShape();
+
+		return shape->GetSubType() == JPH::EShapeSubType::OffsetCenterOfMass ?
+			static_cast<const JPH::OffsetCenterOfMassShape*>(shape)->GetInnerShape() :
+			shape;
+	}
 
 	bool IsZero(const OvMaths::FVector3& p_vector)
 	{
@@ -240,6 +317,16 @@ float OvPhysics::Entities::PhysicalObject::GetMass() const
 	return m_mass;
 }
 
+OvMaths::FVector3 OvPhysics::Entities::PhysicalObject::GetCenterOfMass() const
+{
+	const JPH::Vec3 center = m_massParts.empty() ?
+		GetBareShape(*m_body)->GetCenterOfMass() :
+		FindCenter(m_massParts, m_transform->GetWorldScale());
+	const OvMaths::FQuaternion rotation = IsCharacter() ? OvMaths::FQuaternion::Identity : m_transform->GetWorldRotation();
+
+	return m_transform->GetWorldPosition() + OvMaths::FQuaternion::RotatePoint(Conversion::ToOvVector3(center), rotation);
+}
+
 const OvPhysics::Entities::PhysicalObject::ECollisionDetectionMode& OvPhysics::Entities::PhysicalObject::GetCollisionDetectionMode() const
 {
 	return m_collisionMode;
@@ -354,7 +441,58 @@ OvMaths::FTransform& OvPhysics::Entities::PhysicalObject::GetTransform()
 void OvPhysics::Entities::PhysicalObject::SetMass(float p_mass)
 {
 	m_mass = p_mass;
+	m_massParts.clear();
 	RecreateBody();
+}
+
+void OvPhysics::Entities::PhysicalObject::SetMassParts(const std::vector<Settings::MassPart>& p_parts)
+{
+	if (IsCharacter())
+	{
+		return;
+	}
+
+	const JPH::RefConst<JPH::Shape> bare = GetBareShape(*m_body);
+	JPH::MassProperties mass = bare->GetMassProperties();
+	JPH::Vec3 center = bare->GetCenterOfMass();
+
+	if (p_parts.empty())
+	{
+		mass.ScaleToMass(std::max(kMinimumMass, m_mass));
+	}
+	else
+	{
+		mass = AddParts(p_parts, *bare, m_previousScale);
+		center = FindCenter(p_parts, m_previousScale);
+		m_mass = mass.mMass;
+	}
+
+	m_massParts = p_parts;
+
+	// A static body has no mass: it is made with its parts once it moves
+	if (m_body->IsStatic())
+	{
+		return;
+	}
+
+	// The velocity is that of the center of mass, which goes elsewhere: no point of the body goes faster for it
+	const JPH::Vec3 velocity = m_body->GetPointVelocity(m_body->GetWorldTransform() * center);
+
+	m_bodyInterface->SetShape(
+		m_body->GetID(),
+		p_parts.empty() ? bare.GetPtr() : new JPH::OffsetCenterOfMassShape(bare, center - bare->GetCenterOfMass()),
+		false,
+		JPH::EActivation::DontActivate
+	);
+
+	m_body->GetMotionProperties()->SetMassProperties(m_body->GetMotionProperties()->GetAllowedDOFs(), mass);
+
+	if (m_body->IsDynamic())
+	{
+		m_body->SetLinearVelocity(velocity);
+	}
+
+	WakeUp();
 }
 
 void OvPhysics::Entities::PhysicalObject::SetCollisionDetectionMode(ECollisionDetectionMode p_mode)
@@ -700,10 +838,19 @@ void OvPhysics::Entities::PhysicalObject::CreateBody(const Settings::BodySetting
 	bodyCreationSettings.mAllowedDOFs = isDynamic ? allowedDOFs : JPH::EAllowedDOFs::All;
 
 	// A static body has no mass
-	if (!isStatic)
+	if (!isStatic && m_massParts.empty())
 	{
 		bodyCreationSettings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
 		bodyCreationSettings.mMassPropertiesOverride.mMass = std::max(kMinimumMass, m_mass);
+	}
+	else if (!isStatic)
+	{
+		const JPH::RefConst<JPH::Shape> bare = bodyCreationSettings.GetShape();
+		const JPH::Vec3 center = FindCenter(m_massParts, m_previousScale);
+
+		bodyCreationSettings.SetShape(new JPH::OffsetCenterOfMassShape(bare, center - bare->GetCenterOfMass()));
+		bodyCreationSettings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+		bodyCreationSettings.mMassPropertiesOverride = AddParts(m_massParts, *bare, m_previousScale);
 	}
 
 	bodyCreationSettings.mIsSensor = p_bodySettings.isTrigger && !IsCharacter();

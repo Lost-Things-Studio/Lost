@@ -17,6 +17,10 @@ how under "Changed" and "Removed".
   capsule. A hand, a foot or a chest lies flat and rests on its edge, where a capsule as thick let the skin through the
   ground. A width without an axis across the capsule makes no ragdoll. The Lua API is now 1.45. See
   [Docs/Physics.md](Docs/Physics.md).
+- **A mass in parts**: `PhysicalObject:SetMassParts` spreads the mass of a body over parts, each with its place and its size, in
+  place of evenly over its shape. A hammer is heavy at its head, a car at its engine: it balances there, and is as hard to turn
+  as its parts are far from it. `GetCenterOfMass` tells where that is. The Lua API is now 1.46. See
+  [Docs/Physics.md](Docs/Physics.md).
 
 ### Fixed
 

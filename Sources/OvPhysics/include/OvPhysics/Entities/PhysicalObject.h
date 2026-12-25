@@ -9,10 +9,12 @@
 #include <any>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include <OvMaths/FTransform.h>
 #include <OvTools/Eventing/Event.h>
 #include <OvPhysics/Settings/BodySettings.h>
+#include <OvPhysics/Settings/MassPart.h>
 
 namespace OvPhysics::Core { class PhysicsEngine; }
 
@@ -117,6 +119,12 @@ namespace OvPhysics::Entities
 		float GetMass() const;
 
 		/**
+		* Returns the center of mass of the physical object, in world space: the middle of its shape, or where its parts
+		* have it (see SetMassParts)
+		*/
+		OvMaths::FVector3 GetCenterOfMass() const;
+
+		/**
 		* Returns the collision detection mode of the physical object
 		*/
 		const ECollisionDetectionMode& GetCollisionDetectionMode() const;
@@ -199,10 +207,20 @@ namespace OvPhysics::Entities
 		OvMaths::FTransform& GetTransform();
 
 		/**
-		* Defines a new mass for the physical object
+		* Defines a new mass for the physical object, spread evenly over its shape
 		* @param p_mass
 		*/
 		void SetMass(float p_mass);
+
+		/**
+		* Spreads the mass of the physical object over parts, in place of over its shape: it weighs what they weigh
+		* together, its center of mass is theirs, and it is as hard to turn as they are far from it. What collides stays its
+		* shape. The parts follow the scale of its transform, as the shape does. Its forces, its contacts and the motion of
+		* its points go on. Without any part, the mass it has by then is spread evenly over its shape again, as by SetMass.
+		* It does nothing to a character controller, and a static physical object has them once it moves
+		* @param p_parts (a mass above 0 each)
+		*/
+		void SetMassParts(const std::vector<Settings::MassPart>& p_parts);
 
 		/**
 		* Defines a new collision detection mode for the physical object
@@ -401,6 +419,7 @@ namespace OvPhysics::Entities
 
 		/* Settings */
 		float					m_mass = 1.f;
+		std::vector<Settings::MassPart>	m_massParts;
 		bool					m_kinematic = false;
 		bool					m_static = false;
 		bool					m_debris = false;

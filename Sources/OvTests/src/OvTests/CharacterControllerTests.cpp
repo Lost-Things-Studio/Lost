@@ -449,6 +449,11 @@ TEST_SUITE("Character controller")
 		CHECK(character.GetLinearVelocity().z == doctest::Approx(1.0f));
 		CHECK(character.GetAngularVelocity().y == 0.0f);
 		CHECK(character.GetTorqueFor({ 0.0f, 1.0f, 0.0f }).y == 0.0f);
+
+		// Its mass is all of a piece, in its middle
+		character.SetMassParts({ { 5.0f, shoulder } });
+		CHECK(character.GetMass() == 70.0f);
+		CHECK(character.GetCenterOfMass().y == doctest::Approx(PositionOf(character).y));
 		character.SetLinearVelocity({ 0.0f, 0.0f, 1.0f });
 		character.GetTransform().SetLocalPosition({ 0.0f, kStandingHeight, 0.0f });
 
