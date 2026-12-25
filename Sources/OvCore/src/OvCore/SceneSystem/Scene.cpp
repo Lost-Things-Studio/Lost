@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 #include <tinyxml2.h>
 #include <tracy/Tracy.hpp>
@@ -20,6 +21,7 @@
 #include <OvCore/ECS/Components/CDirectionalLight.h>
 #include <OvCore/ECS/Components/CMaterialRenderer.h>
 #include <OvCore/Global/ServiceLocator.h>
+#include <OvCore/Helpers/Serializer.h>
 #include <OvCore/ResourceManagement/MaterialManager.h>
 #include <OvCore/ResourceManagement/ModelManager.h>
 #include <OvCore/SceneSystem/PrefabOperations.h>
@@ -878,16 +880,27 @@ void OvCore::SceneSystem::Scene::OnDeserialize(tinyxml2::XMLDocument & p_doc, ti
 
 	if (actorsRoot)
 	{
-		tinyxml2::XMLElement* currentActor = actorsRoot->FirstChildElement("actor");
-
 		int64_t maxID = 1;
 
-		while (currentActor)
+		// First an actor for every node, with the GUID the file gives it, so that a Behaviour's reference to an actor
+		// written further down finds that actor when the Behaviour is read, as in an instantiated prefab
+		std::vector<std::pair<tinyxml2::XMLElement*, ECS::Actor*>> pendingActors;
+
+		for (auto* currentActor = actorsRoot->FirstChildElement("actor");
+			currentActor;
+			currentActor = currentActor->NextSiblingElement("actor"))
 		{
 			auto& actor = CreateActor();
-			actor.OnDeserialize(p_doc, currentActor);
-			maxID = std::max(actor.GetID() + 1, maxID);
-			currentActor = currentActor->NextSiblingElement("actor");
+			uint64_t guid = actor.GetGUID();
+			OvCore::Helpers::Serializer::DeserializeUInt64(p_doc, currentActor, "guid", guid);
+			actor.SetGUID(guid);
+			pendingActors.emplace_back(currentActor, &actor);
+		}
+
+		for (auto& [node, actor] : pendingActors)
+		{
+			actor->OnDeserialize(p_doc, node);
+			maxID = std::max(actor->GetID() + 1, maxID);
 		}
 
 		m_availableID = maxID;
