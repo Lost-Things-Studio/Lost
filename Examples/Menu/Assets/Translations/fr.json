@@ -1,0 +1,24 @@
+{
+	"name": "Français",
+	"strings": {
+		"menu.title": "Un petit jeu",
+		"menu.subtitle": "Un menu principal fait avec la bibliothèque UI du moteur",
+		"menu.play": "Jouer",
+		"menu.settings": "Réglages",
+		"menu.quit": "Quitter",
+		"settings.title": "Réglages",
+		"settings.language": "Langue",
+		"settings.volume": "Volume",
+		"settings.controls": "Commandes",
+		"settings.press": "Appuyez sur une touche...",
+		"settings.unbound": "Aucune",
+		"settings.reset": "Rétablir les commandes",
+		"settings.back": "Retour",
+		"action.MoveForward": "Avancer",
+		"action.MoveBack": "Reculer",
+		"action.MoveLeft": "Aller à gauche",
+		"action.MoveRight": "Aller à droite",
+		"action.Jump": "Sauter",
+		"game.hint": "Déplacez le cube avec vos commandes     Échap : retour au menu"
+	}
+}

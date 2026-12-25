@@ -1,0 +1,11 @@
+{
+	"actions": [
+		{ "name": "MoveForward", "inputs": ["W", "UP", "GAMEPAD_LEFT_Y+"] },
+		{ "name": "MoveBack", "inputs": ["S", "DOWN", "GAMEPAD_LEFT_Y-"] },
+		{ "name": "MoveLeft", "inputs": ["A", "LEFT", "GAMEPAD_LEFT_X-"] },
+		{ "name": "MoveRight", "inputs": ["D", "RIGHT", "GAMEPAD_LEFT_X+"] },
+		{ "name": "Run", "inputs": ["LEFT_SHIFT", "GAMEPAD_LEFT_THUMB"] },
+		{ "name": "Jump", "inputs": ["SPACE", "GAMEPAD_A"] },
+		{ "name": "Punch", "inputs": ["MOUSE_LEFT", "GAMEPAD_X"] }
+	]
+}

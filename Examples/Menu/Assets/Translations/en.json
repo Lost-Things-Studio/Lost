@@ -1,0 +1,24 @@
+{
+	"name": "English",
+	"strings": {
+		"menu.title": "A Little Game",
+		"menu.subtitle": "A main menu made with the engine's UI library",
+		"menu.play": "Play",
+		"menu.settings": "Settings",
+		"menu.quit": "Quit",
+		"settings.title": "Settings",
+		"settings.language": "Language",
+		"settings.volume": "Volume",
+		"settings.controls": "Controls",
+		"settings.press": "Press a key...",
+		"settings.unbound": "None",
+		"settings.reset": "Reset the controls",
+		"settings.back": "Back",
+		"action.MoveForward": "Move forward",
+		"action.MoveBack": "Move back",
+		"action.MoveLeft": "Move left",
+		"action.MoveRight": "Move right",
+		"action.Jump": "Jump",
+		"game.hint": "Move the cube with your controls     Escape: back to the menu"
+	}
+}
