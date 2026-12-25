@@ -89,6 +89,63 @@ namespace
 		return p_transform;
 	}
 
+	/**
+	* The parts of a mass as a script gives them: a list of { Mass, Position, HalfExtents }
+	*/
+	std::vector<OvPhysics::Settings::MassPart> ReadMassParts(const sol::object& p_parts)
+	{
+		if (p_parts.get_type() != sol::type::table)
+		{
+			throw sol::error("PhysicalObject:SetMassParts: the parts are a list of { Mass, Position, HalfExtents }");
+		}
+
+		std::vector<OvPhysics::Settings::MassPart> parts;
+		const sol::table list = p_parts.as<sol::table>();
+
+		for (size_t index = 1; index <= list.size(); ++index)
+		{
+			const sol::object entry = list[index];
+			if (entry.get_type() != sol::type::table)
+			{
+				throw sol::error("PhysicalObject:SetMassParts: a part is a table { Mass, Position, HalfExtents }");
+			}
+
+			const auto isVector = [](const sol::object& p_value)
+			{
+				return p_value.is<OvMaths::FVector3>() && std::isfinite(OvMaths::FVector3::Length(p_value.as<OvMaths::FVector3>()));
+			};
+
+			const sol::object mass = entry.as<sol::table>()["Mass"];
+			const sol::object position = entry.as<sol::table>()["Position"];
+			const sol::object halfExtents = entry.as<sol::table>()["HalfExtents"];
+
+			// Lua would take a string of digits for a number
+			if (mass.get_type() != sol::type::number || !(mass.as<float>() > 0.0f) || !std::isfinite(mass.as<float>()))
+			{
+				throw sol::error("PhysicalObject:SetMassParts: a part's 'Mass' must be a number above 0");
+			}
+
+			if (!isVector(position))
+			{
+				throw sol::error("PhysicalObject:SetMassParts: a part's 'Position' must be a Vector3 of finite numbers");
+			}
+
+			if (halfExtents.valid() && !isVector(halfExtents))
+			{
+				throw sol::error("PhysicalObject:SetMassParts: a part's 'HalfExtents' must be a Vector3 of finite numbers");
+			}
+
+			parts.push_back({ mass.as<float>(), position.as<OvMaths::FVector3>() });
+
+			if (halfExtents.valid())
+			{
+				parts.back().halfExtents = halfExtents.as<OvMaths::FVector3>();
+			}
+		}
+
+		return parts;
+	}
+
 	// The render size a script means when it gives none: the game's view
 	OvMaths::FVector2 RenderSizeOr(const std::optional<OvMaths::FVector2>& p_renderSize)
 	{
@@ -1039,6 +1096,8 @@ void BindLuaComponents(sol::state& p_luaState)
 		sol::base_classes, sol::bases<AComponent>(),
 		"GetMass", &CPhysicalObject::GetMass,
 		"SetMass", &CPhysicalObject::SetMass,
+		"SetMassParts", [](CPhysicalObject& p_this, sol::object p_parts) { p_this.SetMassParts(ReadMassParts(p_parts)); },
+		"GetCenterOfMass", &CPhysicalObject::GetCenterOfMass,
 		"GetFriction", &CPhysicalObject::GetFriction,
 		"SetFriction", &CPhysicalObject::SetFriction,
 		"GetBounciness", &CPhysicalObject::GetBounciness,

@@ -87,6 +87,28 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   as its mass is spread and it is turned now; `GetMass()` times an acceleration is the same for a force. To hold a body
   to a place with a strength that gives way, work out in `OnFixedUpdate` the acceleration that takes it there, turn it into a
   force and a torque, and bound them.
+- The mass of a body is spread evenly over its shape, which seldom has it as the real thing does. `SetMassParts` spreads it
+  over parts instead, each a table of a `Mass` in kilograms, a `Position`, its middle in the actor's space, and
+  `HalfExtents`, half of the box it fills there:
+
+  ```lua
+  hammer:SetMassParts({
+      { Mass = 3, Position = Vector3.new(0.35, 0, 0), HalfExtents = Vector3.new(0.05, 0.12, 0.05) },
+      { Mass = 1, Position = Vector3.new(-0.05, 0, 0), HalfExtents = Vector3.new(0.35, 0.02, 0.02) }
+  })
+  ```
+
+  - The body weighs what they weigh together, falls and turns about their centre of mass, and is as hard to turn as they
+    are far from it. What collides stays its shape. The parts follow the actor's scale.
+  - A part without `HalfExtents` is as spread as over the whole shape. So a single one, with no more than a mass and a place,
+    puts the centre of mass there, for a vehicle that must not roll over.
+  - Give a part the size it has. A mass that is next to a point, far from where its body touches others, hardly opposes a
+    turn, and the body goes through what bears it.
+  - `GetCenterOfMass()` is where that centre is, in world space. `GetLinearVelocity` and `AddForce` are about it, not about
+    the actor's position.
+  - They can be told again at any time, for a tank that empties: the body's motion, its forces and its contacts go on. An
+    empty list, or `SetMass`, spreads the mass over the shape again. Scenes do not keep them: a script gives them.
+  - A static body has them once it moves, and a character controller never does.
 - A body only moves on physics steps, 60 a second: above 60 FPS, it and whatever follows it (a camera, a model) move
   in jerks, unless it is interpolated.
 - A kinematic body follows its transform by jumping to it at each step, at no speed: it pushes what is in its way but

@@ -26,6 +26,7 @@ using OvPhysics::Core::PhysicsEngine;
 using OvPhysics::Entities::PhysicalBox;
 using OvPhysics::Entities::PhysicalObject;
 using OvPhysics::Entities::PhysicsHit;
+using OvPhysics::Settings::MassPart;
 using OvPhysics::Settings::PhysicsSettings;
 using OvPhysics::Settings::QuerySettings;
 
@@ -412,12 +413,20 @@ namespace
 		}
 
 		/**
+		* A vector of the plank's own space, in world space
+		*/
+		FVector3 ToWorld(const FVector3& p_vector) const
+		{
+			return FQuaternion::RotatePoint(p_vector, rotation);
+		}
+
+		/**
 		* The angular velocity an angular impulse gives the plank, both in world space
 		*/
 		FVector3 GetSpinFrom(const FVector3& p_impulse) const
 		{
 			const FVector3 local = FQuaternion::RotatePoint(p_impulse, FQuaternion::Inverse(rotation));
-			return FQuaternion::RotatePoint({ local.x / inertia.x, local.y / inertia.y, local.z / inertia.z }, rotation);
+			return ToWorld({ local.x / inertia.x, local.y / inertia.y, local.z / inertia.z });
 		}
 	};
 
@@ -553,6 +562,229 @@ TEST_SUITE("Physics pushes")
 		plank.body.AddAngularImpulse({ 9.0f, 0.0f, 0.0f });
 		plank.Step(0.5f);
 		CheckVector(plank.body.GetTransform().GetWorldPosition(), before);
+	}
+}
+
+namespace
+{
+	const std::vector<MassPart> kHammer =
+	{
+		{ 4.0f, { 0.4f, 0.0f, 0.0f }, FVector3{ 0.05f, 0.15f, 0.06f } },
+		{ 1.5f, { -0.05f, 0.0f, 0.0f }, FVector3{ 0.45f, 0.02f, 0.03f } },
+		{ 0.5f, { -0.45f, -0.3f, 0.12f }, FVector3{ 0.02f, 0.02f, 0.02f } }
+	};
+
+	constexpr float kHammerMass = 6.0f;
+
+	FVector3 GetCenterOf(const std::vector<MassPart>& p_parts)
+	{
+		FVector3 moment = FVector3::Zero;
+		float mass = 0.0f;
+
+		for (const MassPart& part : p_parts)
+		{
+			moment = moment + part.position * part.mass;
+			mass += part.mass;
+		}
+
+		return moment / mass;
+	}
+
+	/**
+	* The torque that gives parts an angular acceleration about their center, both in their own space: what each of them
+	* takes to turn where it is, and to be moved around that center
+	*/
+	FVector3 GetTorqueOf(const std::vector<MassPart>& p_parts, const FVector3& p_acceleration)
+	{
+		const FVector3 center = GetCenterOf(p_parts);
+		FVector3 torque = FVector3::Zero;
+
+		for (const MassPart& part : p_parts)
+		{
+			const FVector3 squares = *part.halfExtents * *part.halfExtents;
+			const FVector3 inertia = FVector3{ squares.y + squares.z, squares.x + squares.z, squares.x + squares.y } * (part.mass / 3.0f);
+			const FVector3 arm = part.position - center;
+
+			torque = torque + inertia * p_acceleration + FVector3::Cross(arm, FVector3::Cross(p_acceleration, arm)) * part.mass;
+		}
+
+		return torque;
+	}
+
+	/**
+	* What a plank whose mass is in parts does when it is pushed, as those parts have it
+	*/
+	void CheckParts(Plank& p_plank, const std::vector<MassPart>& p_parts, float p_mass)
+	{
+		PhysicalBox& body = p_plank.body;
+		const FVector3 center = body.GetTransform().GetWorldPosition() + p_plank.ToWorld(GetCenterOf(p_parts));
+
+		CHECK(body.GetMass() == doctest::Approx(p_mass));
+		CheckVector(body.GetCenterOfMass(), center, 0.00001f);
+
+		for (const FVector3& axis : { FVector3{ 1.0f, 0.0f, 0.0f }, FVector3{ 0.0f, 1.0f, 0.0f }, FVector3{ 0.0f, 0.0f, 1.0f } })
+		{
+			CheckVector(body.GetTorqueFor(p_plank.ToWorld(axis)), p_plank.ToWorld(GetTorqueOf(p_parts, axis)));
+		}
+
+		const FVector3 impulse = { 1.5f, -3.0f, 6.0f };
+		const FVector3 velocity = body.GetLinearVelocity();
+
+		body.AddImpulseAtPoint(impulse, center);
+		CheckVector(body.GetLinearVelocity() - velocity, impulse / p_mass);
+		CheckVector(body.GetAngularVelocity(), FVector3::Zero);
+	}
+}
+
+TEST_SUITE("Physics mass parts")
+{
+	TEST_CASE("a body weighs its parts, balances at their center, and is as hard to turn as they are far from it")
+	{
+		Plank plank;
+		plank.body.SetMassParts(kHammer);
+		CheckParts(plank, kHammer, kHammerMass);
+	}
+
+	TEST_CASE("parts take the place of those before, and none leaves the mass to the shape again")
+	{
+		Plank plank;
+		const FVector3 spin = { 1.0f, -2.0f, 0.5f };
+		const FVector3 even = plank.body.GetTorqueFor(spin);
+		const std::vector<MassPart> tail = { { 6.0f, { -0.5f, 0.1f, 0.0f }, FVector3{ 0.1f, 0.1f, 0.1f } } };
+
+		plank.body.SetMassParts(kHammer);
+		plank.body.SetMassParts(tail);
+		CheckParts(plank, tail, 6.0f);
+
+		SUBCASE("by an empty list")
+		{
+			plank.body.SetMassParts({});
+			CHECK(plank.body.GetMass() == doctest::Approx(6.0f));
+		}
+
+		SUBCASE("by a new mass")
+		{
+			plank.body.SetMass(plank.mass);
+		}
+
+		CheckVector(plank.body.GetCenterOfMass(), plank.body.GetTransform().GetWorldPosition(), 0.00001f);
+		CheckVector(plank.body.GetTorqueFor(spin), even);
+	}
+
+	TEST_CASE("the points of a body go on as they went, and its forces count still")
+	{
+		Plank plank;
+		const FVector3 velocity = { 2.0f, 1.0f, -0.5f };
+		const FVector3 spin = { 1.0f, -3.0f, 2.0f };
+		const FVector3 force = { 30.0f, -60.0f, 90.0f };
+
+		plank.body.SetLinearVelocity(velocity);
+		plank.body.SetAngularVelocity(spin);
+		plank.body.AddForce(force);
+		plank.body.SetMassParts(kHammer);
+
+		const FVector3 arm = plank.body.GetCenterOfMass() - plank.body.GetTransform().GetWorldPosition();
+		const FVector3 moved = velocity + FVector3::Cross(spin, arm);
+		CheckVector(plank.body.GetLinearVelocity(), moved);
+		CheckVector(plank.body.GetAngularVelocity(), spin);
+
+		plank.Step(kPushStep);
+		CheckVector(plank.body.GetLinearVelocity(), moved + force * kPushStep / kHammerMass);
+
+		const FVector3 last = plank.body.GetLinearVelocity();
+		const FVector3 lastSpin = plank.body.GetAngularVelocity();
+		const FVector3 lastArm = plank.body.GetCenterOfMass() - plank.body.GetTransform().GetWorldPosition();
+		plank.body.SetMassParts({});
+		CheckVector(plank.body.GetLinearVelocity(), last - FVector3::Cross(lastSpin, lastArm));
+	}
+
+	TEST_CASE("the parts last as long as the body, whatever is changed about it")
+	{
+		Plank plank;
+
+		SUBCASE("a body made again")
+		{
+			plank.body.SetMassParts(kHammer);
+			plank.body.SetDebris(true);
+			plank.body.SetDebris(false);
+		}
+
+		SUBCASE("given while static: once it moves")
+		{
+			plank.body.SetStatic(true);
+			plank.body.SetMassParts(kHammer);
+			CheckVector(plank.body.GetCenterOfMass(), plank.body.GetTransform().GetWorldPosition() + plank.ToWorld(GetCenterOf(kHammer)), 0.00001f);
+			plank.body.SetStatic(false);
+		}
+
+		SUBCASE("given while kinematic: once the physics move it")
+		{
+			plank.body.SetKinematic(true);
+			plank.body.SetMassParts(kHammer);
+			plank.body.SetKinematic(false);
+		}
+
+		CheckParts(plank, kHammer, kHammerMass);
+	}
+
+	TEST_CASE("the parts follow the scale of the body, as its shape does")
+	{
+		Plank plank;
+		std::vector<MassPart> scaled = kHammer;
+		const FVector3 scale = { 2.0f, 0.5f, 3.0f };
+
+		for (MassPart& part : scaled)
+		{
+			part.position = part.position * scale;
+			part.halfExtents = *part.halfExtents * scale;
+		}
+
+		plank.body.SetMassParts(kHammer);
+		plank.transforms[0]->SetLocalScale(scale);
+		plank.Step(kPushStep);
+		CheckParts(plank, scaled, kHammerMass);
+	}
+
+	TEST_CASE("a part without a size is as spread as over the shape, somewhere else")
+	{
+		Plank plank;
+		const FVector3 spin = { 1.0f, -2.0f, 0.5f };
+		const FVector3 even = plank.body.GetTorqueFor(spin);
+
+		plank.body.SetMassParts({ { plank.mass, { 0.3f, -0.1f, 0.0f } } });
+		CheckVector(plank.body.GetCenterOfMass(), plank.body.GetTransform().GetWorldPosition() + plank.ToWorld({ 0.3f, -0.1f, 0.0f }), 0.00001f);
+		CheckVector(plank.body.GetTorqueFor(spin), even);
+	}
+
+	TEST_CASE("a body whose mass is on a line still opposes something to a turn about it")
+	{
+		Plank plank;
+		plank.body.SetMassParts({ { 3.0f, { 0.5f, 0.0f, 0.0f }, FVector3::Zero }, { 3.0f, { -0.5f, 0.0f, 0.0f }, FVector3::Zero } });
+
+		const FVector3 torque = plank.body.GetTorqueFor(plank.ToWorld({ 1.0f, 0.0f, 0.0f }));
+		CHECK(FVector3::Length(torque) > 0.0f);
+		CHECK(FVector3::Length(torque) < 0.001f);
+
+		// It is 3750 times as hard to turn the other way: a few hundredths of the least are lost in the rounding of the whole
+		plank.body.AddAngularImpulse(torque);
+		CheckVector(plank.body.GetAngularVelocity(), plank.ToWorld({ 1.0f, 0.0f, 0.0f }), 0.05f);
+	}
+
+	TEST_CASE("a plank over an edge stays or falls by where its mass is, and wakes up when that changes")
+	{
+		World world;
+		world.AddBox({ -1.0f, 0.0f, 0.0f }, { 1.0f, 0.5f, 1.0f }, 0);
+		PhysicalBox& plank = world.AddBox({ 0.1f, 0.55f, 0.0f }, { 0.5f, 0.05f, 0.1f }, 0, false);
+
+		plank.SetMassParts({ { 5.0f, { -0.4f, 0.0f, 0.0f }, FVector3{ 0.1f, 0.05f, 0.1f } } });
+		world.Step(2.0f);
+		CHECK(plank.GetTransform().GetWorldPosition().y == doctest::Approx(0.55f).epsilon(0.01));
+		CHECK(plank.IsSleeping());
+
+		plank.SetMassParts({ { 5.0f, { 0.4f, 0.0f, 0.0f }, FVector3{ 0.1f, 0.05f, 0.1f } } });
+		CHECK_FALSE(plank.IsSleeping());
+		world.Step(1.0f);
+		CHECK(plank.GetTransform().GetWorldPosition().y < 0.0f);
 	}
 }
 

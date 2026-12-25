@@ -12,9 +12,28 @@ function PhysicalObject:GetOwner() end
 ---@return number
 function PhysicalObject:GetMass() end
 
---- Defines a new mass for the physical object
+--- Defines a new mass for the physical object, spread evenly over its shape
 ---@param mass number
 function PhysicalObject:SetMass(mass) end
+
+--- A part of what a physical object weighs: how much, in kilograms, above 0, where its middle is, in the actor's space, and
+--- half of the box it fills there, along the actor's own axes. Without HalfExtents, it is as spread as over the object's shape:
+--- a single part without them is the whole mass, somewhere else
+---@class MassPart
+---@field Mass number
+---@field Position Vector3
+---@field HalfExtents Vector3|nil
+
+--- Spreads the mass of the object over parts, in place of over its shape: it weighs what they weigh together, its center of
+--- mass is theirs, and it is as hard to turn as they are far from it: a hammer is heavy at its head. What collides stays its
+--- shape. Its forces, its contacts and its motion go on. An empty list spreads the mass it has over its shape again, and so
+--- does SetMass. It does nothing to a character controller, and a static object has them once it moves
+---@param parts MassPart[]
+function PhysicalObject:SetMassParts(parts) end
+
+--- Returns where the center of mass of the object is, in world space: the middle of its shape, unless its mass is in parts
+---@return Vector3
+function PhysicalObject:GetCenterOfMass() end
 
 --- Returns the friction of the physical object
 ---@return number
@@ -40,7 +59,7 @@ function PhysicalObject:SetLinearVelocity(velocity) end
 ---@param velocity Vector3
 function PhysicalObject:SetAngularVelocity(velocity) end
 
---- Returns the linear velocity of the physical object
+--- Returns the linear velocity of the physical object: that of its center of mass
 ---@return Vector3
 function PhysicalObject:GetLinearVelocity() end
 

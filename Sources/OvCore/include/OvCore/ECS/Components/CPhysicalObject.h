@@ -81,6 +81,11 @@ namespace OvCore::ECS::Components
 		float GetMass() const;
 
 		/**
+		* Returns the center of mass of the physical object, in world space
+		*/
+		OvMaths::FVector3 GetCenterOfMass() const;
+
+		/**
 		* Returns the collision detection mode of the physical object
 		*/
 		OvPhysics::Entities::PhysicalObject::ECollisionDetectionMode GetCollisionDetectionMode() const;
@@ -162,6 +167,12 @@ namespace OvCore::ECS::Components
 		* @param p_mass
 		*/
 		void SetMass(float p_mass);
+
+		/**
+		* Spreads the mass of the physical object over parts, in place of over its shape, or over its shape again without any
+		* @param p_parts (in the actor's space)
+		*/
+		void SetMassParts(const std::vector<OvPhysics::Settings::MassPart>& p_parts);
 
 		/**
 		* Defines a new collision detection mode for the physical object

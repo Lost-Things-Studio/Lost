@@ -81,6 +81,11 @@ float OvCore::ECS::Components::CPhysicalObject::GetMass() const
 	return m_physicalObject->GetMass();
 }
 
+OvMaths::FVector3 OvCore::ECS::Components::CPhysicalObject::GetCenterOfMass() const
+{
+	return m_physicalObject->GetCenterOfMass();
+}
+
 float OvCore::ECS::Components::CPhysicalObject::GetBounciness() const
 {
 	return m_physicalObject->GetBounciness();
@@ -144,6 +149,11 @@ void OvCore::ECS::Components::CPhysicalObject::SetInterpolated(bool p_interpolat
 void OvCore::ECS::Components::CPhysicalObject::SetMass(float p_mass)
 {
 	m_physicalObject->SetMass(p_mass);
+}
+
+void OvCore::ECS::Components::CPhysicalObject::SetMassParts(const std::vector<OvPhysics::Settings::MassPart>& p_parts)
+{
+	m_physicalObject->SetMassParts(p_parts);
 }
 
 void OvCore::ECS::Components::CPhysicalObject::SetBounciness(float p_bounciness)
