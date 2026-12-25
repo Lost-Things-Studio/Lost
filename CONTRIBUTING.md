@@ -66,6 +66,10 @@ A change that a game can see is documented in the same pull request:
   [Scripting](Docs/Scripting.md#api-version-and-deprecation)).
 - **The shader API**: its version, for a change to the public includes (see [Shaders](Docs/Shaders.md)).
 
+The site and the wiki are made from these files: a new page of the manual or a new tutorial needs only its row in its
+README's table, and links are written as on GitHub, relative to the file. The `Docs` check fails on a link to nothing;
+[Docs/Site/README.md](Docs/Site/README.md) says how to build the site locally.
+
 ## Licence
 
 Your contributions are released under the [MIT License](LICENSE) that covers the project.
