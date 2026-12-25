@@ -450,6 +450,10 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Changed
 
+- **The editor's Help menu** opens the repository under its name `Lost-Things-Studio/Lost`, the documentation site
+  (**Documentation**, which replaces **Manual**), the new issue forms (**Bug Report**, **Feature Request**) and the
+  Discussions (**Questions**). The issues take forms for a bug, a feature and the documentation, and `SECURITY.md`
+  says how to report a security problem privately.
 - **Lost's own icon and name**: the editor, and a game whose project sets no `window_icon`, show Lost's compass
   (`Textures/Lost.png`, and the Windows executables' icons); the Project Hub's title and the editor's messages say
   Lost. `Textures/Overload.png` stays among the engine's resources for the projects that use it. The logo's files
