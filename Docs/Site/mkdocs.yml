@@ -1,0 +1,73 @@
+# The documentation site. Tools/Docs/build_site.py copies this file to Build/Site, assembles the pages in
+# Build/Site/docs, and writes the navigation in place of the NAV line. See Docs/Site/README.md.
+site_name: Lost
+site_description: A free, open-source 3D game engine in C++20, with Lua scripting and an editor
+site_url: https://lost-things-studio.github.io/Lost/
+repo_url: https://github.com/Lost-Things-Studio/Lost
+repo_name: Lost-Things-Studio/Lost
+edit_uri: ""
+copyright: Lost is released under the MIT licence. A community fork of Overload.
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  logo: assets/lost-mark.svg
+  favicon: assets/favicon.png
+  font: false
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+extra_css:
+  - stylesheets/lost.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.details
+  - pymdownx.magiclink
+  - pymdownx.tilde
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  # Nested lists indented by two spaces, as on GitHub, in one list even when its items hold paragraphs
+  - mdx_truly_sane_lists:
+      nested_indent: 2
+      truly_sane: false
+
+validation:
+  omitted_files: warn
+  unrecognized_links: warn
+  anchors: warn
+
+# NAV

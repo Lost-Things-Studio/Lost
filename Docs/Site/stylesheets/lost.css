@@ -1,0 +1,61 @@
+/* Lost's colours: a dark slate, an off-white, and the amber of the compass needle */
+:root > * {
+  --md-primary-fg-color: #14181d;
+  --md-primary-fg-color--light: #2a3038;
+  --md-primary-fg-color--dark: #0d1014;
+  --md-primary-bg-color: #ece8e1;
+  --md-primary-bg-color--light: #ece8e1b3;
+  --md-accent-fg-color: #f0a030;
+  --md-accent-fg-color--transparent: #f0a0301a;
+  --md-accent-bg-color: #14181d;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #171b21;
+  --md-typeset-a-color: #f0a030;
+}
+
+[data-md-color-scheme="default"] {
+  --md-typeset-a-color: #a8650a;
+  --md-accent-fg-color: #c77d12;
+}
+
+/* The buttons, in amber on both schemes */
+.md-typeset .md-button {
+  color: var(--md-typeset-a-color);
+  border-color: var(--md-typeset-a-color);
+}
+
+.md-typeset .md-button--primary,
+.md-typeset .md-button:focus,
+.md-typeset .md-button:hover {
+  color: #14181d;
+  background-color: #f0a030;
+  border-color: #f0a030;
+}
+
+/* The home page's title, for readers and search: the logo shows it */
+.md-typeset h1.lost-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.lost-hero {
+  text-align: center;
+  margin: 1.5rem 0 2rem;
+}
+
+.lost-hero p {
+  margin: 0.6rem 0;
+}
+
+.lost-hero .md-button {
+  margin: 0.4rem 0.2rem;
+}
+
+.md-typeset .grid.cards img {
+  border-radius: 0.2rem;
+}
