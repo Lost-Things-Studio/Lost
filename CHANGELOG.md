@@ -444,6 +444,9 @@ Lost's first version: Overload 1.9 and the changes below.
   to the part of a bone while the ragdoll runs, a vest or a pack. The part weighs them, its centre of mass goes towards them,
   and it is harder to turn as they are far from it. In C++, `OvPhysics::Entities::Ragdoll::SetPartLoads` and
   `CSkinnedMeshRenderer::SetRagdollLoads`. The Lua API is now 1.43. See [Docs/Physics.md](Docs/Physics.md#ragdolls).
+- **Examples**: five projects in `Examples` (HelloLost, Physics, Character, Outdoors and Menu), made of the
+  engine's own models and fonts, each with a README and a screenshot. `Tests/run_examples.sh` runs every scene of
+  each for a few frames with no error allowed, and the Linux CI runs it.
 
 ### Changed
 
