@@ -40,8 +40,18 @@ namespace
 {
 	constexpr float kMinimumLayerWeight = 0.0001f;
 
-	// The sine of the angle under which a ragdoll part's swing axis is taken to go along its capsule
-	constexpr float kLeastSwingAxis = 0.01f;
+	// The sine of the angle under which an axis asked for across a ragdoll part's capsule is taken to go along it
+	constexpr float kLeastAxisAcross = 0.01f;
+
+	/**
+	* Whether an axis goes somewhere across a capsule, and not along it
+	* @param p_axis
+	* @param p_capsule
+	*/
+	bool IsAcross(const OvMaths::FVector3& p_axis, const OvMaths::FVector3& p_capsule)
+	{
+		return OvMaths::FVector3::Length(OvMaths::FVector3::Cross(OvMaths::FVector3::Normalize(p_axis), OvMaths::FVector3::Normalize(p_capsule))) > kLeastAxisAcross;
+	}
 
 	// The inspector reports a layer as a status/details pair, so both cells resolve this once
 	enum class ELayerDiagnostic
@@ -1265,6 +1275,8 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 
 		partSettings.capsuleEnd = OvMaths::FQuaternion::Inverse(partSettings.rotation) * (end - partSettings.position);
 		partSettings.radius = part->radius;
+		partSettings.width = part->width;
+		partSettings.widthAxis = part->widthAxis;
 		partSettings.mass = part->mass;
 		partSettings.swingLimit = part->swing * std::numbers::pi_v<float> / 180.0f;
 		partSettings.twistLimit = part->twist * std::numbers::pi_v<float> / 180.0f;
@@ -1278,7 +1290,13 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 			return false;
 		}
 
-		if (part->swingAxis && !(OvMaths::FVector3::Length(OvMaths::FVector3::Cross(OvMaths::FVector3::Normalize(*part->swingAxis), OvMaths::FVector3::Normalize(partSettings.capsuleEnd))) > kLeastSwingAxis))
+		if (!(std::isfinite(part->width) && part->width >= 0.0f) || (part->width > 0.0f && !(part->widthAxis && IsAcross(*part->widthAxis, partSettings.capsuleEnd))))
+		{
+			OVLOG_WARNING("Ragdoll: the bone \"" + part->bone + "\" has a width that is no length, or no axis for it across its capsule");
+			return false;
+		}
+
+		if (part->swingAxis && !IsAcross(*part->swingAxis, partSettings.capsuleEnd))
 		{
 			OVLOG_WARNING("Ragdoll: the swing axis of the bone \"" + part->bone + "\" is not across its capsule");
 			return false;

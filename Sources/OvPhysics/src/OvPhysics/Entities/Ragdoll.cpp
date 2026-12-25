@@ -14,6 +14,7 @@
 
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
@@ -41,6 +42,9 @@ namespace
 	// The least half height of a capsule, over its radius: a shorter one is a ball. Jolt takes the contact of a short
 	// capsule on its side even when it stands on its end: it would sink into the ground by its radius
 	constexpr float kLeastHalfHeightShare = 1.0f / 3.0f;
+
+	// How round the edges of a slab are, over half its thickness
+	constexpr float kEdgeShare = 0.5f;
 
 	constexpr float kMinimumMass = 0.1f;
 	constexpr float kMinimumAxisLength = 0.0001f;
@@ -169,8 +173,19 @@ namespace
 	}
 
 	/**
-	* A capsule along the segment between two points of the body's space, or a ball in its middle if it is hardly longer
-	* than it is wide
+	* An axis asked for across a capsule, squared with it, or any if there is none
+	*/
+	JPH::Vec3 GetAxisAcross(const std::optional<OvMaths::FVector3>& p_asked, JPH::Vec3Arg p_along)
+	{
+		const JPH::Vec3 asked = p_asked ? Conversion::ToJoltVector3(*p_asked) : JPH::Vec3::sZero();
+		const JPH::Vec3 across = asked - p_along * asked.Dot(p_along);
+
+		return across.Length() > kMinimumAxisLength ? across.Normalized() : p_along.GetNormalizedPerpendicular();
+	}
+
+	/**
+	* A slab along the segment between two points of the body's space for a part wider than its capsule, a capsule for
+	* another, or a ball in its middle if it is hardly longer than it is wide
 	*/
 	JPH::Ref<JPH::Shape> CreatePartShape(const OvPhysics::Settings::RagdollPartSettings& p_part)
 	{
@@ -181,8 +196,18 @@ namespace
 		const float radius = std::max(p_part.radius, kMinimumRadius);
 		const float halfHeight = std::max(length * 0.5f - radius, kMinimumHalfHeight);
 
+		// Jolt's capsules stand along Y, and the slabs are made to
+		const JPH::Vec3 along = length > kMinimumAxisLength ? axis / length : JPH::Vec3::sAxisY();
+		JPH::Quat rotation = JPH::Quat::sFromTo(JPH::Vec3::sAxisY(), along);
+
 		JPH::Ref<JPH::Shape> shape;
-		if (halfHeight < radius * kLeastHalfHeightShare)
+		if (p_part.width > radius * 2.0f)
+		{
+			const JPH::Vec3 wide = GetAxisAcross(p_part.widthAxis, along);
+			rotation = JPH::Mat44(JPH::Vec4(wide, 0.0f), JPH::Vec4(along, 0.0f), JPH::Vec4(wide.Cross(along), 0.0f), JPH::Vec4(0.0f, 0.0f, 0.0f, 1.0f)).GetQuaternion();
+			shape = new JPH::BoxShape(JPH::Vec3(p_part.width * 0.5f, std::max(length * 0.5f, radius), radius), radius * kEdgeShare);
+		}
+		else if (halfHeight < radius * kLeastHalfHeightShare)
 		{
 			shape = new JPH::SphereShape(radius);
 		}
@@ -191,26 +216,10 @@ namespace
 			shape = new JPH::CapsuleShape(halfHeight, radius);
 		}
 
-		// Jolt's capsules stand along Y
-		const JPH::Quat rotation = length > kMinimumAxisLength ?
-			JPH::Quat::sFromTo(JPH::Vec3::sAxisY(), axis / length) :
-			JPH::Quat::sIdentity();
-
 		const JPH::RotatedTranslatedShapeSettings settings((start + end) * 0.5f, rotation, shape);
 		const JPH::ShapeSettings::ShapeResult result = settings.Create();
 
 		return result.IsValid() ? result.Get() : JPH::Ref<JPH::Shape>{};
-	}
-
-	/**
-	* The axis a part swings about, across its capsule: the one asked for, squared with the capsule, or any
-	*/
-	JPH::Vec3 GetSwingAxis(const OvPhysics::Settings::RagdollPartSettings& p_part, JPH::Vec3Arg p_twist)
-	{
-		const JPH::Vec3 asked = p_part.swingAxis ? Conversion::ToJoltVector3(*p_part.swingAxis) : JPH::Vec3::sZero();
-		const JPH::Vec3 across = asked - p_twist * asked.Dot(p_twist);
-
-		return across.Length() > kMinimumAxisLength ? across.Normalized() : p_twist.GetNormalizedPerpendicular();
 	}
 
 	/**
@@ -221,7 +230,7 @@ namespace
 	{
 		const JPH::Vec3 axis = Conversion::ToJoltVector3(p_part.capsuleEnd - p_part.capsuleStart);
 		const JPH::Vec3 localTwist = axis.Length() > kMinimumAxisLength ? axis.Normalized() : JPH::Vec3::sAxisY();
-		const JPH::Vec3 localPlane = GetSwingAxis(p_part, localTwist);
+		const JPH::Vec3 localPlane = GetAxisAcross(p_part.swingAxis, localTwist);
 		const JPH::Quat rotation = Conversion::ToJoltQuaternion(p_part.rotation);
 		const JPH::Quat middle = p_part.restRotation ?
 			(Conversion::ToJoltQuaternion(p_parent.rotation) * Conversion::ToJoltQuaternion(*p_part.restRotation)).Normalized() :
@@ -728,7 +737,7 @@ OvPhysics::Entities::Ragdoll::Ragdoll(
 		JPH::Ref<JPH::Shape> shape = CreatePartShape(part);
 		if (!shape)
 		{
-			OVLOG_WARNING("Ragdoll: a part's capsule could not be made");
+			OVLOG_WARNING("Ragdoll: a part's shape could not be made");
 			return;
 		}
 

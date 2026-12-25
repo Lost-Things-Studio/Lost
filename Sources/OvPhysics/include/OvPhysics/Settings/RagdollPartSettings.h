@@ -15,7 +15,7 @@
 namespace OvPhysics::Settings
 {
 	/**
-	* One body of a ragdoll: a capsule standing at the joint to its parent, and how far it may turn away from it
+	* One body of a ragdoll: a capsule, or a slab, standing at the joint to its parent, and how far it may turn away from it
 	*/
 	struct RagdollPartSettings
 	{
@@ -32,6 +32,13 @@ namespace OvPhysics::Settings
 
 		float radius = 0.05f;
 		float mass = 1.0f;
+
+		/*
+		* How wide the part is along an axis in the body's own space, across the capsule: over the capsule's own width, the
+		* part is a slab as long and as thick as the capsule: a hand, a foot, a chest
+		*/
+		float width = 0.0f;
+		std::optional<OvMaths::FVector3> widthAxis;
 
 		/* Radians the part may swing away from its parent, and twist about its own axis either way */
 		float swingLimit = 0.5f;

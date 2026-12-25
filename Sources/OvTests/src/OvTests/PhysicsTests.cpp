@@ -1031,6 +1031,66 @@ TEST_SUITE("Passive ragdolls")
 			}
 		}
 	}
+
+	TEST_CASE("a part wider than its capsule is a slab, along its axis for its width")
+	{
+		constexpr float kRadius = 0.05f;
+		constexpr float kLength = 0.4f;
+		constexpr float kWidth = 0.3f;
+
+		// A part that starts at some height, its capsule along X, across a slope or not: how high it goes before it has had the
+		// time to fall over, then a second later how far it is and how high it lies
+		struct Outcome { float highest; float gone; float lies; };
+		const auto Lay = [](float p_width, const FVector3& p_axis, float p_height, float p_slope)
+		{
+			World world;
+			world.AddBox({ 0.0f, -0.5f, 0.0f }, { 20.0f, 0.5f, 20.0f }, 3);
+			world.engine.SetGravity(FQuaternion{ FVector3{ p_slope, 0.0f, 0.0f } } * FVector3{ 0.0f, -9.81f, 0.0f });
+
+			OvPhysics::Settings::RagdollPartSettings part;
+			part.radius = kRadius;
+			part.width = p_width;
+			part.widthAxis = p_axis;
+			part.mass = 5.0f;
+			part.capsuleStart = { -kLength * 0.5f, 0.0f, 0.0f };
+			part.capsuleEnd = { kLength * 0.5f, 0.0f, 0.0f };
+			part.position = { 0.0f, p_height, 0.0f };
+
+			const auto ragdoll = world.engine.CreateRagdoll({ part }, FVector3::Zero);
+			REQUIRE(ragdoll);
+
+			float highest = 0.0f;
+			for (int step = 0; step < 75; ++step)
+			{
+				world.Step(1.0f / 60.0f);
+				highest = step < 15 ? std::max(highest, ragdoll->GetPartPosition(0).y) : highest;
+			}
+
+			const FVector3 end = ragdoll->GetPartPosition(0);
+			return Outcome{ highest, FVector3::Length({ end.x, 0.0f, end.z }), end.y };
+		};
+
+		const FVector3 up{ 0.0f, 1.0f, 0.0f };
+		const FVector3 ahead{ 0.0f, 0.0f, 1.0f };
+
+		// On its edge, in the ground by 7 cm, it comes out of it, its axis squared with the capsule: its capsule would be over it
+		for (const FVector3& axis : { up, FVector3{ 1.0f, 1.0f, 0.0f } })
+		{
+			const float highest = Lay(kWidth, axis, kWidth * 0.5f - 0.07f, 0.0f).highest;
+			CHECK(highest > kWidth * 0.5f - 0.03f);
+			CHECK(highest < kWidth * 0.5f + 0.001f);
+		}
+
+		// It lies flat as low as its capsule
+		CHECK(std::abs(Lay(kWidth, ahead, kRadius, 0.0f).lies - kRadius) < 0.001f);
+
+		// Across a slope of 15 degrees, a capsule rolls down, and a slab stays
+		CHECK(Lay(0.0f, ahead, kRadius, 15.0f).gone > 0.5f);
+		CHECK(Lay(kWidth, ahead, kRadius, 15.0f).gone < 0.02f);
+
+		// One that is no wider than its capsule is a capsule
+		CHECK(Lay(kRadius * 2.0f, ahead, kRadius, 15.0f).gone > 0.5f);
+	}
 }
 
 TEST_SUITE("Driven ragdolls")

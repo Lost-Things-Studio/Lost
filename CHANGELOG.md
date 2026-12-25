@@ -13,6 +13,10 @@ how under "Changed" and "Removed".
 - **A clock for measuring scripts**: `Time.GetPreciseTime()` runs within a frame too, to a microsecond or better, so that
   a script tells how long a part of it takes, in a bench or a check. The Lua API is now 1.44. See
   [Docs/Scripting.md](Docs/Scripting.md).
+- **Wide parts for ragdolls**: with a `Width` along its `WidthAxis`, a part of `StartRagdoll` is a slab instead of a
+  capsule. A hand, a foot or a chest lies flat and rests on its edge, where a capsule as thick let the skin through the
+  ground. A width without an axis across the capsule makes no ragdoll. The Lua API is now 1.45. See
+  [Docs/Physics.md](Docs/Physics.md).
 
 ### Fixed
 
