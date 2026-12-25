@@ -260,9 +260,11 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   does not trail behind it, and one that jumps further than a body could move (a teleport) is taken as still. The pose
   is the frame's, ahead of the simulation by the time gathered toward its next step: the targets are set for that time,
   and the bodies are drawn at it, moved on from the last step by their velocities. A camera on the head moves smoothly
-  at any frame rate, and the drawn body stays with its animation. While it drives a ragdoll, the pose is worked out at
-  every frame, whatever the renderer's pose evaluation rate: a frame left out would send the last pose again, as if
-  the animation had stopped.
+  at any frame rate, and the drawn body stays with its animation. A part moved on so is stopped where its joint's range
+  ends, as the next step stops it. Once the root is let go, the body has no animation to stay with: it is drawn a step
+  later, between the last two steps, where the ground and what it falls on have stopped it. It goes from one to the other
+  over a fifth of a second. While it drives a ragdoll, the pose is worked out at every frame, whatever the renderer's
+  pose evaluation rate: a frame left out would send the last pose again, as if the animation had stopped.
 - **The joint limits** stand around the pose the ragdoll starts in or each part's `Rest`, as for a passive one. A motion
   that would take a joint past its limit cannot be followed: limits for a driven ragdoll allow both ends of the motions
   it plays, from wherever it starts (a walk twists the chest over the pelvis both ways).
@@ -275,5 +277,5 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   elbow aside: at a run, by up to 17 degrees past its range with the defaults, and by up to 11 with 50 and 40.
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
-  `SetPartLayer`, `SetPartRange`, `SetPartLoads`, `SetIterations`, `SetPartTarget`, `SetRootTarget` and `GetRootOffset`, and
-  `PhysicsEngine::GetTimeSinceStep`.
+  `SetPartLayer`, `SetPartRange`, `SetPartLoads`, `SetIterations`, `SetPartTarget`, `SetRootTarget`, `GetRootOffset` and
+  `GetDrawnTime`, and `PhysicsEngine::GetTimeSinceStep`.

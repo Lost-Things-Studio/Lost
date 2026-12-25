@@ -65,20 +65,31 @@ namespace OvPhysics::Entities
 		size_t GetPartCount() const;
 
 		/**
-		* Returns where a part's body stands (world space), or where it will stand a while past the last step, moving
-		* on as it moves: a frame drawn between two steps shows the body where it is at the frame's time
-		* @param p_part
+		* Returns the time a driven ragdoll is drawn at in a frame that is ahead of the last step, from that step: the
+		* frame's own, for it to stand with the pose its root is pulled to. Once its root is let go, there is none to stand
+		* with: it is drawn a step later, between the last two steps, below zero, where what stops it has stopped it. It
+		* goes from one to the other within a fraction of a second
 		* @param p_ahead (seconds past the last step)
 		*/
-		OvMaths::FVector3 GetPartPosition(size_t p_part, float p_ahead = 0.0f) const;
+		float GetDrawnTime(float p_ahead) const;
+
+		/**
+		* Returns where a part's body stands (world space), or where it will stand a while past the last step, moving
+		* on as it moves: a frame drawn between two steps shows the body where it is at the frame's time. Below zero, it is
+		* where a driven ragdoll's stood between the last two steps
+		* @param p_part
+		* @param p_time (seconds from the last step)
+		*/
+		OvMaths::FVector3 GetPartPosition(size_t p_part, float p_time = 0.0f) const;
 
 		/**
 		* Returns how a part's body is turned (world space), or how it will be a while past the last step, turning on
-		* as it turns
+		* as it turns, up to the end of its joint's range. Below zero, it is how a driven ragdoll's was between the last two
+		* steps
 		* @param p_part
-		* @param p_ahead (seconds past the last step)
+		* @param p_time (seconds from the last step)
 		*/
-		OvMaths::FQuaternion GetPartRotation(size_t p_part, float p_ahead = 0.0f) const;
+		OvMaths::FQuaternion GetPartRotation(size_t p_part, float p_time = 0.0f) const;
 
 		/**
 		* Pushes a part, waking the ragdoll up
