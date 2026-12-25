@@ -5,6 +5,11 @@ project "OvEditor"
 	objdir (objoutdir .. "%{cfg.buildcfg}/%{prj.name}")
 	debugdir "%{wks.location}/Build/%{cfg.buildcfg}"
 	fatalwarnings { "All" }
+
+	-- Clang's common warnings (-Wall), errors like the others
+	filter { "toolset:clang" }
+		buildoptions { "-Wall" }
+	filter {}
 	
 	files {
 		"**.h",

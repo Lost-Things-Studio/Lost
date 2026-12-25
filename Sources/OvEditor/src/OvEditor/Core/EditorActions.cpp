@@ -2331,8 +2331,6 @@ void OvEditor::Core::EditorActions::PropagateFileRename(std::string p_previousNa
 		
 		if (auto shader = OvCore::Global::ServiceLocator::Get<OvCore::ResourceManagement::ShaderManager>().GetResource(p_previousName, false))
 		{
-			auto& materialEditor = EDITOR_PANEL(Panels::MaterialEditor, "Material Editor");
-
 			for (auto[name, instance] : OvCore::Global::ServiceLocator::Get<OvCore::ResourceManagement::MaterialManager>().GetResources())
 				if (instance && instance->GetShader() == shader)
 					instance->SetShader(nullptr);

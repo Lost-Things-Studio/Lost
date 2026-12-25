@@ -35,7 +35,6 @@ OvEditor::Panels::Toolbar::Toolbar
 	using namespace OvUI::Widgets::Buttons;
 
 	const auto iconSize = OvMaths::FVector2{ 20, 20 };
-	auto& textureManager = OvCore::Global::ServiceLocator::Get<OvCore::ResourceManagement::TextureManager>();
 	auto& editorResources = EDITOR_CONTEXT(editorResources);
 
 	auto& translate = CreateWidget<ButtonImage>(editorResources->GetTexture("Move")->GetTexture().GetID(), iconSize);

@@ -47,7 +47,7 @@
 #include <OvUI/Styling/Style.h>
 
 OvCore::ECS::Components::Behaviour::Behaviour(ECS::Actor& p_owner, const std::string& p_name) :
-	name(p_name), AComponent(p_owner)
+	AComponent(p_owner), name(p_name)
 {
 	OVSERVICE(Scripting::ScriptEngine).AddBehaviour(*this);
 }

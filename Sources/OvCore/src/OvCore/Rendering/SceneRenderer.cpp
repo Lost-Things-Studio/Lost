@@ -48,6 +48,12 @@ namespace
 	protected:
 		void PrepareStencilBuffer(OvRendering::Data::PipelineState& p_pso)
 		{
+			// Only a renderer that asks for it writes the stencil buffer (the editor's scene view, for its grid)
+			if (!m_stencilWrite)
+			{
+				return;
+			}
+
 			p_pso.stencilTest = true;
 			p_pso.stencilWriteMask = 0xFF;
 			p_pso.stencilFuncRef = 1;

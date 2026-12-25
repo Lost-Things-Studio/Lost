@@ -39,21 +39,6 @@ FORCE_DEDICATED_GPU
 
 namespace
 {
-	/**
-	* When Overload is launched from a project file, we should consider the executable path as
-	* the current working directory
-	* @param p_executablePath
-	*/
-	void UpdateWorkingDirectory(const std::string& p_executablePath)
-	{
-#ifdef _WIN32
-		if (!IsDebuggerPresent())
-#endif
-		{
-			std::filesystem::current_path(OvTools::Utils::PathParser::GetContainingFolder(p_executablePath));
-		}
-	}
-
 	bool TryRun(const std::filesystem::path& projectPath)
 	{
 		const auto errorEvent = [](OvWindowing::Context::EDeviceError, std::string errMsg) {
@@ -199,8 +184,6 @@ int main(int argc, char** argv)
 	{
 		return BuildFromCommandLine(argc, argv);
 	}
-
-	// UpdateWorkingDirectory(argv[0]);
 
 	OvEditor::Settings::EditorSettings::Load();
 	OvRendering::Utils::ResourceTracking::TrackResources();

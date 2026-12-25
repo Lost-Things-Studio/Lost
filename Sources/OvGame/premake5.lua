@@ -5,6 +5,11 @@ project "OvGame"
 	objdir (objoutdir .. "%{cfg.buildcfg}/%{prj.name}")
 	debugdir (outputdir .. "%{cfg.buildcfg}/%{prj.name}")
 	fatalwarnings { "All" }
+
+	-- Clang's common warnings (-Wall), errors like the others
+	filter { "toolset:clang" }
+		buildoptions { "-Wall" }
+	filter {}
 	
 	files {
 		"**.h",

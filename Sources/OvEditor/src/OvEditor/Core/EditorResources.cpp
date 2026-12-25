@@ -79,7 +79,7 @@ namespace
 	template<typename T>
 	auto ValidateResources(const std::unordered_map<std::string, T>& p_resources)
 	{
-		for (const auto& [id, resource] : p_resources)
+		for ([[maybe_unused]] const auto& [id, resource] : p_resources)
 		{
 			OVASSERT(resource != nullptr, "Failed to load resource with ID: " + id);
 		}
