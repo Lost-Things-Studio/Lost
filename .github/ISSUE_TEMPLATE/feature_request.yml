@@ -1,0 +1,50 @@
+name: Feature request
+description: Something a game made with Lost needs, and cannot do yet
+labels: ["type: feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lost is a general-purpose engine: it adds what more than one kind of game needs. The
+        [roadmap](https://github.com/Lost-Things-Studio/Lost/blob/main/ROADMAP.md) says what is already planned, and an
+        idea still taking shape can start in the [Discussions](https://github.com/Lost-Things-Studio/Lost/discussions).
+  - type: textarea
+    id: need
+    attributes:
+      label: What a game needs
+      description: The problem, from the point of view of a game, and the kinds of games that meet it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The Lua API, the editor feature or the workflow you have in mind. A sketch of a script helps.
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: How you work around it, if you do.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Rendering
+        - Physics
+        - Animation
+        - Audio
+        - Scripting
+        - Game UI
+        - World (terrain, vegetation, particles, navigation)
+        - Editor
+        - Building and shipping
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Taking part
+      options:
+        - label: I would like to implement it, with some guidance
