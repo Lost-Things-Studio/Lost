@@ -66,6 +66,19 @@ A change that a game can see is documented in the same pull request:
   [Scripting](Docs/Scripting.md#api-version-and-deprecation)).
 - **The shader API**: its version, for a change to the public includes (see [Shaders](Docs/Shaders.md)).
 
+## Releasing
+
+For the maintainers:
+
+1. A pull request sets the version in `VERSION.txt`, and turns the changelog's `[Unreleased]` into the version's
+   section with its date, under a new empty `[Unreleased]`.
+2. Once it is merged, the version is tagged on `main`: `git tag -a v0.2.0 -m "Lost 0.2.0"`, then
+   `git push origin v0.2.0`.
+3. The release workflows build the editor for Windows and Linux, and attach it to the tag's release with the
+   examples. The release is made as a draft when it does not exist yet; a tag that does not match `VERSION.txt` fails
+   them.
+4. The release's notes are written, and it is published.
+
 ## Licence
 
 Your contributions are released under the [MIT License](LICENSE) that covers the project.
