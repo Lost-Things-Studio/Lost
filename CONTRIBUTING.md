@@ -8,8 +8,10 @@ If you come from Overload, you will find the same code layout, the same `Ov*` mo
 
 ## Before you start
 
-- **A bug**: open an issue with the version (the editor's Help menu, or `Application.GetEngineVersion()`), your system,
-  and the steps that show it. A small project that reproduces it helps most.
+- **A bug**: open an issue with the **Bug report** form (also in the editor's **Help > Bug Report**): the version (the
+  editor's Help menu, or `Application.GetEngineVersion()`), your system, and the steps that show it. A small project
+  that reproduces it helps most.
+- **A security problem**: report it privately, as [SECURITY.md](SECURITY.md) says, not in a public issue.
 - **A question**: ask it in the [Discussions](https://github.com/Lost-Things-Studio/Lost/discussions) rather than in
   the issues.
 - **A feature or a large change**: open an issue or a discussion first, so that its design can be agreed on before

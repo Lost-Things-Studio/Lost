@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/Lost-Things-Studio/Lost/discussions
+    about: How to do something with Lost, a project to show, an idea to talk over.
+  - name: Documentation
+    url: https://lost-things-studio.github.io/Lost/
+    about: The tutorials, the manual and the Lua API reference.
