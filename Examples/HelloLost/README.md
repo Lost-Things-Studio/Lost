@@ -20,7 +20,8 @@ the scene.
 ## Try this
 
 - Select the gear in the editor and change its speed in the inspector, then press Play.
-- Add `Spinner.lua` to another actor: drag it from the asset browser onto the actor.
+- Add `Spinner.lua` to another actor: select the actor, then **Add Component...** in the inspector, and pick the
+  script.
 
 ## Read more
 

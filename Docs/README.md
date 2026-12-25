@@ -28,8 +28,9 @@ it. Each page states the behaviour of the current version; [`CHANGELOG.md`](../C
 | [Coordinates](Coordinates.md) | Axes, angles and rotation order |
 | [Testing](Testing.md) | The engine's tests (`OvTests`) and the in-game checks, how to run them and add one |
 
-Five small projects in [`Examples/`](../Examples) show the engine at work, each with a README to read it by.
+To learn Lost step by step, start with the [tutorials](Tutorials/README.md). Five small projects in
+[`Examples/`](../Examples) show the engine at work, each with a README to read it by.
 
 The Lua API reference is in [`Resources/Engine/Lua/`](../Resources/Engine/Lua), one definition file per type, to point a
-Lua language server at. The UI library documents itself in
-[`Resources/Engine/Libraries/UI/Docs/`](../Resources/Engine/Libraries/UI/Docs).
+Lua language server at; the [site](https://lost-things-studio.github.io/Lost/) shows it as pages. The UI library
+documents itself in [`Resources/Engine/Libraries/UI/Docs/`](../Resources/Engine/Libraries/UI/Docs).
