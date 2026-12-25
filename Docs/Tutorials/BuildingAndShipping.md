@@ -9,7 +9,8 @@ Open **Window > Project Settings**:
 - **Scene Management > Start scene**: the scene the game opens. Without one, nothing is built.
 - **Build > Build Type**: Release for a game to play, Publish for one to ship (Release without the profiler), Debug
   only to track a fault down: it checks every OpenGL call, and is slow.
-- **Windowing**: the executable's name, the window's size, full screen or not, its icon.
+- **Windowing**: the executable's name, the window's size, full screen or not, its icon, and the project's ID, which
+  names the folder its saves go to (see [Saving](../Saving.md)).
 
 These settings are saved in the project's `.loproject` file, which the build copies into the game.
 

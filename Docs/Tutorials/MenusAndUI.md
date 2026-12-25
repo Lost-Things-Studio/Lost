@@ -88,8 +88,8 @@ Rather than a text, a label can take a **key**, looked up in the translation tab
    }
    ```
 
-2. Name the folder and the default language in the `.loproject` file: `translations=Translations` and
-   `default_language=en`.
+2. Name the folder and the default language in **Window > Project Settings > Windowing**: **Translations**
+   `Translations` and **Default language** `en` (`translations` and `default_language` in the `.loproject` file).
 3. Use the keys: `oTitle:SetTextKey("menu.title")` in place of `SetText`.
 
 A label with a key changes as soon as the language does. The player's choice is kept by the engine:

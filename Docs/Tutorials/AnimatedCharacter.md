@@ -24,7 +24,8 @@ Create `Assets/Settings/InputActions.json`:
 }
 ```
 
-Then name it in the project: `input_actions=Settings/InputActions.json` in the `.loproject` file. Scripts read
+Then name it in **Window > Project Settings > Windowing > Input actions**: `Settings/InputActions.json`, relative to
+`Assets` (`input_actions` in the `.loproject` file). Scripts read
 `Inputs.GetActionValue("MoveForward")` (how far it is pushed, from 0 to 1: a key gives 1, a stick its tilt),
 `Inputs.GetAction("Run")` (held) and `Inputs.GetActionDown("Jump")` (just pressed). See [Input](../Input.md).
 
