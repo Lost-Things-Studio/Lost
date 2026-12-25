@@ -10,9 +10,21 @@ jobs:
   build:
     name: Generate Linux x64 Release Artifact
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
     - uses: actions/checkout@v6
+
+    # A tag names the version it releases: v0.1.0 for a VERSION.txt holding 0.1.0
+    - name: Check the tag against the version
+      if: github.ref_type == 'tag'
+      run: |
+        VERSION=$(tr -d '[:space:]' < VERSION.txt)
+        if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+          echo "::error::The tag $GITHUB_REF_NAME does not match VERSION.txt ($VERSION)"
+          exit 1
+        fi
 
     - name: Install Dependencies
       run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev
@@ -22,12 +34,33 @@ jobs:
 
     - name: Get Version
       id: version
-      run: echo "VERSION=$(cat VERSION.txt)" >> $GITHUB_OUTPUT
+      run: echo "VERSION=$(tr -d '[:space:]' < VERSION.txt)" >> $GITHUB_OUTPUT
+
+    # The example projects as the repository holds them, for every platform
+    - name: Pack the examples
+      run: >-
+        git archive --format=zip --prefix=Lost-${{ steps.version.outputs.VERSION }}-Examples/
+        -o Releases/Lost-${{ steps.version.outputs.VERSION }}-Examples.zip HEAD:Examples
 
     - name: Upload Release Artifact
       uses: actions/upload-artifact@v7
       with:
         name: Lost-${{ steps.version.outputs.VERSION }}-linux_x64
-        path: Releases/Lost-${{ steps.version.outputs.VERSION }}-linux_x64.tar.gz
+        path: |
+          Releases/Lost-${{ steps.version.outputs.VERSION }}-linux_x64.tar.gz
+          Releases/Lost-${{ steps.version.outputs.VERSION }}-Examples.zip
         if-no-files-found: error
         retention-days: 90
+
+    # On a tag, the archives join the tag's release, made as a draft when it does not exist yet
+    - name: Attach to the release
+      if: github.ref_type == 'tag'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ steps.version.outputs.VERSION }}
+      run: |
+        gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Lost $VERSION" --notes "" ||
+          gh release view "$GITHUB_REF_NAME" > /dev/null
+        gh release upload "$GITHUB_REF_NAME" --clobber \
+          "Releases/Lost-$VERSION-linux_x64.tar.gz" "Releases/Lost-$VERSION-Examples.zip"
