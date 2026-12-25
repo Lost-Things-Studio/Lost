@@ -61,3 +61,7 @@ jobs:
     # The checks once more, in the game the editor builds of their project: its packages, its prepared models, its executable
     - name: Run the in-game checks in a game built by the editor
       run: xvfb-run -a -s "-screen 0 1280x720x24" Tests/run_game_checks.sh --built Build/${{ matrix.configuration }}/OvEditor
+
+    # Every scene of every example for a few frames, with no error allowed
+    - name: Run the examples
+      run: xvfb-run -a -s "-screen 0 1280x720x24" Tests/run_examples.sh Bin/${{ matrix.configuration }}/OvGame/OvGame

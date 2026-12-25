@@ -1,11 +1,12 @@
 # Testing
 
-The engine is tested in two ways, both run by the CI on every pull request:
+The engine is tested in three ways, all run by the CI on every pull request:
 
 - **`OvTests`**, a test program on [doctest](https://github.com/doctest/doctest): what can be checked without a window or
   a GPU.
 - **The in-game checks** of `Tests/GameChecks`: a project that `OvGame` runs through its command line (see
   [Command line](CommandLine.md)), for what needs a scene, scripts and a renderer.
+- **The examples** of [`Examples`](../Examples): each of their scenes runs for a few frames, with no error allowed.
 
 ## OvTests
 
@@ -192,3 +193,19 @@ two packages and no loose asset, and the game reads them as a built game would. 
 `--built`: the editor builds the checks' project (`OvEditor --build`, in the job's configuration, see
 [Building](Building.md)), the runner makes sure its package holds prepared models and no model's file, and each check
 runs that game from its folder, with no option but the check's, as a player runs it.
+
+## Examples
+
+`Tests/run_examples.sh` runs every scene of every project in `Examples` with a built `OvGame`, hidden, for 30 frames of
+a sixtieth of a second, with `--fail-on-error` and the null audio driver. A scene passes when the game ends with exit
+code 0: the examples' scripts started, updated and logged no error. The runner does not judge what an example shows;
+its screenshot in its README is checked by eye when the example changes.
+
+```sh
+Tests/run_examples.sh Bin/Release/OvGame/OvGame             # every example
+Tests/run_examples.sh Bin/Release/OvGame/OvGame Menu        # one example, each of its scenes
+xvfb-run -a Tests/run_examples.sh Bin/Release/OvGame/OvGame  # on a headless Linux machine
+```
+
+As for the checks, the examples' saves go to a temporary folder and the system's language is set aside. The Linux CI
+runs them in each configuration, after the in-game checks.
