@@ -14,6 +14,13 @@ how under "Changed" and "Removed".
   a script tells how long a part of it takes, in a bench or a check. The Lua API is now 1.44. See
   [Docs/Scripting.md](Docs/Scripting.md).
 
+### Fixed
+
+- **A driven ragdoll drawn past what stops it**: in a frame that falls between two physics steps, each part was moved on
+  at its speed for up to a step, an elbow straightened past its range, or a hand thrown into the ground, for a frame. A
+  part now stops at the end of its joint's range. Once the root is let go, the body is drawn between the last two steps,
+  where the physics have stopped it. See [Docs/Physics.md](Docs/Physics.md).
+
 ## [0.1.0] - 2026-12-25
 
 Lost's first version: Overload 1.9 and the changes below.

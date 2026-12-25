@@ -2505,8 +2505,9 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::RecomputeBoneMatricesFromLoc
 		OvMaths::FMatrix4::Inverse(owner.transform.GetWorldMatrix()) :
 		OvMaths::FMatrix4::Identity;
 
-	// A driven ragdoll is drawn at the frame's time, as its animation is: its bodies moved on from the last step
-	const float ahead = drivenRagdoll ? OVSERVICE(OvPhysics::Core::PhysicsEngine).GetTimeSinceStep() : 0.0f;
+	// A driven ragdoll is drawn at the frame's time, as its animation is: its bodies moved on from the last step. Let go, it
+	// is drawn between the last two
+	const float drawnTime = drivenRagdoll ? m_ragdoll->GetDrawnTime(OVSERVICE(OvPhysics::Core::PhysicsEngine).GetTimeSinceStep()) : 0.0f;
 
 	if (drivenRagdoll)
 	{
@@ -2528,8 +2529,8 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::RecomputeBoneMatricesFromLoc
 			const auto part = static_cast<size_t>(m_ragdollPartByNode[nodeIndex]);
 
 			const OvMaths::FMatrix4 body = worldToModel *
-				OvMaths::FMatrix4::Translation(m_ragdoll->GetPartPosition(part, ahead)) *
-				OvMaths::FQuaternion::ToMatrix4(OvMaths::FQuaternion::Normalize(m_ragdoll->GetPartRotation(part, ahead))) *
+				OvMaths::FMatrix4::Translation(m_ragdoll->GetPartPosition(part, drawnTime)) *
+				OvMaths::FQuaternion::ToMatrix4(OvMaths::FQuaternion::Normalize(m_ragdoll->GetPartRotation(part, drawnTime))) *
 				OvMaths::FMatrix4::Scaling(m_ragdollPartScales[part]);
 
 			if (!drivenRagdoll)

@@ -1544,6 +1544,183 @@ TEST_SUITE("Driven ragdolls")
 		CHECK(worstJoint < 1.0f);
 	}
 
+	TEST_CASE("a part that goes fast to the end of its range is not read past it between two steps")
+	{
+		constexpr float step = 1.0f / 60.0f;
+
+		// The end of the range, and the way to turn past it: about the axis the part swings about, then about the one it twists
+		// about
+		const std::vector<std::pair<float, std::function<FQuaternion(float)>>> ways =
+		{
+			{ 60.0f, AboutX },
+			{ 30.0f, [](float p_degrees)
+				{
+					const float half = p_degrees * std::numbers::pi_v<float> / 360.0f;
+					return FQuaternion{ 0.0f, std::sin(half), 0.0f, std::cos(half) };
+				} }
+		};
+
+		for (const auto& [end, turn] : ways)
+		{
+			CAPTURE(end);
+			Puppet puppet;
+			REQUIRE(puppet.ragdoll);
+			puppet.ragdoll->SetDriven(true);
+			puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+
+			// How far the upper part is turned over the root, a while past the last step
+			const auto GetTurned = [&](float p_time)
+			{
+				const FQuaternion local = FQuaternion::Inverse(puppet.ragdoll->GetPartRotation(0, p_time)) * puppet.ragdoll->GetPartRotation(1, p_time);
+				return 2.0f * std::acos(std::min(std::abs(local.w), 1.0f)) * 180.0f / std::numbers::pi_v<float>;
+			};
+
+			float furthest = 0.0f;
+
+			for (int index = 0; index < 30; ++index)
+			{
+				// 480 degrees a second, to well past the end
+				puppet.ragdoll->SetPartTarget(1, turn(std::min(index * 8.0f, end + 40.0f)));
+				const float before = GetTurned(0.0f);
+				puppet.Step(step);
+
+				// Read before the last step, it is between the last two
+				CHECK(GetTurned(-step) == doctest::Approx(before).epsilon(0.01));
+				CHECK(GetTurned(-0.5f * step) == doctest::Approx(0.5f * (before + GetTurned(0.0f))).epsilon(0.01));
+
+				// How far it would be by the next step, at the speed it goes at
+				const FVector3 speed = puppet.ragdoll->GetPartAngularVelocity(1) - puppet.ragdoll->GetPartAngularVelocity(0);
+				const float turned = GetTurned(0.0f);
+				const float further = turned + FVector3::Length(speed) * step * 180.0f / std::numbers::pi_v<float>;
+				furthest = std::max(furthest, further);
+
+				for (const float share : { 0.25f, 0.5f, 1.0f })
+				{
+					CHECK(GetTurned(step * share) < std::max(end, turned) + 0.2f);
+				}
+
+				// Within its range, it is read where it goes
+				if (further < end - 1.0f)
+				{
+					CHECK(GetTurned(step) == doctest::Approx(further).epsilon(0.05));
+				}
+			}
+
+			// It got to the end, fast enough to be read past it
+			CHECK(GetTurned(0.0f) > end - 1.0f);
+			CHECK(furthest > end + 5.0f);
+
+			// One that is past its range already is read from where it is, and no further past
+			const float turned = GetTurned(0.0f);
+			puppet.ragdoll->SetPartRange(1, 0.5f);
+			CHECK(GetTurned(0.0001f) == doctest::Approx(turned).epsilon(0.01));
+			CHECK(GetTurned(step) < turned + 0.2f);
+		}
+	}
+
+	TEST_CASE("a driven ragdoll let go as it goes along is drawn as going along, and so is one held again")
+	{
+		constexpr float frame = 1.0f / 90.0f;
+		constexpr float speed = 3.0f;
+
+		PhysicsSettings settings = MakeSettings();
+		settings.gravity = FVector3::Zero;
+		Puppet puppet(nullptr, settings);
+		REQUIRE(puppet.ragdoll);
+		puppet.ragdoll->SetDriven(true);
+
+		float gone = 0.0f;
+		float drawn = 0.0f;
+
+		// A second to gather speed, one let go, one held again
+		for (int index = 0; index < 270; ++index)
+		{
+			const bool held = index < 90 || index >= 180;
+
+			puppet.ragdoll->SetRootStrength(held ? 1.0f : 0.0f);
+			puppet.engine.Update(frame);
+
+			// Its target goes ahead, and with it while it is let go
+			const float ahead = speed * puppet.engine.GetTimeSinceStep();
+			gone = held ? gone + speed * frame : puppet.ragdoll->GetPartPosition(0).x + ahead;
+			puppet.ragdoll->SetRootTarget({ gone, 10.0f, 0.0f }, FQuaternion::Identity, puppet.engine.GetTimeSinceStep());
+
+			const float shown = puppet.ragdoll->GetPartPosition(0, puppet.ragdoll->GetDrawnTime(puppet.engine.GetTimeSinceStep())).x;
+
+			if (index > 45)
+			{
+				CAPTURE(index);
+				CHECK((shown - drawn) / frame == doctest::Approx(speed).epsilon(0.2));
+			}
+
+			drawn = shown;
+		}
+	}
+
+	TEST_CASE("a driven ragdoll let go is drawn between its last two steps, where the ground has stopped it")
+	{
+		constexpr float step = 1.0f / 60.0f;
+		constexpr float frame = 1.0f / 90.0f;
+
+		Puppet puppet;
+		REQUIRE(puppet.ragdoll);
+		puppet.AddBox({ 0.0f, 7.5f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 0);
+		puppet.ragdoll->SetDriven(true);
+		puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+		puppet.Step(step);
+
+		// Held, it is drawn at the frame's time
+		CHECK(puppet.ragdoll->GetDrawnTime(0.01f) == doctest::Approx(0.01f));
+
+		puppet.ragdoll->SetRootStrength(0.0f);
+		float before = puppet.ragdoll->GetPartPosition(0).y;
+		float drawn = before;
+		float fastest = 0.0f;
+		float lowest = drawn;
+		float lowestStep = drawn;
+
+		for (int index = 0; index < 120; ++index)
+		{
+			const float last = puppet.ragdoll->GetPartPosition(0).y;
+			const float expected = puppet.engine.GetTimeSinceStep() + frame;
+			puppet.engine.Update(frame);
+
+			const float ahead = puppet.engine.GetTimeSinceStep();
+			const float time = puppet.ragdoll->GetDrawnTime(ahead);
+			const float now = puppet.ragdoll->GetPartPosition(0).y;
+			const float shown = puppet.ragdoll->GetPartPosition(0, time).y;
+
+			// The time gathered goes back when a step is made
+			before = ahead < expected - 0.5f * step ? last : before;
+			fastest = std::min(fastest, puppet.ragdoll->GetPartLinearVelocity(0).y);
+			lowest = std::min(lowest, shown);
+			lowestStep = std::min(lowestStep, now);
+
+			// From one time to the other it never goes back up as it falls
+			if (now > 8.6f)
+			{
+				CHECK(shown <= drawn + 0.0001f);
+			}
+
+			drawn = shown;
+
+			if (index >= 20)
+			{
+				CHECK(time == doctest::Approx(ahead - step).epsilon(0.001));
+				CHECK(shown == doctest::Approx(before + (now - before) * ahead / step).epsilon(0.0001));
+			}
+		}
+
+		// Read ahead at the speed it hit the ground at, it would be 8 cm in it
+		CHECK(fastest < -5.0f);
+		CHECK(lowest > lowestStep - 0.001f);
+
+		// Held again, it is soon drawn at the frame's time again
+		puppet.ragdoll->SetRootStrength(1.0f);
+		puppet.Step(0.5f);
+		CHECK(puppet.ragdoll->GetDrawnTime(0.01f) == doctest::Approx(0.01f));
+	}
+
 	TEST_CASE("a part read ahead of the last step moves on as it moves, within a step or so")
 	{
 		Puppet puppet;

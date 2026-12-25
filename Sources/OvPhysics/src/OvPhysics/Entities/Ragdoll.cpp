@@ -79,6 +79,10 @@ namespace
 	// How far past the last step a pose is taken at most: a frame is less than a step ahead of the simulation
 	constexpr float kMaxAhead = 0.1f;
 
+	// The time a ragdoll takes to be drawn a step later once its root is let go, or at the frame's time once it is held
+	// again: at once, it would stand still for a step, or skip one
+	constexpr float kHandoverTime = 0.2f;
+
 	/**
 	* A time past the last step, within reason: none if it is not a number
 	*/
@@ -116,6 +120,40 @@ namespace
 		}
 
 		return (JPH::Quat::sRotation(p_angularVelocity / rate, rate * p_time) * p_rotation).Normalized();
+	}
+
+	/**
+	* How far a rotation is from another, in radians
+	*/
+	float AngleBetween(const JPH::Quat& p_from, const JPH::Quat& p_to)
+	{
+		return RotationVector(p_from.Conjugated() * p_to).Length();
+	}
+
+	/**
+	* A turn of a joint's part over its parent, brought back to the end of the joint's range if it is past it
+	*/
+	JPH::Quat HoldInRange(const JPH::SwingTwistConstraint& p_joint, const JPH::Quat& p_turn)
+	{
+		const JPH::Quat toParent = p_joint.GetConstraintToBody1Matrix().GetQuaternion();
+		const JPH::Quat toPart = p_joint.GetConstraintToBody2Matrix().GetQuaternion();
+
+		JPH::Quat swing;
+		JPH::Quat twist;
+		(toParent.Conjugated() * p_turn * toPart).Normalized().GetSwingTwist(swing, twist);
+
+		JPH::SwingTwistConstraintPart range;
+		range.SetSwingType(JPH::ESwingType::Cone);
+		range.SetLimits(
+			p_joint.GetTwistMinAngle(), p_joint.GetTwistMaxAngle(),
+			-p_joint.GetPlaneHalfConeAngle(), p_joint.GetPlaneHalfConeAngle(),
+			-p_joint.GetNormalHalfConeAngle(), p_joint.GetNormalHalfConeAngle()
+		);
+
+		JPH::uint clamped = 0;
+		range.ClampSwingTwist(swing, twist, clamped);
+
+		return clamped != 0 ? (toParent * swing * twist * toPart.Conjugated()).Normalized() : p_turn;
 	}
 
 	/**
@@ -451,6 +489,86 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 	}
 
 	/**
+	* Keeps where the bodies stand before a step, and how far the ragdoll is let go by then: see GetDrawnTime
+	* @param p_bodies
+	* @param p_step
+	*/
+	void KeepPoses(const JPH::BodyInterface& p_bodies, float p_step)
+	{
+		positionsBefore.resize(strengths.size());
+		rotationsBefore.resize(strengths.size());
+
+		for (size_t part = 0; part < strengths.size(); ++part)
+		{
+			p_bodies.GetPositionAndRotation(ragdoll->GetBodyID(static_cast<int>(part)), positionsBefore[part], rotationsBefore[part]);
+		}
+
+		const float moved = p_step / kHandoverTime;
+		lastStep = p_step;
+		letGo = std::clamp(rootStrength > 0.0f ? letGo - moved : letGo + moved, 0.0f, 1.0f);
+	}
+
+	/**
+	* A time from the last step, within what is known: between the last two while driven, and little past the last. None if
+	* it is not a number
+	* @param p_time
+	*/
+	float ClampTime(float p_time) const
+	{
+		return p_time < 0.0f ? std::max(p_time, driven ? -lastStep : 0.0f) : ClampAhead(p_time);
+	}
+
+	/**
+	* How a part's body is turned a while past the last step, or before it
+	* @param p_part
+	* @param p_time
+	*/
+	JPH::Quat GetTurnAt(size_t p_part, float p_time) const
+	{
+		const JPH::BodyID body = ragdoll->GetBodyID(static_cast<int>(p_part));
+		const JPH::BodyInterface& bodies = system.GetBodyInterface();
+		const JPH::Quat rotation = bodies.GetRotation(body);
+
+		return p_time < 0.0f ?
+			rotationsBefore[p_part].SLERP(rotation, 1.0f + p_time / lastStep) :
+			TurnOn(rotation, bodies.GetAngularVelocity(body), p_time);
+	}
+
+	/**
+	* How a part is turned a while past the last step, or before it, with its joint within its range, and those above it: a
+	* part that goes fast to the end of its range is stopped there by the next step. One the physics leave past it already
+	* stays as far
+	* @param p_part
+	* @param p_time
+	*/
+	JPH::Quat GetJointedTurnAt(size_t p_part, float p_time) const
+	{
+		const JPH::Quat turned = GetTurnAt(p_part, p_time);
+		const int constraintIndex = p_time > 0.0f ? settings->GetConstraintIndexForBodyIndex(static_cast<int>(p_part)) : -1;
+
+		if (constraintIndex < 0)
+		{
+			return turned;
+		}
+
+		const auto& joint = static_cast<const JPH::SwingTwistConstraint&>(*ragdoll->GetConstraint(constraintIndex));
+		const size_t parent = static_cast<size_t>(settings->mSkeleton->GetJoint(static_cast<int>(p_part)).mParentJointIndex);
+		const JPH::Quat turn = GetTurnAt(parent, p_time).Conjugated() * turned;
+		const JPH::Quat held = HoldInRange(joint, turn);
+		const float past = AngleBetween(held, turn);
+
+		JPH::Quat jointed = turn;
+		if (past > 0.0f)
+		{
+			const JPH::Quat now = GetTurnAt(parent, 0.0f).Conjugated() * GetTurnAt(p_part, 0.0f);
+			const float pastNow = AngleBetween(HoldInRange(joint, now), now);
+			jointed = held.SLERP(turn, std::min(pastNow / past, 1.0f));
+		}
+
+		return (GetJointedTurnAt(parent, p_time) * jointed).Normalized();
+	}
+
+	/**
 	* Before each step, while the ragdoll is driven: holds each part up against gravity as much as the body holds
 	* itself (the root's strength) and the part is strong, moves each joint's target and the root's on to the time of
 	* the step, with the velocity they move at, and stiffens each spring for the pose. Called from a job of the
@@ -466,6 +584,8 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 		}
 
 		JPH::BodyInterface& bodies = p_context.mPhysicsSystem->GetBodyInterfaceNoLock();
+		KeepPoses(bodies, step);
+
 		const JPH::Vec3 gravity = p_context.mPhysicsSystem->GetGravity();
 
 		for (size_t part = 1; part < strengths.size(); ++part)
@@ -544,6 +664,13 @@ struct OvPhysics::Entities::Ragdoll::Implementation final : public JPH::PhysicsS
 	std::vector<float> strengths;
 	float rootStrength = 1.0f;
 	float jointLoad = 1.0f;
+
+	// Where the bodies stood before the last step while driven, how long it was, and how far the ragdoll is let go, from 0,
+	// held at its root, to 1
+	std::vector<JPH::RVec3> positionsBefore;
+	std::vector<JPH::Quat> rotationsBefore;
+	float lastStep = 0.0f;
+	float letGo = 0.0f;
 
 	// Each joint's target as last set, how fast it turned since the one before, and the simulation time since
 	std::vector<uint8_t> hasPartTarget;
@@ -705,7 +832,12 @@ size_t OvPhysics::Entities::Ragdoll::GetPartCount() const
 	return IsValid() ? m_implementation->ragdoll->GetBodyCount() : 0;
 }
 
-OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartPosition(size_t p_part, float p_ahead) const
+float OvPhysics::Entities::Ragdoll::GetDrawnTime(float p_ahead) const
+{
+	return ClampAhead(p_ahead) - m_implementation->lastStep * m_implementation->letGo;
+}
+
+OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartPosition(size_t p_part, float p_time) const
 {
 	if (p_part >= GetPartCount())
 	{
@@ -715,22 +847,26 @@ OvMaths::FVector3 OvPhysics::Entities::Ragdoll::GetPartPosition(size_t p_part, f
 	const auto bodyID = m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part));
 	const JPH::BodyInterface& bodies = m_implementation->system.GetBodyInterface();
 	const JPH::RVec3 position = bodies.GetPosition(bodyID);
-	const float ahead = ClampAhead(p_ahead);
+	const float time = m_implementation->ClampTime(p_time);
+
+	if (time < 0.0f)
+	{
+		const JPH::RVec3 before = m_implementation->positionsBefore[p_part];
+		return Conversion::ToOvVector3(position + (position - before) * (time / m_implementation->lastStep));
+	}
 
 	// The body's origin moves as its centre of mass does, and around it as the body turns
-	return Conversion::ToOvVector3(ahead > 0.0f ? position + JPH::RVec3(bodies.GetPointVelocity(bodyID, position) * ahead) : position);
+	return Conversion::ToOvVector3(time > 0.0f ? position + JPH::RVec3(bodies.GetPointVelocity(bodyID, position) * time) : position);
 }
 
-OvMaths::FQuaternion OvPhysics::Entities::Ragdoll::GetPartRotation(size_t p_part, float p_ahead) const
+OvMaths::FQuaternion OvPhysics::Entities::Ragdoll::GetPartRotation(size_t p_part, float p_time) const
 {
 	if (p_part >= GetPartCount())
 	{
 		return OvMaths::FQuaternion::Identity;
 	}
 
-	const auto bodyID = m_implementation->ragdoll->GetBodyID(static_cast<int>(p_part));
-	const JPH::BodyInterface& bodies = m_implementation->system.GetBodyInterface();
-	return Conversion::ToOvQuaternion(TurnOn(bodies.GetRotation(bodyID), bodies.GetAngularVelocity(bodyID), ClampAhead(p_ahead)));
+	return Conversion::ToOvQuaternion(m_implementation->GetJointedTurnAt(p_part, m_implementation->ClampTime(p_time)));
 }
 
 void OvPhysics::Entities::Ragdoll::AddImpulse(size_t p_part, const OvMaths::FVector3& p_impulse)
@@ -924,6 +1060,8 @@ void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 	implementation.rootLinearVelocity = JPH::Vec3::sZero();
 	implementation.rootAngularVelocity = JPH::Vec3::sZero();
 	implementation.sinceRootTarget = 0.0f;
+	implementation.lastStep = 0.0f;
+	implementation.letGo = 0.0f;
 	std::fill(implementation.hasPartTarget.begin(), implementation.hasPartTarget.end(), uint8_t{ 0 });
 	std::fill(implementation.partTargetVelocities.begin(), implementation.partTargetVelocities.end(), JPH::Vec3::sZero());
 	std::fill(implementation.sincePartTarget.begin(), implementation.sincePartTarget.end(), 0.0f);
