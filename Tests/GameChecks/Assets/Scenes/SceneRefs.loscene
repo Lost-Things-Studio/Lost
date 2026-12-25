@@ -1,0 +1,81 @@
+<root>
+    <scene>
+        <actors>
+            <actor>
+                <name>Earlier</name>
+                <tag></tag>
+                <active>true</active>
+                <id>1</id>
+                <guid>1201</guid>
+                <prefab_source></prefab_source>
+                <prefab_node_guid>0</prefab_node_guid>
+                <parent>0</parent>
+                <components>
+                    <component>
+                        <type>class OvCore::ECS::Components::CTransform</type>
+                        <data>
+                            <position><x>0</x><y>0</y><z>0</z></position>
+                            <rotation><x>0</x><y>0</y><z>0</z><w>1</w></rotation>
+                            <scale><x>1</x><y>1</y><z>1</z></scale>
+                        </data>
+                    </component>
+                </components>
+                <behaviours/>
+            </actor>
+            <actor>
+                <name>Check</name>
+                <tag></tag>
+                <active>true</active>
+                <id>2</id>
+                <guid>1202</guid>
+                <prefab_source></prefab_source>
+                <prefab_node_guid>0</prefab_node_guid>
+                <parent>0</parent>
+                <components>
+                    <component>
+                        <type>class OvCore::ECS::Components::CTransform</type>
+                        <data>
+                            <position><x>0</x><y>0</y><z>0</z></position>
+                            <rotation><x>0</x><y>0</y><z>0</z><w>1</w></rotation>
+                            <scale><x>1</x><y>1</y><z>1</z></scale>
+                        </data>
+                    </component>
+                </components>
+                <behaviours>
+                    <behaviour>
+                        <type>Scripts/Checks/SceneRefsCheck.lua</type>
+                        <data>
+                            <script_properties>
+                                <oEarlier type="actor">1201</oEarlier>
+                                <oLater type="actor">1203</oLater>
+                                <oSelf type="actor">1202</oSelf>
+                                <oMissing type="actor">9998</oMissing>
+                            </script_properties>
+                        </data>
+                    </behaviour>
+                </behaviours>
+            </actor>
+            <actor>
+                <name>Later</name>
+                <tag></tag>
+                <active>true</active>
+                <id>3</id>
+                <guid>1203</guid>
+                <prefab_source></prefab_source>
+                <prefab_node_guid>0</prefab_node_guid>
+                <parent>1</parent>
+                <components>
+                    <component>
+                        <type>class OvCore::ECS::Components::CTransform</type>
+                        <data>
+                            <position><x>0</x><y>0</y><z>0</z></position>
+                            <rotation><x>0</x><y>0</y><z>0</z><w>1</w></rotation>
+                            <scale><x>1</x><y>1</y><z>1</z></scale>
+                        </data>
+                    </component>
+                </components>
+                <behaviours/>
+            </actor>
+        </actors>
+    </scene>
+</root>

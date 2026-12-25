@@ -507,6 +507,10 @@ Lost's first version: Overload 1.9 and the changes below.
 
 ### Fixed
 
+- **An actor property may name an actor written further down its scene**: a Behaviour's reference to an actor that
+  comes after it in the scene file came out `nil` when the scene loaded, as the scene read its actors one at a time. In
+  a scene saved by the editor, that is any actor made after the one holding the reference. Every actor now gets its
+  GUID before any is read, as in an instantiated prefab.
 - **Building on Ubuntu 24.04 with libstdc++ 14**: Clang 18 stopped on the actors' Lua bindings, "instantiating fold
   expression with 264 arguments exceeded expression nesting limit of 256".
 - **A driven ragdoll's bones keep their lengths**: each part was drawn where its body stood, and a joint the physics
