@@ -260,13 +260,17 @@ function SkinnedMeshRenderer:SetBoneLocalScale(boneIndex, scale) end
 --- metres along a Direction in the bone's space, by default on from the bone's parent. Swing and Twist are the degrees it may turn away from the middle of its range, Rest:
 --- the rotation of its bone over that of the part it hangs from, by default the one it starts in. With a SwingAxis, in
 --- the bone's space and across the capsule, Swing is about that axis alone, and SwingAcross, 0 by default, about the one
---- across it: a knee bends about one axis
+--- across it: a knee bends about one axis. With a Width in metres, wider than its capsule, the part is a slab, as long
+--- and as thick as the capsule and as wide as that along its WidthAxis, in the bone's space and across the capsule: a hand,
+--- a foot, a chest
 ---@class RagdollPart
 ---@field Bone string
 ---@field To string|nil
 ---@field Length number|nil
 ---@field Direction Vector3|nil
 ---@field Radius number|nil
+---@field Width number|nil
+---@field WidthAxis Vector3|nil
 ---@field Mass number|nil
 ---@field Swing number|nil
 ---@field Twist number|nil

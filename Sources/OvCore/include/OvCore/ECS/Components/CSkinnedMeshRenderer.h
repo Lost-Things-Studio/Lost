@@ -62,6 +62,12 @@ namespace OvCore::ECS::Components
 			std::optional<OvMaths::FVector3> direction;
 
 			float radius = 0.05f;
+
+			// How wide the part is along an axis in its bone's space, across its capsule: wider than the capsule, it is a slab
+			// as long and as thick
+			float width = 0.0f;
+			std::optional<OvMaths::FVector3> widthAxis;
+
 			float mass = 1.0f;
 			float swing = 30.0f; // Degrees the part may swing away from its parent
 			float twist = 15.0f; // Degrees it may twist about its own axis, either way

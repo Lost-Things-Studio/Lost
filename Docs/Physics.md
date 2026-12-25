@@ -200,6 +200,10 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   `Length` long, along its `Direction`, a vector in the bone's space, or on from the bone's parent without one. A head
   leans over its neck: its `Direction` is up. A capsule hardly longer than it is wide, its straight part under a third of
   its width, is a ball in its middle.
+- **A slab**: a hand, a foot or a chest is wider than it is thick. With a `Width` in metres over the capsule's own, a part is
+  a slab with rounded edges, as long and as thick as its capsule and `Width` wide along its `WidthAxis`, a vector in the
+  bone's space, across the capsule. It lies flat, and on its edge it stands as high as it is wide, where a capsule would
+  let the skin through the ground. A width without an axis makes no ragdoll.
 - **The masses**: by default they are evened out along the limbs, the whole weighing the same, for no part to weigh less than
   four fifths of the one it hangs from: the joints are steadier, and a hand is nearly as heavy as its forearm. With
   `{ KeepMasses = true }` as the third argument of `StartRagdoll`, each part weighs its `Mass`. A body driven to a pose keeps

@@ -859,11 +859,15 @@ void BindLuaComponents(sol::state& p_luaState)
 					p_value = value.as<Value>();
 				};
 
+				std::optional<float> width;
 				std::optional<float> swingAcross;
 				read("Direction", "Vector3", part.direction);
+				read("Width", "number", width);
+				read("WidthAxis", "Vector3", part.widthAxis);
 				read("Rest", "Quaternion", part.rest);
 				read("SwingAxis", "Vector3", part.swingAxis);
 				read("SwingAcross", "number", swingAcross);
+				part.width = width.value_or(part.width);
 				part.swingAcross = swingAcross.value_or(part.swingAcross);
 				parts.push_back(std::move(part));
 			}
