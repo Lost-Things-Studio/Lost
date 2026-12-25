@@ -5,6 +5,7 @@
 */
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -1355,7 +1356,8 @@ void BindLuaGlobal(sol::state& p_luaState)
 		"GetScale", []() { return OVSERVICE(OvTools::Time::Clock).GetTimeScale(); },
 		"SetScale", [](float p_scale) { OVSERVICE(OvTools::Time::Clock).SetTimeScale(std::max(p_scale, 0.0f)); },
 		"GetUnscaledDeltaTime", []() { return OVSERVICE(OvTools::Time::Clock).GetDeltaTimeUnscaled(); },
-		"GetGameTime", []() { return OVSERVICE(OvTools::Time::Clock).GetTimeSinceStart(); }
+		"GetGameTime", []() { return OVSERVICE(OvTools::Time::Clock).GetTimeSinceStart(); },
+		"GetPreciseTime", []() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 	);
 
 	p_luaState.create_named_table("Application",

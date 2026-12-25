@@ -5,6 +5,7 @@
 */
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -12,6 +13,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 
 #include <doctest/doctest.h>
 #include <OvCore/Scripting/Lua/LuaComponentRef.h>
@@ -328,6 +330,53 @@ TEST_SUITE("Lua modules")
 			CHECK(results.get<int>("major") == OvCore::Scripting::LuaApi::kVersionMajor);
 			CHECK(results.get<int>("minor") == OvCore::Scripting::LuaApi::kVersionMinor);
 
+		}
+	}
+
+	TEST_CASE("a script measures the time that passes within a frame")
+	{
+		OvTests::TempFolder project;
+		OvTests::TempFolder engineAssets;
+
+		project.WriteFile("Scripts/Main.lua", "return { read = Time.GetPreciseTime }");
+
+		OvCore::Scripting::ScriptEngine engine(project.GetPath(), engineAssets.GetPath());
+		OvCore::Global::ServiceLocator::Provide(engine);
+
+		{
+			const sol::protected_function read = engine.GetScript("Scripts/Main.lua").as<sol::table>()["read"];
+			const auto readTime = [&read]() { return read().get<double>(); };
+
+			const auto now = []() { return std::chrono::steady_clock::now(); };
+			const auto getSeconds = [](auto p_from, auto p_to) { return std::chrono::duration<double>(p_to - p_from).count(); };
+
+			// No frame goes by here: the other clocks would stand still
+			const auto before = now();
+			const double first = readTime();
+			const auto from = now();
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
+			const auto to = now();
+			const double passed = readTime() - first;
+			const auto after = now();
+
+			REQUIRE(getSeconds(from, to) > 0.0);
+			CHECK(passed >= getSeconds(from, to) - 1e-6);
+			CHECK(passed <= getSeconds(before, after) + 1e-6);
+
+			// Fine enough for a call to be told from the next
+			double last = readTime();
+			double finest = 1.0;
+			for (int i = 0; i < 1000; ++i)
+			{
+				const double next = readTime();
+				CHECK(next >= last);
+				if (next > last)
+				{
+					finest = std::min(finest, next - last);
+				}
+				last = next;
+			}
+			CHECK(finest < 1e-5);
 		}
 	}
 

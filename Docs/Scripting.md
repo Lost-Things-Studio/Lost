@@ -173,6 +173,9 @@ binding.
 - `Time.SetScale(scale)` scales every step handed to the Behaviours, the physics and the animations, so the whole world
   slows down together. What must keep its pace runs on `Time.GetUnscaledDeltaTime()`. Stopping play in the editor sets
   the scale back to 1. `Time.GetGameTime()` is the scaled clock, also `ubo_GameTime` in the shaders.
+- `Time.GetPreciseTime()` tells how long some code takes: the seconds between two readings, within a frame or over
+  several. It is real time, so what else the machine does counts too: measure more than once, and keep the median. The
+  other clocks stand still within a frame, and are the ones to make a game with.
 - Never assume a short frame: on a slow machine a frame can last the whole ceiling. A watchdog counting seconds
   allows for one frame's length.
 - `Application.Quit()` closes a built game once the frame is over and leaves play mode in the editor. Called while the
