@@ -59,6 +59,12 @@ namespace OvMaths
 		FQuaternion(const FQuaternion& p_other);
 
 		/**
+		* Copy assignment operator
+		* @param p_other
+		*/
+		FQuaternion& operator=(const FQuaternion& p_other) = default;
+
+		/**
 		* Construct from rotation matrix
 		* @param p_rotationMatrix
 		*/

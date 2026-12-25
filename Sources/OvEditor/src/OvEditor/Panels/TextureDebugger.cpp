@@ -115,9 +115,9 @@ namespace OvEditor::Panels
 		const OvUI::Settings::PanelWindowSettings& p_windowSettings
 	) :
 		PanelWindow(p_title, p_opened, p_windowSettings),
-		m_image(CreateWidget<OvUI::Widgets::Visual::Image>(0, OvMaths::FVector2::Zero)),
 		m_textureSelector(CreateWidget<OvUI::Widgets::Selection::ComboBox>()),
-		m_scaleSelector(CreateWidget<OvUI::Widgets::Selection::ComboBox>())
+		m_scaleSelector(CreateWidget<OvUI::Widgets::Selection::ComboBox>()),
+		m_image(CreateWidget<OvUI::Widgets::Visual::Image>(0, OvMaths::FVector2::Zero))
 	{
 		allowHorizontalScrollbar = true;
 
@@ -174,7 +174,7 @@ namespace OvEditor::Panels
 			if (p_desc.id != 0)
 			{
 				m_textureSelector.choices.erase(p_desc.id);
-				if (m_textureSelector.currentChoice == p_desc.id)
+				if (m_textureSelector.currentChoice == static_cast<int>(p_desc.id))
 				{
 					m_textureSelector.currentChoice = 0;
 					m_textureSelector.ValueChangedEvent.Invoke(0);

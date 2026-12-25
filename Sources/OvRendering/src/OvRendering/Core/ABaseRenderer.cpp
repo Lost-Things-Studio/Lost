@@ -36,10 +36,10 @@ namespace
 
 OvRendering::Core::ABaseRenderer::ABaseRenderer(Context::Driver& p_driver) : 
 	m_driver(p_driver),
-	m_isDrawing(false),
 	m_emptyTexture2D{ baregl::types::ETextureType::TEXTURE_2D },
 	m_emptyTextureCube{ baregl::types::ETextureType::TEXTURE_CUBE },
-	m_unitQuad(kUnitQuadVertices, kUnitQuadIndices)
+	m_unitQuad(kUnitQuadVertices, kUnitQuadIndices),
+	m_isDrawing(false)
 {
 	const auto kEmptyTextureDesc = baregl::data::TextureDesc{
 		.width = 1,

@@ -984,7 +984,7 @@ OvEditor::Panels::AssetBrowser::AssetBrowser
 	importButton.lineBreak = false;
 
 	auto& codeEditorButton = CreateWidget<Buttons::Button>("Open Code Editor");
-	codeEditorButton.ClickedEvent += [this] { EDITOR_EXEC(OpenInCodeEditor(EDITOR_CONTEXT(projectFolder))); };
+	codeEditorButton.ClickedEvent += [] { EDITOR_EXEC(OpenInCodeEditor(EDITOR_CONTEXT(projectFolder))); };
 	codeEditorButton.backgroundColor = OVUI_STYLE(AccentButton);
 	codeEditorButton.hoveredBackgroundColor = OVUI_STYLE(AccentButtonHovered);
 	codeEditorButton.clickedBackgroundColor = OVUI_STYLE(AccentButtonActive);
@@ -1294,7 +1294,7 @@ void OvEditor::Panels::AssetBrowser::ConsiderItem(OvUI::Widgets::Layout::TreeNod
 			ParseFolder(treeNode, std::filesystem::directory_entry(updatedPath), p_isEngineItem);
 		};
 
-		treeNode.ClosedEvent += [this, &treeNode] {
+		treeNode.ClosedEvent += [&treeNode] {
 			treeNode.RemoveAllWidgets();
 		};
 	}
@@ -1375,7 +1375,7 @@ void OvEditor::Panels::AssetBrowser::ConsiderItem(OvUI::Widgets::Layout::TreeNod
 				OvCore::Helpers::GUIHelpers::Open(EDITOR_EXEC(GetResourcePath(contextMenu.filePath.string(), p_isEngineItem)));
 			};
 
-			treeNode.OpenedEvent += [this, &treeNode, &contextMenu, p_isEngineItem] {
+			treeNode.OpenedEvent += [&treeNode, &contextMenu, p_isEngineItem] {
 				treeNode.RemoveAllWidgets();
 
 				const std::string modelResourcePath = EDITOR_EXEC(GetResourcePath(contextMenu.filePath.string(), p_isEngineItem));
@@ -1480,7 +1480,7 @@ void OvEditor::Panels::AssetBrowser::ConsiderItem(OvUI::Widgets::Layout::TreeNod
 				}
 			};
 
-			contextMenu.DuplicateEvent += [this, &clickableText, p_root, p_isEngineItem] (std::filesystem::path newItem) {
+			contextMenu.DuplicateEvent += [this, p_root, p_isEngineItem] (std::filesystem::path newItem) {
 				EDITOR_EXEC(DelayAction(std::bind(&AssetBrowser::ConsiderItem, this, p_root, std::filesystem::directory_entry{ newItem }, p_isEngineItem, false), 0));
 			};
 

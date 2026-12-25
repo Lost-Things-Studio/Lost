@@ -43,7 +43,7 @@ namespace OvUI::Widgets::Sliders
 			ESliderOrientation p_orientation,
 			const std::string& p_label,
 			const std::string& p_format
-		) : DataWidget<T>(value), m_dataType(p_dataType), min(p_min), max(p_max), value(p_value), orientation(p_orientation), label(p_label), format(p_format) {}
+		) : DataWidget<T>(value), min(p_min), max(p_max), value(p_value), orientation(p_orientation), label(p_label), format(p_format), m_dataType(p_dataType) {}
 
 	protected:
 		void _Draw_Impl() override

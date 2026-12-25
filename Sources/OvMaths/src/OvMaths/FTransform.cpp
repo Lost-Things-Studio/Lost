@@ -7,8 +7,8 @@
 #include "OvMaths/FTransform.h"
 
 OvMaths::FTransform::FTransform(FVector3 p_localPosition, FQuaternion p_localRotation, FVector3 p_localScale) :
-	m_notificationHandlerID(-1),
-	m_parent(nullptr)
+	m_parent(nullptr),
+	m_notificationHandlerID(-1)
 {
 	GenerateMatricesLocal(p_localPosition, p_localRotation, p_localScale);
 }

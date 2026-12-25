@@ -48,7 +48,7 @@ namespace OvRendering::Core
 	inline T& CompositeRenderer::AddPass(const std::string& p_name, uint32_t p_order, Args&& ...p_args)
 	{
 		OVASSERT(!m_isDrawing, "You cannot add a render pass while drawing.");
-		for (const auto& pass : m_passes | std::views::values)
+		for ([[maybe_unused]] const auto& pass : m_passes | std::views::values)
 		{
 			OVASSERT(pass.first != p_name, "This pass name is already in use!");
 		}

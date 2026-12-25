@@ -157,7 +157,7 @@ namespace OvEditor::Core
 					}
 				};
 
-			deleteButton.ClickedEvent += [this, &text, &actions, project] {
+			deleteButton.ClickedEvent += [&text, &actions, project] {
 				text.Destroy();
 				actions.Destroy();
 				Utils::ProjectManagement::UnregisterProject(project);

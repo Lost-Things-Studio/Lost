@@ -41,7 +41,7 @@ namespace OvUI::Widgets::InputFields
 			const std::string& p_label,
 			const std::string& p_format,
 			bool p_selectAllOnClick
-		) : DataWidget<T>(value), m_dataType(p_dataType), value(p_defaultValue), step(p_step), fastStep(p_fastStep), label(p_label), format(p_format), selectAllOnClick(p_selectAllOnClick) {}
+		) : DataWidget<T>(value), value(p_defaultValue), step(p_step), fastStep(p_fastStep), label(p_label), format(p_format), selectAllOnClick(p_selectAllOnClick), m_dataType(p_dataType) {}
 
 	protected:
 		void _Draw_Impl() override

@@ -91,11 +91,6 @@ namespace
 	{
 		return p_object.GetTransform().GetWorldPosition();
 	}
-
-	float HorizontalSpeed(const FVector3& p_velocity)
-	{
-		return std::sqrt(p_velocity.x * p_velocity.x + p_velocity.z * p_velocity.z);
-	}
 }
 
 TEST_SUITE("Character controller")

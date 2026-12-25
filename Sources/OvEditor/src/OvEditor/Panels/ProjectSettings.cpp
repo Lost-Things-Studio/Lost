@@ -42,7 +42,7 @@ OvEditor::Panels::ProjectSettings::ProjectSettings(const std::string & p_title, 
 	resetButton.backgroundColor = OVUI_STYLE(DangerButton);
 	resetButton.hoveredBackgroundColor = OVUI_STYLE(DangerButtonHovered);
 	resetButton.clickedBackgroundColor = OVUI_STYLE(DangerButtonActive);
-	resetButton.ClickedEvent += [this]
+	resetButton.ClickedEvent += []
 	{
 		EDITOR_CONTEXT(ResetProjectSettings());
 	};

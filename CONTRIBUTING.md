@@ -10,11 +10,11 @@ If you come from Overload, you will find the same code layout, the same `Ov*` mo
 
 - **A bug**: open an issue with the version (the editor's Help menu, or `Application.GetEngineVersion()`), your system,
   and the steps that show it. A small project that reproduces it helps most.
-- **A question**: ask it in the [Discussions](https://github.com/Lost-Things-Studio/lost/discussions) rather than in
+- **A question**: ask it in the [Discussions](https://github.com/Lost-Things-Studio/Lost/discussions) rather than in
   the issues.
 - **A feature or a large change**: open an issue or a discussion first, so that its design can be agreed on before
   the code is written. The issues labelled
-  [`good first issue`](https://github.com/Lost-Things-Studio/lost/labels/good%20first%20issue) are a good place to
+  [`good first issue`](https://github.com/Lost-Things-Studio/Lost/labels/good%20first%20issue) are a good place to
   start.
 
 A change to the engine should:

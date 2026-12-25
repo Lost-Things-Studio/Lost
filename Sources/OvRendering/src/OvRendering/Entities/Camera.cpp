@@ -11,18 +11,18 @@
 
 OvRendering::Entities::Camera::Camera(OvTools::Utils::OptRef<OvMaths::FTransform> p_transform) :
 	Entity{ p_transform },
+	m_frustum{},
 	m_projectionMode(Settings::EProjectionMode::PERSPECTIVE),
 	m_fov(60.0f),
 	m_size(5.0f),
 	m_near(0.1f),
 	m_far(1000.f),
+	m_frustumLightCulling(true),
+	m_frustumGeometryCulling(true),
 	m_clearColor(0.f, 0.f, 0.f),
 	m_clearColorBuffer(true),
 	m_clearDepthBuffer(true),
-	m_clearStencilBuffer(true),
-	m_frustumGeometryCulling(true),
-	m_frustumLightCulling(true),
-	m_frustum{}
+	m_clearStencilBuffer(true)
 {
 }
 
@@ -246,7 +246,6 @@ OvMaths::FMatrix4 OvRendering::Entities::Camera::CalculateProjectionMatrix(uint1
 OvMaths::FMatrix4 OvRendering::Entities::Camera::CalculateViewMatrix() const
 {
 	const OvMaths::FVector3& position = transform->GetWorldPosition();
-	const OvMaths::FQuaternion& rotation = transform->GetWorldRotation();
 	const OvMaths::FVector3& up = transform->GetWorldUp();
 	const OvMaths::FVector3& forward = transform->GetWorldForward();
 
