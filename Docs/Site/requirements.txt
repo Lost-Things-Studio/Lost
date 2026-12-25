@@ -1,0 +1,5 @@
+# What builds the documentation site, at the versions it is checked with
+mkdocs==1.6.1
+mkdocs-material==9.8.3
+pymdown-extensions==14.0.1
+mdx-truly-sane-lists==1.3

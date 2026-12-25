@@ -1,0 +1,117 @@
+name: Docs
+
+# Builds the documentation site on every pull request, where a broken link or anchor fails the check. On main, it also
+# publishes the site with GitHub Pages and mirrors the pages to the wiki. See Docs/Site/README.md.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NO_MKDOCS_2_WARNING: 1
+
+jobs:
+  site:
+    name: Site
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publish: ${{ steps.pages.outputs.publish }}
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Install MkDocs
+      run: |
+        python3 -m venv Build/DocsVenv
+        Build/DocsVenv/bin/pip install --quiet -r Docs/Site/requirements.txt
+
+    - name: Assemble the pages
+      run: python3 Tools/Docs/build_site.py
+
+    - name: Build the site
+      run: Build/DocsVenv/bin/mkdocs build --strict -f Build/Site/mkdocs.yml
+
+    - name: Check that GitHub Pages publishes from this workflow
+      id: pages
+      if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if [ "$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null)" = "workflow" ]; then
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::Pages does not publish from Actions (Settings > Pages > Source): the site is not published"
+        fi
+
+    - name: Upload the site
+      if: steps.pages.outputs.publish == 'true'
+      uses: actions/upload-pages-artifact@v4
+      with:
+        path: Build/Site/site
+
+  publish:
+    name: Publish the site
+    needs: site
+    if: needs.site.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v4
+
+  wiki:
+    name: Mirror to the wiki
+    needs: site
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Assemble the wiki
+      run: python3 Tools/Docs/build_site.py --wiki Build/Wiki
+
+    - name: Push to the wiki
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.wiki.git"
+        if ! git ls-remote "$url" > /dev/null 2>&1; then
+          echo "::notice::The wiki has no repository yet: create its first page on GitHub, the next run fills it"
+          exit 0
+        fi
+        git clone --quiet --depth 1 "$url" Build/WikiRepository
+        rsync -a --delete --exclude .git --exclude .build_site Build/Wiki/ Build/WikiRepository/
+        cd Build/WikiRepository
+        git add -A
+        if git diff --cached --quiet; then
+          echo "The wiki is up to date"
+          exit 0
+        fi
+        git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+          commit --quiet -m "docs: mirror the documentation at ${GITHUB_SHA::8}"
+        git push --quiet origin HEAD

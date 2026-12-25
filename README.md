@@ -56,9 +56,11 @@ Five small projects in [`Examples/`](Examples), each made of the engine's own mo
 2. Run `OvEditor`. In the Project Hub, open an example's `.loproject`, or create a project.
 3. Press Play, then open the example's scripts beside its README.
 
-The [manual](Docs/README.md) explains each feature, its rules and its pitfalls. The Lua API is described by the
-definition files of [`Resources/Engine/Lua`](Resources/Engine/Lua): point a Lua language server at them for completion
-and documentation in your editor.
+The [tutorials](Docs/Tutorials/README.md) go step by step from a first scene to a shipped game, and the
+[manual](Docs/README.md) explains each feature, its rules and its pitfalls. The
+[documentation site](https://lost-things-studio.github.io/Lost/) gathers them with a reference of the Lua API, whose
+definition files are in [`Resources/Engine/Lua`](Resources/Engine/Lua): point a Lua language server at them for
+completion and documentation in your editor.
 
 ## Coming from Overload
 
