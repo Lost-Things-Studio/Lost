@@ -115,6 +115,7 @@ default language, whatever the machine's.
 | `Destroy` | A destroyed actor and its children leave the scene at the end of the frame |
 | `LegacyFormats` | Overload's files still read: its own scene (`LegacyFormats.ovscene`), and a material, a prefab and an animation graph under Overload's names and without a version (`Assets/Legacy`), by either name; the project's and the engine's files, now under Lost's names, asked for by Overload's |
 | `PrefabRefs` | In each instance of a prefab, a reference between two of its actors names the instance's own actor; a reference to an actor of the scene is kept |
+| `SceneRefs` | A Behaviour's references read from its scene file: to an actor written before it, to one written after it, to its own actor; a GUID no actor has stays `nil` |
 | `Queries` | `Physics.CastRay`, `CastSphere`, `OverlapSphere`, `OverlapBox`, layer masks and triggers, from Lua; a hit's point and normal, and the former `Raycast`'s objects, copies that a script changes or keeps without touching the result |
 | `TextAssets` | `Resources.GetText` from Lua: a JSON file decoded, a text byte for byte, a file of the engine's resources; a missing file, a folder and a path out of the assets refused with why |
 | `Settings` | The project file reaches the game: layer names and ignored pairs, `json_max_depth`, `storage_max_file_mib`, `max_frame_delta` |

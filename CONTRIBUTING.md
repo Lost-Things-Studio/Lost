@@ -1,32 +1,78 @@
 # Contributing to Lost
-First of all, thank you for your interest in Lost! Any contribution is welcome, including:
-- Reporting a bug
-- Submitting a fix
-- Proposing new features
-- Improving code quality
 
-## We Develop with Github
-We use GitHub to host code, track issues and feature requests, and accept pull requests.
+Thank you for your interest in Lost. Every contribution is welcome: a bug report, a fix, a feature, a test, a page of
+documentation, an example, a tutorial or a review.
 
-## All Code Changes Happen Through Pull Requests
-Pull requests are the best (and only) way to propose changes to the codebase. We actively welcome your pull requests.
+If you come from Overload, you will find the same code layout, the same `Ov*` modules and the same coding conventions.
+[Coming from Overload](Docs/ComingFromOverload.md) lists what changed.
 
-To create a pull request:
+## Before you start
 
-1. Fork the repository.
-2. Create your branch from the `main` branch.
-3. Review your code before submitting (conduct build and quality checks).
-4. Create a pull request targeting the `main` branch.
+- **A bug**: open an issue with the version (the editor's Help menu, or `Application.GetEngineVersion()`), your system,
+  and the steps that show it. A small project that reproduces it helps most.
+- **A question**: ask it in the [Discussions](https://github.com/Lost-Things-Studio/lost/discussions) rather than in
+  the issues.
+- **A feature or a large change**: open an issue or a discussion first, so that its design can be agreed on before
+  the code is written. The issues labelled
+  [`good first issue`](https://github.com/Lost-Things-Studio/lost/labels/good%20first%20issue) are a good place to
+  start.
 
-## Any contributions you make will be under the MIT Software License
-In short, when you submit code changes, your contributions are understood to be under the same [MIT License](http://choosealicense.com/licenses/mit/) that covers the project. Feel free to contact the maintainers if that's a concern.
+A change to the engine should:
 
-## Report bugs using Github's issues
-We use GitHub issues to track bugs. Report a bug by opening a new issue, it's that easy!
+- be generic: it would serve a game of another genre as well;
+- be configurable rather than hard-coded;
+- keep existing projects, scripts and shaders working, or say in the changelog how to move them;
+- come with its tests and its documentation.
+
+## Branches and pull requests
+
+1. Fork the repository, or create a branch if you have write access.
+2. Branch from `main`. Name the branch after the change: `feat/terrain-holes`, `fix/audio-seek`, `docs/physics-queries`,
+   with the same types as the commits (below).
+3. Keep one change per branch and per pull request.
+4. To bring your branch up to date, merge `main` into it. Do not merge one feature branch into another, and do not
+   rewrite a branch others may have checked out.
+5. Open a pull request against `main` and fill in its template.
+6. The CI builds the engine on Windows and Linux and runs every test. A pull request is merged once it is green and
+   reviewed, with a merge commit.
+
+## Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): one line, `type(scope): summary`,
+in the imperative and in lower case.
+
+- **Types**: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci` and `chore`.
+- **Scopes**: the part of the engine the change is about, such as `physics`, `rendering`, `animation`, `audio`,
+  `scripting`, `ui`, `editor`, `game`, `build` or `docs`.
+
+For example: `feat(physics): push a body at a point, and turn it by a torque`.
+
+## Tests
+
+- **`OvTests`** checks what needs no window: `Bin/Release/OvTests/OvTests`.
+- **The in-game checks** run scenes with `OvGame`: `Tests/run_game_checks.sh Bin/Release/OvGame/OvGame`.
+
+A fix comes with a test that fails without it, and a feature with tests of what it promises. See
+[Testing](Docs/Testing.md) for how to add one.
+
+## Documentation
+
+A change that a game can see is documented in the same pull request:
+
+- **The manual**: the page of [`Docs/`](Docs/README.md) that covers it, with its rules and pitfalls.
+- **The changelog**: an entry under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md).
+- **The Lua API**: the definition files in `Resources/Engine/Lua/`, and the minor version in
+  `Sources/OvCore/include/OvCore/Scripting/Lua/LuaApi.h` when names are added (see
+  [Scripting](Docs/Scripting.md#api-version-and-deprecation)).
+- **The shader API**: its version, for a change to the public includes (see [Shaders](Docs/Shaders.md)).
+
+## Licence
+
+Your contributions are released under the [MIT License](LICENSE) that covers the project.
 
 ## Coding Conventions
-### File Header
-Every file must include the following header, the one of Overload, which Lost is based on:
+### File headers
+Files that come from Overload keep the header they have:
 ```cpp
 /**
 * @project: Overload
@@ -34,6 +80,7 @@ Every file must include the following header, the one of Overload, which Lost is
 * @licence: MIT
 */
 ```
+A file added to Lost has no header: the licence of the whole project is in [`LICENSE`](LICENSE).
 
 ### Naming
 | | |
@@ -92,7 +139,7 @@ Every file must include the following header, the one of Overload, which Lost is
 | G.10| Prefer composition over inheritance. |
 | G.11| Use assertions to validate inputs when type checks aren't sufficient. |
 
-*Note: Some coding conventions may have been overlooked during the writing of this document, so always refer to the existing codebase.*
+*Note: some conventions may be missing from this list; when in doubt, follow the code around yours.*
 
 ## Thanks!
 Thanks for helping Lost!
