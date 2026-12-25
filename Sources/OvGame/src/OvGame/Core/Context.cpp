@@ -132,7 +132,7 @@ OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 	}
 	if (useFallbackWindowIcon)
 	{
-		const auto fallbackWindowIconPath = engineAssetsPath / "Textures" / "Overload.png";
+		const auto fallbackWindowIconPath = engineAssetsPath / "Textures" / "Lost.png";
 		if (!window->SetIcon(fallbackWindowIconPath.string()))
 		{
 			OVLOG_WARNING("Fallback window icon could not be loaded from: " + fallbackWindowIconPath.string());
