@@ -1,0 +1,19 @@
+name: Documentation
+description: A page of the manual, a tutorial, an example or the Lua API that is wrong, unclear or missing
+labels: ["type: documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The file, or the page of the site.
+      placeholder: Docs/Physics.md, or https://lost-things-studio.github.io/Lost/manual/Physics/
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing
+      description: What the page says, what the engine does, or what you looked for and did not find.
+    validations:
+      required: true

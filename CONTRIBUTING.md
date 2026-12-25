@@ -8,8 +8,10 @@ If you come from Overload, you will find the same code layout, the same `Ov*` mo
 
 ## Before you start
 
-- **A bug**: open an issue with the version (the editor's Help menu, or `Application.GetEngineVersion()`), your system,
-  and the steps that show it. A small project that reproduces it helps most.
+- **A bug**: open an issue with the **Bug report** form (also in the editor's **Help > Bug Report**): the version (the
+  editor's Help menu, or `Application.GetEngineVersion()`), your system, and the steps that show it. A small project
+  that reproduces it helps most.
+- **A security problem**: report it privately, as [SECURITY.md](SECURITY.md) says, not in a public issue.
 - **A question**: ask it in the [Discussions](https://github.com/Lost-Things-Studio/Lost/discussions) rather than in
   the issues.
 - **A feature or a large change**: open an issue or a discussion first, so that its design can be agreed on before
@@ -65,6 +67,10 @@ A change that a game can see is documented in the same pull request:
   `Sources/OvCore/include/OvCore/Scripting/Lua/LuaApi.h` when names are added (see
   [Scripting](Docs/Scripting.md#api-version-and-deprecation)).
 - **The shader API**: its version, for a change to the public includes (see [Shaders](Docs/Shaders.md)).
+
+The site and the wiki are made from these files: a new page of the manual or a new tutorial needs only its row in its
+README's table, and links are written as on GitHub, relative to the file. The `Docs` check fails on a link to nothing;
+[Docs/Site/README.md](Docs/Site/README.md) says how to build the site locally.
 
 ## Releasing
 

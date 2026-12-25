@@ -1,8 +1,8 @@
 # Roadmap
 
-Where Lost stands against the engines games are usually made with, and what comes next. Each item becomes an issue
-with its milestone; the smaller ones are labelled `good first issue`. The [changelog](CHANGELOG.md) says what each
-version brought.
+Where Lost stands against the engines games are usually made with, and what comes next. The items of the next two
+versions are issues under their [milestone][milestones], where their design is discussed; the smaller tasks are
+labelled [`good first issue`][good first issue]. The [changelog](CHANGELOG.md) says what each version brought.
 
 ## 0.1: a place to start
 
@@ -13,20 +13,20 @@ version brought.
 
 ## 0.2: rendering
 
-- Cascaded shadow maps for the directional light.
-- Shadows for point and spot lights.
-- Screen space ambient occlusion, built in.
-- Projected decals.
-- Compressed textures (BCn, KTX2).
-- Temporal anti-aliasing.
+- Cascaded shadow maps for the directional light ([#162]).
+- Shadows for point and spot lights ([#163]).
+- Screen space ambient occlusion, built in ([#164]).
+- Projected decals ([#165]).
+- Compressed textures, BCn and KTX2 ([#166]).
+- Temporal anti-aliasing ([#167]).
 
 ## 0.3: tools
 
-- Selecting and editing several actors at once.
-- A Lua debugger, through the Debug Adapter Protocol.
-- A particle editor with a live preview.
-- Sculpting and painting terrains in the editor.
-- Reloading a script while the game plays, keeping its state.
+- Selecting and editing several actors at once ([#168]).
+- A Lua debugger, through the Debug Adapter Protocol ([#169]).
+- A particle editor with a live preview ([#170]).
+- Sculpting and painting terrains in the editor ([#171]).
+- Reloading a script while the game plays, keeping its state ([#172]).
 
 ## 0.4: animation and physics
 
@@ -53,3 +53,17 @@ version brought.
 - Morph targets, and a timeline for cutscenes.
 - A visual UI editor.
 - Other graphics backends, and macOS.
+
+[milestones]: https://github.com/Lost-Things-Studio/Lost/milestones
+[good first issue]: https://github.com/Lost-Things-Studio/Lost/labels/good%20first%20issue
+[#162]: https://github.com/Lost-Things-Studio/Lost/issues/162
+[#163]: https://github.com/Lost-Things-Studio/Lost/issues/163
+[#164]: https://github.com/Lost-Things-Studio/Lost/issues/164
+[#165]: https://github.com/Lost-Things-Studio/Lost/issues/165
+[#166]: https://github.com/Lost-Things-Studio/Lost/issues/166
+[#167]: https://github.com/Lost-Things-Studio/Lost/issues/167
+[#168]: https://github.com/Lost-Things-Studio/Lost/issues/168
+[#169]: https://github.com/Lost-Things-Studio/Lost/issues/169
+[#170]: https://github.com/Lost-Things-Studio/Lost/issues/170
+[#171]: https://github.com/Lost-Things-Studio/Lost/issues/171
+[#172]: https://github.com/Lost-Things-Studio/Lost/issues/172

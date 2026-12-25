@@ -314,11 +314,12 @@ void OvEditor::Panels::MenuBar::CreateLayoutMenu()
 
 void OvEditor::Panels::MenuBar::CreateHelpMenu()
 {
-	const std::string repoURL = "https://github.com/Lost-Things-Studio/lost";
+	const std::string repoURL = "https://github.com/Lost-Things-Studio/Lost";
+	const std::string siteURL = "https://lost-things-studio.github.io/Lost/";
 
 	auto& helpMenu = CreateWidget<MenuList>("Help");
 	helpMenu.CreateWidget<MenuItem>("GitHub").ClickedEvent += [repoURL] {OvTools::Utils::SystemCalls::OpenURL(repoURL); };
-	helpMenu.CreateWidget<MenuItem>("Manual").ClickedEvent += [repoURL] {OvTools::Utils::SystemCalls::OpenURL(repoURL + "/tree/main/Docs"); };
+	helpMenu.CreateWidget<MenuItem>("Documentation").ClickedEvent += [siteURL] {OvTools::Utils::SystemCalls::OpenURL(siteURL); };
 	helpMenu.CreateWidget<MenuItem>("Lua Reference").ClickedEvent += [] {
 		const std::filesystem::path luaDefinitions = EDITOR_CONTEXT(engineAssetsPath) / "Lua";
 		if (!EDITOR_EXEC(OpenInCodeEditor(luaDefinitions, luaDefinitions)))
@@ -328,8 +329,9 @@ void OvEditor::Panels::MenuBar::CreateHelpMenu()
 		}
 	};
 	helpMenu.CreateWidget<Visual::Separator>();
-	helpMenu.CreateWidget<MenuItem>("Bug Report").ClickedEvent += [repoURL] {OvTools::Utils::SystemCalls::OpenURL(repoURL + "/issues/new?assignees=&labels=Bug&template=bug_report.md&title="); };
-	helpMenu.CreateWidget<MenuItem>("Feature Request").ClickedEvent += [repoURL] {OvTools::Utils::SystemCalls::OpenURL(repoURL + "/issues/new?assignees=&labels=Feature&template=feature_request.md&title="); };
+	helpMenu.CreateWidget<MenuItem>("Bug Report").ClickedEvent += [repoURL] {OvTools::Utils::SystemCalls::OpenURL(repoURL + "/issues/new?template=bug_report.yml"); };
+	helpMenu.CreateWidget<MenuItem>("Feature Request").ClickedEvent += [repoURL] {OvTools::Utils::SystemCalls::OpenURL(repoURL + "/issues/new?template=feature_request.yml"); };
+	helpMenu.CreateWidget<MenuItem>("Questions").ClickedEvent += [repoURL] {OvTools::Utils::SystemCalls::OpenURL(repoURL + "/discussions"); };
 	helpMenu.CreateWidget<Visual::Separator>();
 	helpMenu.CreateWidget<Texts::Text>("Version: Lost " + std::string(LOST_VERSION) + " (Overload " + std::string(OVERLOAD_VERSION) + ")");
 }

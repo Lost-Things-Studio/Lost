@@ -447,9 +447,18 @@ Lost's first version: Overload 1.9 and the changes below.
 - **Examples**: five projects in `Examples` (HelloLost, Physics, Character, Outdoors and Menu), made of the
   engine's own models and fonts, each with a README and a screenshot. `Tests/run_examples.sh` runs every scene of
   each for a few frames with no error allowed, and the Linux CI runs it.
+- **A documentation site and tutorials**: <https://lost-things-studio.github.io/Lost/> gathers the manual, five
+  tutorials in `Docs/Tutorials` (from a first scene to a shipped game), the examples, the UI library's pages and a Lua
+  API reference generated from `Resources/Engine/Lua` (`Tools/Docs/lua_api.py`). `Tools/Docs/build_site.py` assembles
+  it from the repository's own Markdown, and the `Docs` workflow builds it on each pull request, failing on a broken
+  link, then publishes it and mirrors it to the wiki from `main`. See [Docs/Site/README.md](Docs/Site/README.md).
 
 ### Changed
 
+- **The editor's Help menu** opens the repository under its name `Lost-Things-Studio/Lost`, the documentation site
+  (**Documentation**, which replaces **Manual**), the new issue forms (**Bug Report**, **Feature Request**) and the
+  Discussions (**Questions**). The issues take forms for a bug, a feature and the documentation, and `SECURITY.md`
+  says how to report a security problem privately.
 - **Lost's own icon and name**: the editor, and a game whose project sets no `window_icon`, show Lost's compass
   (`Textures/Lost.png`, and the Windows executables' icons); the Project Hub's title and the editor's messages say
   Lost. `Textures/Overload.png` stays among the engine's resources for the projects that use it. The logo's files
