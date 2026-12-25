@@ -5,6 +5,7 @@ it. Each page states the behaviour of the current version; [`CHANGELOG.md`](../C
 
 | Page | What it covers |
 | --- | --- |
+| [Coming from Overload](ComingFromOverload.md) | What stays the same, opening an Overload project, what a project meets, what Lost adds |
 | [Projects](Projects.md) | The project file and its settings |
 | [Asset formats](AssetFormats.md) | The rules every Lost file format follows: extensions, versions, how files are read and written, moving a project to the Lost formats |
 | [Editor](Editor.md) | Undo and redo, what makes an edit, the unsaved mark, the question before changes are lost |
