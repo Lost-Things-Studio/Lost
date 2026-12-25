@@ -312,7 +312,7 @@ void main()
 		);
 
 		OVASSERT(program != nullptr, "Failed to create default shader program");
-		return std::move(program);
+		return program;
 	}
 
 	std::optional<std::string> ParseIncludeDirective(const std::string_view line)
@@ -555,7 +555,7 @@ void main()
 			{
 				featureVariants.emplace(
 					OvRendering::Data::FeatureSet{},
-					std::move(CreateDefaultProgram())
+					CreateDefaultProgram()
 				);
 			}
 

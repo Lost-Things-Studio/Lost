@@ -62,11 +62,11 @@ OvTools::Eventing::Event<OvCore::ECS::Actor&, OvCore::ECS::Actor&> OvCore::ECS::
 OvTools::Eventing::Event<OvCore::ECS::Actor&> OvCore::ECS::Actor::DettachEvent;
 
 OvCore::ECS::Actor::Actor(int64_t p_actorID, const std::string & p_name, const std::string & p_tag, bool& p_playing) :
-	m_actorID(p_actorID),
-	m_guid(OvTools::Utils::GenerateGUID()),
 	m_name(p_name),
 	m_tag(p_tag),
 	m_playing(p_playing),
+	m_actorID(p_actorID),
+	m_guid(OvTools::Utils::GenerateGUID()),
 	transform(AddComponent<Components::CTransform>())
 {
 	CreatedEvent.Invoke(*this);

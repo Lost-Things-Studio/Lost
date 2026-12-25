@@ -545,7 +545,7 @@ void OvCore::Scripting::LuaScriptEngine::DestroyContext()
 	OVASSERT(m_context.luaState != nullptr, "No valid Lua context");
 
 	std::for_each(m_context.behaviours.begin(), m_context.behaviours.end(),
-		[this](std::reference_wrapper<OvCore::ECS::Components::Behaviour> behaviour)
+		[](std::reference_wrapper<OvCore::ECS::Components::Behaviour> behaviour)
 		{
 			behaviour.get().RemoveScript();
 		}

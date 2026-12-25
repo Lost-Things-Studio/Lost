@@ -301,7 +301,7 @@ OvUI::Widgets::InputFields::AssetField& OvCore::Helpers::GUIDrawer::DrawTexture(
 	auto widgetPtr = std::shared_ptr<OvUI::Widgets::InputFields::AssetField>(&widget, [](void*) {});
 
 	widget.AddPlugin<OvUI::Plugins::DDTarget<std::pair<std::string, OvUI::Widgets::Layout::Group*>>>("File").DataReceivedEvent +=
-		[widgetPtr, &p_data, p_updateNotifier, getPreviewID](auto p_receivedData)
+		[widgetPtr, &p_data, p_updateNotifier](auto p_receivedData)
 	{
 		if (OvTools::Utils::PathParser::GetFileType(p_receivedData.first) == OvTools::Utils::PathParser::EFileType::TEXTURE)
 		{
@@ -562,7 +562,7 @@ void OvCore::Helpers::GUIDrawer::DrawQuat(OvUI::Internal::WidgetContainer & p_ro
 		return reinterpret_cast<const std::array<float, 4>&>(value);
 	});
 
-	dispatcher.RegisterProvider([&dispatcher, p_provider](std::array<float, 4> p_value)
+	dispatcher.RegisterProvider([p_provider](std::array<float, 4> p_value)
 	{
 		p_provider(OvMaths::FQuaternion::Normalize(reinterpret_cast<OvMaths::FQuaternion&>(p_value)));
 	});

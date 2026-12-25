@@ -19,18 +19,18 @@ OvRendering::Features::DebugShapeRenderFeature::DebugShapeRenderFeature(
 {
 	constexpr auto kVertices = std::to_array<Geometry::Vertex>({
 		{
-			0, 0, 0,
-			0, 0,
-			0, 0, 0,
-			0, 0, 0,
-			0, 0, 0
+			{ 0, 0, 0 },
+			{ 0, 0 },
+			{ 0, 0, 0 },
+			{ 0, 0, 0 },
+			{ 0, 0, 0 }
 		},
 		{
-			0, 0, 0,
-			0, 0,
-			0, 0, 0,
-			0, 0, 0,
-			0, 0, 0
+			{ 0, 0, 0 },
+			{ 0, 0 },
+			{ 0, 0, 0 },
+			{ 0, 0, 0 },
+			{ 0, 0, 0 }
 		}
 	});
 

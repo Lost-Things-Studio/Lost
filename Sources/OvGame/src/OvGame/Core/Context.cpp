@@ -53,8 +53,8 @@ std::array<int, 4> CalculateOptimalWindowSizeAndPosition(
 OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 	engineAssetsPath(p_options.GetEngineAssetsFolder()),
 	projectAssetsPath(p_options.GetProjectAssetsFolder()),
-	projectSettings(p_options.GetProjectSettingsFile().string()),
-	sceneManager(projectAssetsPath.string(), engineAssetsPath.string())
+	sceneManager(projectAssetsPath.string(), engineAssetsPath.string()),
+	projectSettings(p_options.GetProjectSettingsFile().string())
 {
 	startScene = p_options.scene.value_or(projectSettings.GetOrDefault<std::string>("start_scene", {}));
 

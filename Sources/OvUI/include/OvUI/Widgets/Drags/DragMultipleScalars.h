@@ -43,7 +43,7 @@ namespace OvUI::Widgets::Drags
 			float p_speed,
 			const std::string& p_label,
 			const std::string& p_format
-		) : DataWidget<std::array<T, _Size>>(values), m_dataType(p_dataType), min(p_min), max(p_max), speed(p_speed), label(p_label), format(p_format)
+		) : DataWidget<std::array<T, _Size>>(values), min(p_min), max(p_max), speed(p_speed), label(p_label), format(p_format), m_dataType(p_dataType)
 		{
 			values.fill(p_value);
 		}
