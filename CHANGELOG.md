@@ -8,6 +8,12 @@ how under "Changed" and "Removed".
 
 ## [Unreleased]
 
+### Added
+
+- **A clock for measuring scripts**: `Time.GetPreciseTime()` runs within a frame too, to a microsecond or better, so that
+  a script tells how long a part of it takes, in a bench or a check. The Lua API is now 1.44. See
+  [Docs/Scripting.md](Docs/Scripting.md).
+
 ## [0.1.0] - 2026-12-25
 
 Lost's first version: Overload 1.9 and the changes below.

@@ -20,3 +20,8 @@ function Time.GetUnscaledDeltaTime() end
 --- read the same clock as ubo_GameTime, so a script can stamp a start time once and leave the rest to a shader.
 ---@return number
 function Time.GetGameTime() end
+
+--- Returns the seconds of a clock that runs within a frame too, to a microsecond or better, whatever the time scale: read
+--- before and after some code, it tells how long that took. Only the difference between two readings means something
+---@return number
+function Time.GetPreciseTime() end
