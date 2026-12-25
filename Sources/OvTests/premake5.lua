@@ -7,6 +7,11 @@ project "OvTests"
 	debugdir (outputdir .. "%{cfg.buildcfg}/%{prj.name}")
 	fatalwarnings { "All" }
 
+	-- Clang's common warnings (-Wall), errors like the others
+	filter { "toolset:clang" }
+		buildoptions { "-Wall" }
+	filter {}
+
 	-- If MSVC, set big obj flag
 	filter { "toolset:msc" }
 		buildoptions { "/bigobj" }
