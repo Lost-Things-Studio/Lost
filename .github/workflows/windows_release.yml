@@ -10,9 +10,22 @@ jobs:
   build:
     name: Generate Windows x64 Release Artifact
     runs-on: windows-latest
+    permissions:
+      contents: write
 
     steps:
     - uses: actions/checkout@v6
+
+    # A tag names the version it releases: v0.1.0 for a VERSION.txt holding 0.1.0
+    - name: Check the tag against the version
+      if: github.ref_type == 'tag'
+      shell: bash
+      run: |
+        VERSION=$(tr -d '[:space:]' < VERSION.txt)
+        if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+          echo "::error::The tag $GITHUB_REF_NAME does not match VERSION.txt ($VERSION)"
+          exit 1
+        fi
 
     - name: Add MSBuild to PATH
       uses: microsoft/setup-msbuild@v3
@@ -25,7 +38,7 @@ jobs:
     - name: Get Version
       id: version
       run: |
-        $version = Get-Content VERSION.txt
+        $version = (Get-Content VERSION.txt -Raw).Trim()
         echo "VERSION=$version" >> $env:GITHUB_OUTPUT
 
     - name: Upload Release Artifact
@@ -35,3 +48,16 @@ jobs:
         path: Releases/Lost-${{ steps.version.outputs.VERSION }}-windows_x64.zip
         if-no-files-found: error
         retention-days: 90
+
+    # On a tag, the archive joins the tag's release, made as a draft when it does not exist yet
+    - name: Attach to the release
+      if: github.ref_type == 'tag'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ steps.version.outputs.VERSION }}
+      run: |
+        gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Lost $VERSION" --notes "" ||
+          gh release view "$GITHUB_REF_NAME" > /dev/null
+        gh release upload "$GITHUB_REF_NAME" --clobber "Releases/Lost-$VERSION-windows_x64.zip"

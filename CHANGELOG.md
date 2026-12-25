@@ -8,6 +8,8 @@ how under "Changed" and "Removed".
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
 Lost's first version: Overload 1.9 and the changes below.
 
 ### Added
@@ -452,6 +454,9 @@ Lost's first version: Overload 1.9 and the changes below.
   API reference generated from `Resources/Engine/Lua` (`Tools/Docs/lua_api.py`). `Tools/Docs/build_site.py` assembles
   it from the repository's own Markdown, and the `Docs` workflow builds it on each pull request, failing on a broken
   link, then publishes it and mirrors it to the wiki from `main`. See [Docs/Site/README.md](Docs/Site/README.md).
+- **Releases on GitHub**: a tag `v<version>` that matches `VERSION.txt` attaches the editor for Windows and Linux,
+  and the examples (`Lost-<version>-Examples.zip`), to its release, made as a draft when it has none yet. See
+  [CONTRIBUTING.md](CONTRIBUTING.md#releasing).
 
 ### Changed
 
@@ -685,3 +690,6 @@ Lost's first version: Overload 1.9 and the changes below.
   word when its bodies and joints took more, from some 150 ragdolls of 16 parts. It now takes what it lacks from the heap.
 - **Contacts left out are told**: a step that meets more than the 20,480 it can hold logs an error, once. Bodies went
   through one another without a word. See [Docs/Physics.md](Docs/Physics.md#how-much-a-step-holds).
+
+[Unreleased]: https://github.com/Lost-Things-Studio/Lost/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Lost-Things-Studio/Lost/releases/tag/v0.1.0
