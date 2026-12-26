@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -51,6 +52,11 @@ namespace OvGame::Core
 		std::optional<std::filesystem::path> screenshot;
 
 		bool hiddenWindow = false;
+
+		/**
+		* The width and the height of the window, in pixels, instead of the project's: never full screen
+		*/
+		std::optional<std::array<int, 2>> windowSize;
 
 		/**
 		* Whether the run ends with exit code 2 when an error was logged

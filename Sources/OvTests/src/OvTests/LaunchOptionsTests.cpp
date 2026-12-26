@@ -25,6 +25,7 @@ TEST_SUITE("OvGame command line")
 		CHECK_FALSE(result.options->frameTime);
 		CHECK_FALSE(result.options->screenshot);
 		CHECK_FALSE(result.options->hiddenWindow);
+		CHECK_FALSE(result.options->windowSize);
 		CHECK_FALSE(result.options->failOnError);
 		CHECK_FALSE(result.options->dumpLuaApi);
 		CHECK_FALSE(result.options->nullAudio);
@@ -52,6 +53,7 @@ TEST_SUITE("OvGame command line")
 			"--frame-time", "0.02",
 			"--screenshot", (folder.GetPath() / "shot.png").string(),
 			"--hidden-window",
+			"--window-size", "320x180",
 			"--fail-on-error",
 			"--dump-lua-api",
 			"--audio", "null"
@@ -65,6 +67,7 @@ TEST_SUITE("OvGame command line")
 		CHECK(*result.options->frameTime == 0.02f);
 		CHECK(result.options->screenshot->filename() == "shot.png");
 		CHECK(result.options->hiddenWindow);
+		CHECK(*result.options->windowSize == std::array{ 320, 180 });
 		CHECK(result.options->failOnError);
 		CHECK(result.options->dumpLuaApi);
 		CHECK(result.options->nullAudio);
@@ -155,6 +158,13 @@ TEST_SUITE("OvGame command line")
 		check({ "--frame-time", "-0.02" }, "from 0.001 to 1 seconds");
 		check({ "--frame-time", "nan" }, "from 0.001 to 1 seconds");
 		check({ "--frame-time", "20ms" }, "from 0.001 to 1 seconds");
+		check({ "--window-size" }, "needs a value");
+
+		for (const auto size : { "320", "320x", "x180", "0x180", "320x-180", "320x180x2", "320 x 180", "320x180px", "wide", "320x16385", "99999999999x180" })
+		{
+			check({ "--window-size", size }, "is not a width and a height from 1 to 16384 pixels");
+		}
+
 		check({ "--screenshot", "a.png" }, "needs --frames");
 		check({ "--engine", "/no/such/folder/anywhere" }, "--engine: no folder");
 		check({ "--audio" }, "needs a value");
