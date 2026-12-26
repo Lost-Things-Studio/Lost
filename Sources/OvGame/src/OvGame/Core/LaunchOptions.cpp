@@ -6,6 +6,7 @@
 
 #include <charconv>
 #include <format>
+#include <string_view>
 
 #include <OvGame/Core/LaunchOptions.h>
 #include <OvTools/Filesystem/VirtualFileSystem.h>
@@ -18,6 +19,50 @@ namespace
 	*/
 	constexpr float kShortestFrameTime = 0.001f;
 	constexpr float kLongestFrameTime = 1.0f;
+
+	/**
+	* The largest side --window-size takes, in pixels: what every graphics card with OpenGL 4.5 draws to
+	*/
+	constexpr int kLargestWindowSide = 16384;
+
+	/**
+	* Reads a number of pixels a side of the window may have, from the whole of a text
+	* @param p_text
+	*/
+	std::optional<int> ReadWindowSide(std::string_view p_text)
+	{
+		int side = 0;
+		const auto [end, error] = std::from_chars(p_text.data(), p_text.data() + p_text.size(), side);
+
+		if (error != std::errc{} || end != p_text.data() + p_text.size() || side < 1 || side > kLargestWindowSide)
+		{
+			return std::nullopt;
+		}
+
+		return side;
+	}
+
+	/**
+	* The width and the height a --window-size argument tells, as in 320x180
+	* @param p_text
+	*/
+	std::optional<std::array<int, 2>> ReadWindowSize(std::string_view p_text)
+	{
+		const auto separator = p_text.find('x');
+		if (separator == std::string_view::npos)
+		{
+			return std::nullopt;
+		}
+
+		const auto width = ReadWindowSide(p_text.substr(0, separator));
+		const auto height = ReadWindowSide(p_text.substr(separator + 1));
+		if (!width || !height)
+		{
+			return std::nullopt;
+		}
+
+		return std::array{ *width, *height };
+	}
 
 	/**
 	* The project file a --project argument names: the file itself, or the one project file of a folder
@@ -111,7 +156,7 @@ OvGame::Core::LaunchOptions::ParseResult OvGame::Core::LaunchOptions::Parse(cons
 
 			options.nullAudio = *value == "null";
 		}
-		else if (argument == "--project" || argument == "--engine" || argument == "--scene" || argument == "--frames" || argument == "--frame-time" || argument == "--screenshot")
+		else if (argument == "--project" || argument == "--engine" || argument == "--scene" || argument == "--frames" || argument == "--frame-time" || argument == "--window-size" || argument == "--screenshot")
 		{
 			const auto value = next();
 			if (!value)
@@ -165,6 +210,15 @@ OvGame::Core::LaunchOptions::ParseResult OvGame::Core::LaunchOptions::Parse(cons
 					return result;
 				}
 				options.frameTime = seconds;
+			}
+			else if (argument == "--window-size")
+			{
+				options.windowSize = ReadWindowSize(*value);
+				if (!options.windowSize)
+				{
+					result.error = std::format("--window-size: {} is not a width and a height from 1 to {} pixels, as in 320x180", *value, kLargestWindowSide);
+					return result;
+				}
 			}
 			else
 			{
@@ -253,6 +307,7 @@ std::string OvGame::Core::LaunchOptions::GetUsage()
 		"  --frame-time <seconds>      make every frame last this long in the game, whatever the time it takes\n"
 		"  --screenshot <file.png>     write the last frame to a PNG image (with --frames)\n"
 		"  --hidden-window             do not show the window (never full screen)\n"
+		"  --window-size <w>x<h>       the window's width and height in pixels, instead of the project's (never full screen)\n"
 		"  --audio <null|auto>         null: mix the sounds and discard them, even with an audio device; auto (the\n"
 		"                              default): the system's device, else the null driver\n"
 		"  --fail-on-error             end with exit code 2 if an error was logged\n"

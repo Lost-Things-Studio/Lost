@@ -97,10 +97,16 @@ OvGame::Core::Context::Context(const LaunchOptions& p_options) :
 	windowSettings.samples = 0;
 	windowSettings.visible = !p_options.hiddenWindow;
 
-	// A hidden window is never full screen (a full-screen window is always shown), and keeps the project's resolution
-	// whatever the screen: what it draws is the same on every machine
+	// A hidden window is never full screen (a full-screen window is always shown), and keeps the resolution it is asked
+	// for whatever the screen: what it draws is the same on every machine
 	if (p_options.hiddenWindow)
 		windowSettings.fullscreen = false;
+
+	if (p_options.windowSize)
+	{
+		targetWindowResolution = *p_options.windowSize;
+		windowSettings.fullscreen = false;
+	}
 
 	/* Window creation */
 	device = std::make_unique<OvWindowing::Context::Device>(deviceSettings);

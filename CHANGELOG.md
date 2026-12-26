@@ -21,6 +21,9 @@ how under "Changed" and "Removed".
   place of evenly over its shape. A hammer is heavy at its head, a car at its engine: it balances there, and is as hard to turn
   as its parts are far from it. `GetCenterOfMass` tells where that is. The Lua API is now 1.46. See
   [Docs/Physics.md](Docs/Physics.md).
+- **A window's size on the command line**: `OvGame --window-size 320x180` opens the window at that size, whatever the project
+  asks for. A test on a machine that draws with its processor runs several times faster in a small one. See
+  [Docs/CommandLine.md](Docs/CommandLine.md).
 
 ### Fixed
 

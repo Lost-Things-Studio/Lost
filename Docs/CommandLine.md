@@ -20,7 +20,8 @@ from that package (see [Packages](Packages.md#a-game-reads-its-packages) and [Bu
 | `--frames <n>` | Quits after n frames |
 | `--frame-time <seconds>` | Makes every frame last this long in the game (0.001 to 1), whatever the time it takes: the run goes the same way on a slow machine and on a fast one |
 | `--screenshot <file.png>` | Writes the last frame to a PNG image. Needs `--frames` |
-| `--hidden-window` | Does not show the window, never full screen and at the project's resolution whatever the screen. The game still draws each frame |
+| `--hidden-window` | Does not show the window, never full screen and at the project's resolution whatever the screen, or at the one of `--window-size`. The game still draws each frame |
+| `--window-size <width>x<height>` | The size of the window in pixels, as in `320x180`, instead of the project's `x_resolution` and `y_resolution`. Never full screen. A window that is shown is still reduced to fit the screen |
 | `--fail-on-error` | Ends with exit code 2 when an error was logged |
 | `--audio <null\|auto>` | `null` plays the sounds on the null driver, mixed and discarded, even on a machine with an audio device; `auto`, as without the option, plays them on the device, or on the null driver without one. See [Audio](Audio.md) |
 | `--dump-lua-api` | Prints the engine's Lua API, one name per line (`Physics.CastRay`, `Vector3.x`), and quits without a window. See [Scripting](Scripting.md) |
@@ -56,6 +57,9 @@ an error.
   [Projects](Projects.md)). With `--frame-time 0.016667`, 600 frames are ten seconds of the game, on any machine: what a
   test measures no longer depends on the machine's speed, nor waits for real time. The step stays capped all the same,
   and the sounds, played in real time, no longer keep step with the game.
+- **A small window makes a test faster** where the frame is drawn by the processor, as on most CI machines: there, most of a
+  frame's time goes into its pixels. `--window-size 320x180` draws a sixteenth of those of a 1280 by 720 window. What the
+  scripts and the physics do does not depend on it, but for what reads the window's size or draws to be read back.
 - **The screenshot is the scene as drawn**, post process and game UI included, at the window's size. The debug
   overlay (F12) is not in it. A scene without a camera gives the clear colour.
 - **A run nobody can answer shows no dialog**: with `--frames` or `--hidden-window`, a scene that cannot be loaded is
