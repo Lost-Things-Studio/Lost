@@ -197,6 +197,9 @@ OvPhysics::Settings::PhysicsSettings OvCore::Helpers::ProjectSettings::ReadPhysi
 
 	settings.ragdollIgnoresDynamicBodies = p_projectSettings.GetOrDefault<bool>("physics_ragdoll_ignores_dynamic_bodies", settings.ragdollIgnoresDynamicBodies);
 
+	settings.sweepThreshold = ReadInRange(p_projectSettings, "physics_sweep_threshold", settings.sweepThreshold, 0.0f, 1.0f);
+	settings.sweepPenetration = ReadInRange(p_projectSettings, "physics_sweep_penetration", settings.sweepPenetration, 0.0f, 1.0f);
+
 	return settings;
 }
 

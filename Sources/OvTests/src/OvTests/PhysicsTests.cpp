@@ -1018,6 +1018,68 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	* How deep a crate 30 cm wide goes in a wall that it is pushed into, at the most, from places all along the way it goes
+	* in a step
+	*/
+	float GetDeepest(const PhysicsSettings& p_settings, float p_speed, PhysicalObject::ECollisionDetectionMode p_mode)
+	{
+		constexpr float kHalf = 0.15f;
+		constexpr float kStep = 1.0f / 60.0f;
+		constexpr int kPlaces = 20;
+		float deepest = 0.0f;
+
+		for (int place = 0; place < kPlaces; ++place)
+		{
+			World world(p_settings);
+			const float away = 0.5f + p_speed * kStep * static_cast<float>(place) / kPlaces;
+			world.AddBox({ 0.0f, 0.0f, -1.0f }, { 4.0f, 4.0f, 1.0f }, 0);
+			auto& crate = world.AddBox({ 0.0f, 0.0f, away + kHalf }, { kHalf, kHalf, kHalf }, 0, false);
+			crate.SetCollisionDetectionMode(p_mode);
+
+			for (int step = 0; step < 60; ++step)
+			{
+				crate.SetLinearVelocity({ 0.0f, 0.0f, -p_speed });
+				world.engine.Update(kStep);
+				deepest = std::max(deepest, kHalf - world.transforms.back()->GetWorldPosition().z);
+			}
+		}
+
+		return deepest;
+	}
+}
+
+TEST_SUITE("Physics sweep")
+{
+	using enum PhysicalObject::ECollisionDetectionMode;
+
+	TEST_CASE("a body slower than the threshold goes in a wall by a part of a step, and by less once it is swept")
+	{
+		PhysicsSettings settings = MakeSettings();
+		settings.gravity = {};
+		CHECK(GetDeepest(settings, 3.4f, CONTINUOUS) > 0.03f);
+
+		settings.sweepThreshold = 0.02f;
+		settings.sweepPenetration = 0.02f;
+		for (const float speed : { 0.5f, 1.6f, 3.4f, 6.5f, 30.0f })
+		{
+			CAPTURE(speed);
+			CHECK(GetDeepest(settings, speed, CONTINUOUS) < 0.004f);
+		}
+	}
+
+	TEST_CASE("a body that does not ask for it is not swept")
+	{
+		PhysicsSettings settings = MakeSettings();
+		settings.gravity = {};
+		settings.sweepThreshold = 0.0f;
+		settings.sweepPenetration = 0.0f;
+		CHECK(GetDeepest(settings, 3.4f, DISCRETE) > 0.03f);
+	}
+}
+
 TEST_SUITE("Physics engine")
 {
 	TEST_CASE("an engine created after another is gone gets the new bodies")

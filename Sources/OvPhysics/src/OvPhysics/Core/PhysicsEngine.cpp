@@ -378,6 +378,11 @@ OvPhysics::Core::PhysicsEngine::PhysicsEngine(const Settings::PhysicsSettings & 
 	m_physicsSystem->SetContactListener(m_contactListener.get());
 	m_physicsSystem->SetGravity(Conversion::ToJoltVector3(p_settings.gravity));
 
+	JPH::PhysicsSettings joltSettings = m_physicsSystem->GetPhysicsSettings();
+	joltSettings.mLinearCastThreshold = p_settings.sweepThreshold;
+	joltSettings.mLinearCastMaxPenetration = p_settings.sweepPenetration;
+	m_physicsSystem->SetPhysicsSettings(joltSettings);
+
 	// Friction and restitution of two bodies in contact are combined by multiplication
 	m_physicsSystem->SetCombineFriction([](const JPH::Body& p_body1, const JPH::SubShapeID&, const JPH::Body& p_body2, const JPH::SubShapeID&)
 	{

@@ -114,6 +114,22 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
 - A kinematic body follows its transform by jumping to it at each step, at no speed: it pushes what is in its way but
   does not carry what stands on it. A moving platform carries its riders in script, or moves them as it moves.
 
+## Fast bodies
+
+- A body meets what is in its way where a step takes it: at 10 m/s it goes 17 cm in a step, and through a thinner wall.
+  `SetCollisionDetectionMode(CollisionDetectionMode.CONTINUOUS)` has it swept along its way instead, once it goes further
+  in a step than a share of its inner radius: how far its middle is from its nearest face. The project's
+  `physics_sweep_threshold` is that share, 0.75 by default.
+- A slower one is not swept: it is found in the wall, up to a step's way deep, then pushed out. A crate 30 cm wide goes
+  up to 3.6 cm in at 3.4 m/s. Lower the threshold when that shows, for a crate that a character runs into a wall with:
+  each body that is swept costs a cast in each step.
+- A body that is swept stops up to a share of its inner radius in what it meets: the project's
+  `physics_sweep_penetration`, 0.25 by default. With both at a few hundredths, that crate goes 3 mm in, whatever its
+  speed.
+- Only the bodies that ask for it are swept, and the parts of ragdolls, against static bodies and others alike.
+- A turn is not swept. A long body that runs into a wall by one end first swings the other round, which may go a few
+  centimetres in for the time of a step.
+
 ## Sleep
 
 - A dynamic or kinematic body left at rest for half a second sleeps: it is no longer simulated, and costs nothing, until

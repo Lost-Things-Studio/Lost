@@ -42,6 +42,8 @@ it.
 | `physics_ignored_layer_pairs` | empty | The pairs of layers that go through each other, comma-separated, as `a:b` |
 | `physics_ragdoll_layer` | 15 | The layer of the ragdolls' bodies, by name or index |
 | `physics_ragdoll_ignores_dynamic_bodies` | `false` | Ragdolls go through dynamic bodies |
+| `physics_sweep_threshold` | 0.75 | How far a `CONTINUOUS` body goes in a step before it is swept, as a share of its inner radius (0 to 1); see [Physics](Physics.md#fast-bodies) |
+| `physics_sweep_penetration` | 0.25 | How deep a body that is swept is let in what stops it, as a share of its inner radius (0 to 1) |
 | `storage_max_file_mib` | 4 | The largest saved file, in MiB (1 to 1024) |
 | `storage_max_total_mib` | 64 | The most the save folder holds, in MiB (`storage_max_file_mib` to 16384) |
 | `storage_max_entries` | 1024 | The most files and folders the save folder holds (1 to 1000000) |

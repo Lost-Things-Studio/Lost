@@ -46,6 +46,8 @@ TEST_SUITE("Project settings")
 		CHECK(settings.layerNames[15] == "Ragdoll");
 		CHECK(settings.ragdollLayer == 15);
 		CHECK_FALSE(settings.ragdollIgnoresDynamicBodies);
+		CHECK(settings.sweepThreshold == doctest::Approx(0.75f));
+		CHECK(settings.sweepPenetration == doctest::Approx(0.25f));
 		for (uint16_t layer = 0; layer < 16; ++layer)
 			CHECK(settings.collisionMasks[layer] == 0xFFFF);
 	}
@@ -76,6 +78,27 @@ TEST_SUITE("Project settings")
 
 		CHECK(settings.ragdollLayer == 4);
 		CHECK(settings.ragdollIgnoresDynamicBodies);
+	}
+
+	TEST_CASE("how finely fast bodies are swept is read, and brought within range")
+	{
+		{
+			OvTests::LogCapture logs;
+			const auto settings = ProjectSettings::ReadPhysicsSettings(ProjectFile(
+				"physics_sweep_threshold=0.1\nphysics_sweep_penetration=0\n").ini);
+			CHECK(settings.sweepThreshold == doctest::Approx(0.1f));
+			CHECK(settings.sweepPenetration == 0.0f);
+			CHECK(logs.Count(ELogLevel::LOG_WARNING) == 0);
+		}
+
+		{
+			OvTests::LogCapture logs;
+			const auto settings = ProjectSettings::ReadPhysicsSettings(ProjectFile(
+				"physics_sweep_threshold=-1\nphysics_sweep_penetration=3\n").ini);
+			CHECK(settings.sweepThreshold == 0.0f);
+			CHECK(settings.sweepPenetration == 1.0f);
+			CHECK(logs.Count(ELogLevel::LOG_WARNING) == 2);
+		}
 	}
 
 	TEST_CASE("an entry that names no layer is logged and skipped")
