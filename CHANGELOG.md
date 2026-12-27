@@ -24,6 +24,10 @@ how under "Changed" and "Removed".
 - **A window's size on the command line**: `OvGame --window-size 320x180` opens the window at that size, whatever the project
   asks for. A test on a machine that draws with its processor runs several times faster in a small one. See
   [Docs/CommandLine.md](Docs/CommandLine.md).
+- **How finely fast bodies are swept**: `physics_sweep_threshold` and `physics_sweep_penetration` in the project file set
+  how far a `CONTINUOUS` body goes in a step before it is swept along its way, and how deep it is let in what stops it.
+  A crate carried into a wall at a run went up to 3.6 cm in it, and goes 3 mm with both lowered. A project without them
+  keeps what it had. See [Docs/Physics.md](Docs/Physics.md#fast-bodies).
 
 ### Fixed
 

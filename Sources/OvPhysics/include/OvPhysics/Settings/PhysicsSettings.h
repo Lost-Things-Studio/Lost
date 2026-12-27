@@ -48,6 +48,18 @@ namespace OvPhysics::Settings
 		*/
 		bool ragdollIgnoresDynamicBodies = false;
 
+		/**
+		* How far an object whose collision detection mode is CONTINUOUS goes in a step before it is swept along its way,
+		* as a share of its inner radius: how far its middle is from its nearest face. One that goes less far meets what is
+		* in its way once it is in it
+		*/
+		float sweepThreshold = 0.75f;
+
+		/**
+		* How deep a swept object is let in what stops it, as a share of its inner radius
+		*/
+		float sweepPenetration = 0.25f;
+
 		static constexpr std::array<uint16_t, kLayerCount> MakeFullMasks()
 		{
 			std::array<uint16_t, kLayerCount> masks{};

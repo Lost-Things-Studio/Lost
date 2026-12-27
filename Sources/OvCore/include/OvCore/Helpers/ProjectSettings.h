@@ -43,7 +43,11 @@ namespace OvCore::Helpers::ProjectSettings
 	*   given by its name or its index (every layer collides with every other)
 	* - physics_ragdoll_layer: the layer of the ragdolls' bodies, by name or index (15)
 	* - physics_ragdoll_ignores_dynamic_bodies: ragdolls go through dynamic bodies (false)
-	* An entry it cannot read is logged and skipped
+	* - physics_sweep_threshold: how far a CONTINUOUS object goes in a step before it is swept, as a share of its inner
+	*   radius (0.75, from 0 to 1)
+	* - physics_sweep_penetration: how deep it is let in what stops it then, as a share of its inner radius (0.25, from 0
+	*   to 1)
+	* An entry it cannot read is logged and skipped, and a number out of range is brought within it
 	* @param p_projectSettings
 	*/
 	OvPhysics::Settings::PhysicsSettings ReadPhysicsSettings(const OvTools::Filesystem::IniFile& p_projectSettings);
