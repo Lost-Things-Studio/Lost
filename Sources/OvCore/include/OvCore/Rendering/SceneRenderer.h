@@ -42,6 +42,12 @@ namespace OvCore::Rendering
 			OvTools::Utils::OptRef<OvRendering::Data::Material> fallbackMaterial;
 			bool includeUI = true;
 			bool renderUIInScreenSpace = true;
+
+			// The texture this view is drawn into (see CameraTextureRenderer), for the surfaces of another view to show:
+			// the scene as it is lit, without the post processing nor the interface drawn over a finished view, which
+			// the other view has. What wears the texture is left out, a texture being read and written at once
+			// otherwise, and the reflection probes are captured by the other view
+			OvTools::Utils::OptRef<OvRendering::Resources::Texture> targetTexture;
 		};
 
 		/**

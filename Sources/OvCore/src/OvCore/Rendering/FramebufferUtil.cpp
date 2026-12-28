@@ -13,6 +13,37 @@
 
 namespace OvCore::Rendering::FramebufferUtil
 {
+	bool SetupFramebuffer(
+		baregl::Framebuffer& p_framebuffer,
+		std::shared_ptr<baregl::Texture> p_texture,
+		bool p_useDepth,
+		bool p_useStencil
+	)
+	{
+		using namespace baregl::types;
+
+		const auto& desc = p_texture->GetDesc();
+		p_framebuffer.Attach(p_texture, EFramebufferAttachment::COLOR);
+
+		if (p_useDepth || p_useStencil)
+		{
+			// Sized, so that the depth can be copied into the scene's depth texture and resolved from a multisampled
+			// buffer of the same format (see SceneRenderer)
+			const auto renderbuffer = std::make_shared<baregl::Renderbuffer>();
+			renderbuffer->Allocate(desc.width, desc.height, EInternalFormat::DEPTH24_STENCIL8);
+			if (p_useStencil)
+			{
+				p_framebuffer.Attach(renderbuffer, EFramebufferAttachment::STENCIL);
+			}
+			if (p_useDepth)
+			{
+				p_framebuffer.Attach(renderbuffer, EFramebufferAttachment::DEPTH);
+			}
+		}
+
+		return p_framebuffer.Validate();
+	}
+
 	void SetupFramebuffer(
 		baregl::Framebuffer& p_framebuffer,
 		const baregl::data::TextureDesc& p_textureDesc,
@@ -31,25 +62,7 @@ namespace OvCore::Rendering::FramebufferUtil
 		);
 
 		renderTexture->Allocate(p_textureDesc);
-		p_framebuffer.Attach(renderTexture, EFramebufferAttachment::COLOR);
-
-		if (p_useDepth || p_useStencil)
-		{
-			// Sized, so that the depth can be copied into the scene's depth texture and resolved from a multisampled
-			// buffer of the same format (see SceneRenderer)
-			const auto renderbuffer = std::make_shared<baregl::Renderbuffer>();
-			renderbuffer->Allocate(p_textureDesc.width, p_textureDesc.height, EInternalFormat::DEPTH24_STENCIL8);
-			if (p_useStencil)
-			{
-				p_framebuffer.Attach(renderbuffer, EFramebufferAttachment::STENCIL);
-			}
-			if (p_useDepth)
-			{
-				p_framebuffer.Attach(renderbuffer, EFramebufferAttachment::DEPTH);
-			}
-		}
-
-		p_framebuffer.Validate();
+		SetupFramebuffer(p_framebuffer, renderTexture, p_useDepth, p_useStencil);
 	}
 
 	void SetupFramebuffer(

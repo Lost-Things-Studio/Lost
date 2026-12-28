@@ -105,13 +105,13 @@ namespace
 	}
 
 	/**
-	* A texture of black and opaque pixels, of four bytes a pixel (RGBA8) or one (R8, sampled as grey and opaque)
+	* A texture of black and opaque pixels, of one byte a pixel (R8, sampled as grey and opaque) or of four channels
 	*/
 	std::unique_ptr<baregl::Texture> MakeBlankTexture(
 		const std::string& p_debugName,
 		uint32_t p_width,
 		uint32_t p_height,
-		bool p_singleChannel,
+		baregl::types::EInternalFormat p_format,
 		baregl::types::ETextureFilteringMode p_minFilter,
 		baregl::types::ETextureFilteringMode p_magFilter,
 		baregl::types::ETextureWrapMode p_horizontalWrapMode,
@@ -130,14 +130,15 @@ namespace
 			.magFilter = p_magFilter,
 			.horizontalWrap = p_horizontalWrapMode,
 			.verticalWrap = p_verticalWrapMode,
-			.internalFormat = p_singleChannel ? EInternalFormat::R8 : EInternalFormat::RGBA8,
+			.internalFormat = p_format,
 			.useMipMaps = p_generateMipmap
 		});
 
-		const size_t channels = p_singleChannel ? 1 : 4;
+		const bool singleChannel = p_format == EInternalFormat::R8;
+		const size_t channels = singleChannel ? 1 : 4;
 		std::vector<uint8_t> pixels(static_cast<size_t>(p_width) * p_height * channels, 0);
 
-		if (!p_singleChannel)
+		if (!singleChannel)
 		{
 			for (size_t alpha = 3; alpha < pixels.size(); alpha += 4)
 			{
@@ -145,9 +146,9 @@ namespace
 			}
 		}
 
-		texture->Upload(pixels.data(), p_singleChannel ? EFormat::RED : EFormat::RGBA, EPixelDataType::UNSIGNED_BYTE);
+		texture->Upload(pixels.data(), singleChannel ? EFormat::RED : EFormat::RGBA, EPixelDataType::UNSIGNED_BYTE);
 
-		if (p_singleChannel)
+		if (singleChannel)
 		{
 			texture->SetSwizzle(ETextureSwizzle::RED, ETextureSwizzle::RED, ETextureSwizzle::RED, ETextureSwizzle::ONE);
 		}
@@ -381,7 +382,7 @@ OvRendering::Resources::Texture* OvRendering::Resources::Loaders::TextureLoader:
 	const std::string& p_path,
 	uint32_t p_width,
 	uint32_t p_height,
-	bool p_singleChannel,
+	baregl::types::EInternalFormat p_format,
 	baregl::types::ETextureFilteringMode p_minFilter,
 	baregl::types::ETextureFilteringMode p_magFilter,
 	baregl::types::ETextureWrapMode p_horizontalWrapMode,
@@ -393,7 +394,7 @@ OvRendering::Resources::Texture* OvRendering::Resources::Loaders::TextureLoader:
 		OvTools::Utils::PathParser::GetElementName(p_path),
 		p_width,
 		p_height,
-		p_singleChannel,
+		p_format,
 		p_minFilter,
 		p_magFilter,
 		p_horizontalWrapMode,
@@ -406,7 +407,7 @@ void OvRendering::Resources::Loaders::TextureLoader::ReloadBlank(
 	Texture& p_texture,
 	uint32_t p_width,
 	uint32_t p_height,
-	bool p_singleChannel,
+	baregl::types::EInternalFormat p_format,
 	baregl::types::ETextureFilteringMode p_minFilter,
 	baregl::types::ETextureFilteringMode p_magFilter,
 	baregl::types::ETextureWrapMode p_horizontalWrapMode,
@@ -418,7 +419,7 @@ void OvRendering::Resources::Loaders::TextureLoader::ReloadBlank(
 		OvTools::Utils::PathParser::GetElementName(p_texture.path),
 		p_width,
 		p_height,
-		p_singleChannel,
+		p_format,
 		p_minFilter,
 		p_magFilter,
 		p_horizontalWrapMode,
@@ -480,6 +481,62 @@ bool OvRendering::Resources::Loaders::TextureLoader::WritePixels(
 	}
 
 	return uploaded;
+}
+
+bool OvRendering::Resources::Loaders::TextureLoader::ReadPixels(
+	Texture& p_texture,
+	uint32_t p_x,
+	uint32_t p_y,
+	uint32_t p_width,
+	uint32_t p_height,
+	std::string& p_read
+)
+{
+	using namespace baregl::types;
+
+	auto& texture = p_texture.GetTexture();
+	const auto& desc = texture.GetDesc();
+	const bool singleChannel = desc.internalFormat == EInternalFormat::R8;
+	const bool hdr = desc.internalFormat == EInternalFormat::RGBA16F;
+
+	if (!singleChannel && !hdr && desc.internalFormat != EInternalFormat::RGBA8)
+	{
+		return false;
+	}
+
+	if (p_width == 0 || p_height == 0 ||
+		p_x >= desc.width || p_width > desc.width - p_x ||
+		p_y >= desc.height || p_height > desc.height - p_y)
+	{
+		return false;
+	}
+
+	const size_t rowSize = static_cast<size_t>(p_width) * (singleChannel ? 1 : hdr ? 4 * sizeof(float) : 4);
+	std::string flipped(rowSize * p_height, '\0');
+
+	if (!texture.DownloadRegion(
+		p_x,
+		desc.height - p_y - p_height,
+		p_width,
+		p_height,
+		flipped.data(),
+		static_cast<uint32_t>(flipped.size()),
+		singleChannel ? EFormat::RED : EFormat::RGBA,
+		hdr ? EPixelDataType::FLOAT : EPixelDataType::UNSIGNED_BYTE
+	))
+	{
+		return false;
+	}
+
+	// The texture's rows go up from the bottom of the image (see WritePixels)
+	p_read.resize(flipped.size());
+
+	for (uint32_t row = 0; row < p_height; ++row)
+	{
+		std::copy_n(flipped.data() + row * rowSize, rowSize, p_read.data() + (p_height - 1 - row) * rowSize);
+	}
+
+	return true;
 }
 
 bool OvRendering::Resources::Loaders::TextureLoader::Destroy(Texture*& p_textureInstance)

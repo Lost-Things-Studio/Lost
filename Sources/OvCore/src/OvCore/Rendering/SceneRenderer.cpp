@@ -5,8 +5,12 @@
 */
 
 #include <algorithm>
+#include <functional>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <variant>
 
 #include <tracy/Tracy.hpp>
 
@@ -336,6 +340,42 @@ namespace
 
 		return {};
 	}
+
+	/**
+	* Returns true if a material holds the texture, in any of its properties
+	*/
+	bool Wears(const OvRendering::Data::Material& p_material, OvRendering::Resources::Texture& p_texture)
+	{
+		return std::ranges::any_of(p_material.GetProperties() | std::views::values, [&p_texture](const auto& p_property) {
+			const auto* asset = std::get_if<OvRendering::Resources::Texture*>(&p_property.value);
+			const auto* texture = std::get_if<baregl::Texture*>(&p_property.value);
+			return (asset && *asset == &p_texture) || (texture && *texture == &p_texture.GetTexture());
+		});
+	}
+
+	/**
+	* What a view drawn into a texture keeps of the scene: neither the interface drawn over a finished view, nor what
+	* wears the texture
+	*/
+	std::function<bool(const OvRendering::Entities::Drawable&, const OvRendering::Data::Material&)> MakeTargetTextureFilter(
+		OvRendering::Resources::Texture& p_texture
+	)
+	{
+		// Each material is looked into once a frame
+		return [&p_texture, kept = std::unordered_map<const OvRendering::Data::Material*, bool>{}](
+			const OvRendering::Entities::Drawable&,
+			const OvRendering::Data::Material& p_material
+		) mutable {
+			const auto [entry, isNew] = kept.try_emplace(&p_material, false);
+
+			if (isNew)
+			{
+				entry->second = !p_material.IsUserInterface() && !Wears(p_material, p_texture);
+			}
+
+			return entry->second;
+		};
+	}
 }
 
 OvCore::Rendering::SceneRenderer::SceneRenderer(OvRendering::Context::Driver& p_driver, bool p_stencilWrite)
@@ -461,7 +501,8 @@ void OvCore::Rendering::SceneRenderer::BeginFrame(const OvRendering::Data::Frame
 				.overrideMaterial = sceneDescriptor.overrideMaterial,
 				.fallbackMaterial = sceneDescriptor.fallbackMaterial,
 				.requiredVisibilityFlags = EVisibilityFlags::GEOMETRY,
-				.includeUI = sceneDescriptor.includeUI
+				.includeUI = sceneDescriptor.includeUI,
+				.filter = sceneDescriptor.targetTexture ? MakeTargetTextureFilter(sceneDescriptor.targetTexture.value()) : nullptr
 			}
 		)
 	});

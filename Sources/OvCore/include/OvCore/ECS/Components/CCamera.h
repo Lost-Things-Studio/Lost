@@ -10,6 +10,7 @@
 #include "AComponent.h"
 
 namespace OvCore::ECS { class Actor; }
+namespace OvRendering::Resources { class Texture; }
 
 namespace OvCore::ECS::Components
 {
@@ -141,6 +142,18 @@ namespace OvCore::ECS::Components
         OvRendering::Settings::EProjectionMode GetProjectionMode() const;
 
 		/**
+		* Makes the camera draw the scene into a texture before each frame, instead of being one the frame can be drawn
+		* with (see Scene::FindMainCamera and CameraTextureRenderer). It is not saved with the scene
+		* @param p_texture (one TextureManager::CheckCameraTarget accepts; nullptr for the frame again)
+		*/
+		void SetTargetTexture(OvRendering::Resources::Texture* p_texture);
+
+		/**
+		* Returns the texture the camera draws the scene into, or nullptr
+		*/
+		OvRendering::Resources::Texture* GetTargetTexture() const;
+
+		/**
 		* Returns the OvRendering camera instance attached to this component
 		*/
 		OvRendering::Entities::Camera& GetCamera();
@@ -167,6 +180,7 @@ namespace OvCore::ECS::Components
 
 	private:
 		OvRendering::Entities::Camera m_camera;
+		OvRendering::Resources::Texture* m_targetTexture = nullptr;
 	};
 
 	template<>

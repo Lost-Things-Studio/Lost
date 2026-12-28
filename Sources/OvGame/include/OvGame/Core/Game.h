@@ -7,6 +7,7 @@
 #pragma once
 
 #include <OvCore/ECS/Components/CCamera.h>
+#include <OvCore/Rendering/CameraTextureRenderer.h>
 #include <OvCore/Rendering/SceneRenderer.h>
 
 #include <OvGame/Core/Context.h>
@@ -69,6 +70,7 @@ namespace OvGame::Core
 		OvGame::Core::Context& m_context;
 		OvUI::Modules::Canvas m_canvas;
 
+		OvCore::Rendering::CameraTextureRenderer m_cameraTextureRenderer;
 		OvCore::Rendering::SceneRenderer m_sceneRenderer;
 
 		/* Debug elements */

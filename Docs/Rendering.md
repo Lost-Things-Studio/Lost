@@ -135,17 +135,55 @@ rules of a custom shader are in [Shaders](Shaders.md).
   and why. Made again at the same path, it is made again in place, at the new size and with the new options: every
   material using it draws the new one. A path held by a texture loaded from a file is refused.
 - Its options, each optional: `Filter`, `"Linear"` or `"Nearest"`; `Wrap`, `"Clamp"` or `"Repeat"`; `Mipmaps`, made
-  again after each write; `Format`, `"RGBA"` (four bytes a pixel) or `"Red"` (one, sampled as grey and opaque, as a
-  grey image is). By default: linear, clamped, without mipmaps, in RGBA.
+  again after each write; `Format`, `"RGBA"` (four bytes a pixel), `"Red"` (one, sampled as grey and opaque, as a
+  grey image is) or `"HDR"` (four half floats, for a camera to draw into, below). By default: linear, clamped, without
+  mipmaps, in RGBA.
 - `Texture:SetPixels(x, y, width, height, bytes)` writes a region of it: `x` and `y` from 0 at the top-left corner of
   the image, as an image file's (at texture coordinates (0, 1)), and its pixels in a binary string, row by row from its
   top (`string.char`, `string.pack`, or `table.concat` of their pieces). It returns false with a warning for a texture
   loaded from a file, a region out of the texture, or bytes of another count. The bytes are read where Lua keeps them,
   their rows turned over (a texture's rows go up from the bottom of the image) and uploaded with `glTextureSubImage2D`
   (`baregl::Texture::UploadRegion`).
+- `Texture:GetPixels(x, y, width, height)` reads a region back, for a photograph or a test: the bytes `SetPixels`
+  takes, or four 32-bit floats a pixel for an `"HDR"` texture (`string.unpack("<ffff", pixels)`). The game waits for the
+  GPU to have drawn it. It returns nil and why for a texture loaded from a file or a region out of the texture.
 - `GetPath()`, `GetWidth()` and `GetHeight()` work on every texture; `Texture()` still makes an asset reference.
 - `Material:Set(name, texture)` puts it on a material (above). A texture made from Lua is never saved to a file; in
   the editor, the materials the game gave one get their own texture back when it stops, as their other values.
+
+## Cameras that draw into a texture
+
+A scope, a mirror, a screen in a guard's room, a character shown on a menu: a camera draws the scene into a texture, and
+a surface of the scene wears it.
+
+- `Camera:SetTargetTexture(texture)` makes the camera draw the scene into a texture made by `Resources.CreateTexture`
+  with the `Format` `"HDR"`, before the frame that shows it. The texture gives the image its size and its proportions;
+  made again at its path, it is drawn into at its new size. `nil` makes the camera draw the frame again, and
+  `GetTargetTexture()` returns the texture or nil. The target is not saved with the scene: a script sets it.
+
+  ```lua
+  local oImage = Resources.CreateTexture("Scope/Image", 512, 512, { Format = "HDR" })
+  oCamera:SetTargetTexture(oImage)
+  oLensMaterial:Set("u_DiffuseMap", oImage)
+  ```
+
+- **The main camera** (`Scene:GetMainCamera()`) is never one that has a target: it is the first active camera of the
+  others.
+- **What it costs** is a view more: what the camera sees is sorted, shadowed and drawn as the frame is, with the project's
+  multisampling. While the camera's actor is inactive, nothing is drawn, and the texture keeps its last image: a scope
+  nobody looks through costs nothing. A light whose shadows follow the camera draws its shadow map for each view.
+- **The image is the light of the scene**, past what a screen shows, as the frame is before its post processing. Worn by
+  an unlit surface (`Unlit.lofx`), it goes through the frame's own exposure, bloom, tone and antialiasing, once, with
+  what is around it. The fog and the weather are in it.
+- **Left out of the image**: what wears the texture itself, as a texture cannot be read while it is drawn into (a mirror
+  is not in its own reflection; two screens show each other, a frame late for the one drawn first); the user interface,
+  but for the lit elements of a world space canvas, which are part of the scene. The reflection probes are not captured
+  again for it.
+- Its top is at the texture coordinate `v = 1` and its left at `u = 0`, as for an image file. Its levels of detail follow
+  the distance to this camera, whatever its field of view.
+- What a camera drew for the last frame can be read back (`Texture:GetPixels`, above).
+- Several cameras draw in the order of the scene. In the editor, they draw for the game view and the scene view.
+- In C++, `OvCore::Rendering::CameraTextureRenderer` draws them all.
 
 ## UI text
 
@@ -178,7 +216,8 @@ rules of a custom shader are in [Shaders](Shaders.md).
 - **Order**: `Actor:SetSiblingIndex(index)` moves an actor among its siblings, from 0, and `GetSiblingIndex()` reads its
   place: a later sibling is drawn over an earlier one. An actor without a parent is placed among the scene's roots. The
   order is saved with the scene; no attach or detach event is raised.
-- **Camera**: `Scene:GetMainCamera()` gives the camera the game draws the scene with (its first active one).
+- **Camera**: `Scene:GetMainCamera()` gives the camera the game draws the scene with (its first active one that has no
+  target texture).
   `Camera:GetViewMatrix()` and `GetProjectionMatrix(renderSize)` are the engine's own, from the camera as it stands now,
   and `Camera:WorldToScreen(position, renderSize)` gives where a world position falls on the view, in pixels from its
   top-left corner, and its depth.

@@ -287,7 +287,7 @@ namespace OvCore::SceneSystem
 		std::vector<std::reference_wrapper<ECS::Actor>> FindActorsByTag(const std::string& p_tag) const;
 
 		/**
-		* Parse the scene to find the main camera
+		* Parse the scene to find the main camera: the first active one, but for those that draw into a texture
 		*/
 		OvCore::ECS::Components::CCamera* FindMainCamera() const;
 

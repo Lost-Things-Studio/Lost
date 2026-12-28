@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include <OvCore/Rendering/CameraTextureRenderer.h>
 #include <OvEditor/Core/Context.h>
 #include <OvEditor/Core/EditorActions.h>
 #include <OvEditor/Core/PanelsManager.h>
@@ -111,6 +112,7 @@ namespace OvEditor::Core
 		OvEditor::Core::Context& m_context;
 		OvEditor::Core::PanelsManager m_panelsManager;
 		OvEditor::Core::EditorActions m_editorActions;
+		OvCore::Rendering::CameraTextureRenderer m_cameraTextureRenderer;
 		OvTools::Utils::OptRef<Panels::AView> m_lastFocusedView;
 		std::unique_ptr<OvEditor::Panels::ItemPicker> m_itemPicker;
 	};

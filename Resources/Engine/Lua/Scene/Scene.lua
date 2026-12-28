@@ -4,7 +4,8 @@
 ---@class Scene
 Scene = {}
 
---- Returns the camera that draws the scene in the game: its first active camera, or nil
+--- Returns the camera that draws the scene in the game: its first active camera, but for those that draw into a texture
+--- (Camera:SetTargetTexture), or nil
 ---@return Camera|nil
 function Scene:GetMainCamera() end
 

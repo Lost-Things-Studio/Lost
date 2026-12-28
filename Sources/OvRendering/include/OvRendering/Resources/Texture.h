@@ -31,6 +31,12 @@ namespace OvRendering::Resources
 		baregl::Texture& GetTexture();
 
 		/**
+		* Returns the associated baregl::Texture instance, shared: what holds it, such as a framebuffer it is attached
+		* to, keeps it when the resource is given another content (see GetRevision)
+		*/
+		std::shared_ptr<baregl::Texture> ShareTexture();
+
+		/**
 		* Returns the resource content revision
 		*/
 		uint64_t GetRevision() const;
@@ -44,7 +50,7 @@ namespace OvRendering::Resources
 		const std::string path;
 
 	private:
-		std::unique_ptr<baregl::Texture> m_texture;
+		std::shared_ptr<baregl::Texture> m_texture;
 		uint64_t m_revision = 0;
 	};
 }

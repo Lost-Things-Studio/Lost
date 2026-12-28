@@ -109,6 +109,29 @@ namespace baregl
 		);
 
 		/**
+		* Reads a region of a 2D texture's first level back, rows tightly packed, waiting for the GPU to have drawn it. A
+		* region that does not fit inside the texture, or data too small for it, is refused, and false returned.
+		* @param p_x Column of the region's first pixel
+		* @param p_y Row of the region's first pixel
+		* @param p_width
+		* @param p_height
+		* @param p_data Where the pixels are written.
+		* @param p_size Bytes at p_data.
+		* @param p_format Format the pixels are written in.
+		* @param p_type Type the pixels are written in.
+		*/
+		bool DownloadRegion(
+			uint32_t p_x,
+			uint32_t p_y,
+			uint32_t p_width,
+			uint32_t p_height,
+			void* p_data,
+			uint32_t p_size,
+			types::EFormat p_format,
+			types::EPixelDataType p_type
+		) const;
+
+		/**
 		* Resizes the texture.
 		* @param p_width
 		* @param p_height

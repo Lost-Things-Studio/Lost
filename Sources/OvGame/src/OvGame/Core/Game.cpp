@@ -21,6 +21,7 @@
 
 OvGame::Core::Game::Game(Context & p_context) :
 	m_context(p_context),
+	m_cameraTextureRenderer(*p_context.driver),
 	m_sceneRenderer(*p_context.driver),
 	m_fpsCounter(*p_context.window)
 	#ifdef _DEBUG
@@ -82,6 +83,7 @@ void OvGame::Core::Game::PreUpdate()
 }
 
 void RenderCurrentScene(
+	OvCore::Rendering::CameraTextureRenderer& p_cameraTextureRenderer,
 	OvCore::Rendering::SceneRenderer& p_renderer,
 	const OvGame::Core::Context& p_context
 )
@@ -90,6 +92,8 @@ void RenderCurrentScene(
 
 	if (auto currentScene = p_context.sceneManager.GetCurrentScene())
 	{
+		p_cameraTextureRenderer.Render(*currentScene, p_renderer.GetMultisampling());
+
 		if (auto camera = currentScene->FindMainCamera())
 		{
 			auto [windowWidth, windowHeight] = p_context.window->GetSize();
@@ -158,7 +162,7 @@ void OvGame::Core::Game::Update(float p_deltaTime)
 
 		if (drawable)
 		{
-			RenderCurrentScene(m_sceneRenderer, m_context);
+			RenderCurrentScene(m_cameraTextureRenderer, m_sceneRenderer, m_context);
 			m_context.framebuffer->BlitToBackBuffer(windowWidth, windowHeight);
 		}
 

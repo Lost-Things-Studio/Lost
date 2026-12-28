@@ -188,6 +188,34 @@ namespace
 			break;
 		}
 	}
+
+	/**
+	* Why a region is not one of a texture, or nothing: not empty and inside the texture
+	*/
+	std::optional<std::string> CheckRegion(
+		uint32_t p_textureWidth,
+		uint32_t p_textureHeight,
+		int64_t p_x,
+		int64_t p_y,
+		int64_t p_width,
+		int64_t p_height
+	)
+	{
+		if (p_width < 1 || p_height < 1)
+		{
+			return std::format("the region of {} by {} pixels is empty", p_width, p_height);
+		}
+
+		// Compared without adding, so that no sum wraps around
+		if (p_x < 0 || p_y < 0 ||
+			p_x >= p_textureWidth || p_width > p_textureWidth - p_x ||
+			p_y >= p_textureHeight || p_height > p_textureHeight - p_y)
+		{
+			return std::format("the region of {} by {} pixels at ({}, {}) goes out of the texture of {} by {}", p_width, p_height, p_x, p_y, p_textureWidth, p_textureHeight);
+		}
+
+		return std::nullopt;
+	}
 }
 
 OvRendering::Resources::Texture* OvCore::ResourceManagement::TextureManager::CreateResource(const std::filesystem::path & p_path)
@@ -274,17 +302,9 @@ std::optional<std::string> OvCore::ResourceManagement::TextureManager::CheckPixe
 	size_t p_size
 )
 {
-	if (p_width < 1 || p_height < 1)
+	if (auto error = CheckRegion(p_textureWidth, p_textureHeight, p_x, p_y, p_width, p_height))
 	{
-		return std::format("the region of {} by {} pixels is empty", p_width, p_height);
-	}
-
-	// Compared without adding, so that no sum wraps around
-	if (p_x < 0 || p_y < 0 ||
-		p_x >= p_textureWidth || p_width > p_textureWidth - p_x ||
-		p_y >= p_textureHeight || p_height > p_textureHeight - p_y)
-	{
-		return std::format("the region of {} by {} pixels at ({}, {}) goes out of the texture of {} by {}", p_width, p_height, p_x, p_y, p_textureWidth, p_textureHeight);
+		return error;
 	}
 
 	const auto expected = static_cast<size_t>(p_width) * static_cast<size_t>(p_height) * p_channels;
@@ -319,6 +339,10 @@ OvRendering::Resources::Texture* OvCore::ResourceManagement::TextureManager::Cre
 		p_options.nearest ? ETextureFilteringMode::NEAREST_MIPMAP_NEAREST :
 		ETextureFilteringMode::LINEAR_MIPMAP_LINEAR;
 	const auto wrap = p_options.repeat ? ETextureWrapMode::REPEAT : ETextureWrapMode::CLAMP_TO_EDGE;
+	const auto format =
+		p_options.format == EPixelFormat::RED ? EInternalFormat::R8 :
+		p_options.format == EPixelFormat::HDR ? EInternalFormat::RGBA16F :
+		EInternalFormat::RGBA8;
 
 	if (auto existing = GetResource(p_path, false))
 	{
@@ -329,12 +353,12 @@ OvRendering::Resources::Texture* OvCore::ResourceManagement::TextureManager::Cre
 
 		// The texture keeps its address, but not its content: what caches its handle (UI images) learns it through the
 		// revision
-		OvRendering::Resources::Loaders::TextureLoader::ReloadBlank(*existing, width, height, p_options.singleChannel, minFilter, magFilter, wrap, wrap, p_options.mipmaps);
+		OvRendering::Resources::Loaders::TextureLoader::ReloadBlank(*existing, width, height, format, minFilter, magFilter, wrap, wrap, p_options.mipmaps);
 		MarkResourcesChanged();
 		return existing;
 	}
 
-	auto texture = OvRendering::Resources::Loaders::TextureLoader::CreateBlank(p_path.string(), width, height, p_options.singleChannel, minFilter, magFilter, wrap, wrap, p_options.mipmaps);
+	auto texture = OvRendering::Resources::Loaders::TextureLoader::CreateBlank(p_path.string(), width, height, format, minFilter, magFilter, wrap, wrap, p_options.mipmaps);
 	m_pixelTextures.insert(texture);
 	return RegisterResource(p_path, texture);
 }
@@ -342,6 +366,52 @@ OvRendering::Resources::Texture* OvCore::ResourceManagement::TextureManager::Cre
 bool OvCore::ResourceManagement::TextureManager::IsMadeFromPixels(const OvRendering::Resources::Texture* p_texture) const
 {
 	return m_pixelTextures.contains(p_texture);
+}
+
+std::optional<std::string> OvCore::ResourceManagement::TextureManager::ReadPixels(
+	OvRendering::Resources::Texture& p_texture,
+	int64_t p_x,
+	int64_t p_y,
+	int64_t p_width,
+	int64_t p_height,
+	std::string& p_read
+) const
+{
+	if (!IsMadeFromPixels(&p_texture))
+	{
+		return std::string{ "it was not made from pixels (Resources.CreateTexture)" };
+	}
+
+	const auto& desc = p_texture.GetTexture().GetDesc();
+
+	if (auto error = CheckRegion(desc.width, desc.height, p_x, p_y, p_width, p_height))
+	{
+		return error;
+	}
+
+	if (!OvRendering::Resources::Loaders::TextureLoader::ReadPixels(
+		p_texture,
+		static_cast<uint32_t>(p_x),
+		static_cast<uint32_t>(p_y),
+		static_cast<uint32_t>(p_width),
+		static_cast<uint32_t>(p_height),
+		p_read
+	))
+	{
+		return std::string{ "its pixels could not be read" };
+	}
+
+	return std::nullopt;
+}
+
+std::optional<std::string> OvCore::ResourceManagement::TextureManager::CheckCameraTarget(OvRendering::Resources::Texture& p_texture) const
+{
+	if (!IsMadeFromPixels(&p_texture) || p_texture.GetTexture().GetDesc().internalFormat != baregl::types::EInternalFormat::RGBA16F)
+	{
+		return std::string{ "it was not made for a camera (Resources.CreateTexture, with the Format \"HDR\")" };
+	}
+
+	return std::nullopt;
 }
 
 std::optional<std::string> OvCore::ResourceManagement::TextureManager::WritePixels(
@@ -360,6 +430,12 @@ std::optional<std::string> OvCore::ResourceManagement::TextureManager::WritePixe
 	}
 
 	const auto& desc = p_texture.GetTexture().GetDesc();
+
+	if (desc.internalFormat == baregl::types::EInternalFormat::RGBA16F)
+	{
+		return std::string{ "a camera draws its pixels (its Format is \"HDR\")" };
+	}
+
 	const uint32_t channels = desc.internalFormat == baregl::types::EInternalFormat::R8 ? 1 : 4;
 
 	if (auto error = CheckPixelRegion(desc.width, desc.height, channels, p_x, p_y, p_width, p_height, p_size))
