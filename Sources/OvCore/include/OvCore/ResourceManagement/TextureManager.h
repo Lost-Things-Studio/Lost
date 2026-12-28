@@ -25,6 +25,16 @@ namespace OvCore::ResourceManagement
 	{
 	public:
 		/**
+		* What a pixel of a texture made by a script holds
+		*/
+		enum class EPixelFormat
+		{
+			RGBA,	// Four bytes (RGBA8)
+			RED,	// One byte (R8), sampled as grey
+			HDR		// Four half floats (RGBA16F), which a camera draws the scene into
+		};
+
+		/**
 		* How a texture made from pixels is sampled and stored
 		*/
 		struct PixelTextureOptions
@@ -32,7 +42,7 @@ namespace OvCore::ResourceManagement
 			bool nearest = false;		// Nearest filtering instead of linear
 			bool repeat = false;		// Repeated beyond its edges instead of clamped to them
 			bool mipmaps = false;		// Made again after each write
-			bool singleChannel = false;	// One byte a pixel (R8, sampled as grey) instead of four (RGBA8)
+			EPixelFormat format = EPixelFormat::RGBA;
 		};
 
 		// The longest side of a texture made from pixels
@@ -90,6 +100,33 @@ namespace OvCore::ResourceManagement
 		* @param p_texture
 		*/
 		bool IsMadeFromPixels(const OvRendering::Resources::Texture* p_texture) const;
+
+		/**
+		* Reads the pixels of a region of a texture made by CreateFromPixels back, waiting for the GPU to have drawn it,
+		* rows tightly packed and from the top of the image: the bytes WritePixels takes, or four floats a pixel for a
+		* texture in EPixelFormat::HDR. Returns why it cannot, or nothing once read
+		* @param p_texture
+		* @param p_x Column of the region's left edge, from 0
+		* @param p_y Row of the region's top edge, from 0 at the top of the image
+		* @param p_width
+		* @param p_height
+		* @param p_read
+		*/
+		std::optional<std::string> ReadPixels(
+			OvRendering::Resources::Texture& p_texture,
+			int64_t p_x,
+			int64_t p_y,
+			int64_t p_width,
+			int64_t p_height,
+			std::string& p_read
+		) const;
+
+		/**
+		* Why a camera cannot draw into this texture, or nothing: one made by CreateFromPixels in EPixelFormat::HDR, which
+		* keeps the light of the scene as it is, past what a screen shows
+		* @param p_texture
+		*/
+		std::optional<std::string> CheckCameraTarget(OvRendering::Resources::Texture& p_texture) const;
 
 		/**
 		* Writes pixels to a region of a texture made by CreateFromPixels, one byte a channel, rows tightly packed and

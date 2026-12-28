@@ -120,6 +120,16 @@ OvRendering::Settings::EProjectionMode OvCore::ECS::Components::CCamera::GetProj
     return m_camera.GetProjectionMode();
 }
 
+void OvCore::ECS::Components::CCamera::SetTargetTexture(OvRendering::Resources::Texture* p_texture)
+{
+	m_targetTexture = p_texture;
+}
+
+OvRendering::Resources::Texture* OvCore::ECS::Components::CCamera::GetTargetTexture() const
+{
+	return m_targetTexture;
+}
+
 OvRendering::Entities::Camera & OvCore::ECS::Components::CCamera::GetCamera()
 {
 	return m_camera;

@@ -64,6 +64,12 @@ void OvCore::Rendering::PostProcessRenderPass::Draw(OvRendering::Data::PipelineS
 	auto& sceneDescriptor = m_renderer.GetDescriptor<OvCore::Rendering::SceneRenderer::SceneDescriptor>();
 	auto& scene = sceneDescriptor.scene;
 
+	// The view that shows the texture processes it with the rest of what it shows
+	if (sceneDescriptor.targetTexture)
+	{
+		return;
+	}
+
 	if (auto component = FindPostProcessStack(scene))
 	{
 		const auto& stack = component->GetStack();

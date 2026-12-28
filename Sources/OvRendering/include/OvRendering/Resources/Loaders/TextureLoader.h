@@ -161,12 +161,13 @@ namespace OvRendering::Resources::Loaders
 		);
 
 		/**
-		* Create a texture whose pixels are written later (WritePixels), every pixel black and opaque: four bytes a
-		* pixel (RGBA8), or one (R8, sampled as grey and opaque, as a grey image is)
+		* Create a texture whose pixels are written later (WritePixels, or a view drawn into it), every pixel black and
+		* opaque: four bytes a pixel (RGBA8), one (R8, sampled as grey and opaque, as a grey image is), or four half
+		* floats (RGBA16F)
 		* @param p_path The texture's resource path
 		* @param p_width
 		* @param p_height
-		* @param p_singleChannel
+		* @param p_format RGBA8, R8 or RGBA16F
 		* @param p_minFilter
 		* @param p_magFilter
 		* @param p_horizontalWrapMode
@@ -177,7 +178,7 @@ namespace OvRendering::Resources::Loaders
 			const std::string& p_path,
 			uint32_t p_width,
 			uint32_t p_height,
-			bool p_singleChannel,
+			baregl::types::EInternalFormat p_format,
 			baregl::types::ETextureFilteringMode p_minFilter,
 			baregl::types::ETextureFilteringMode p_magFilter,
 			baregl::types::ETextureWrapMode p_horizontalWrapMode,
@@ -191,7 +192,7 @@ namespace OvRendering::Resources::Loaders
 		* @param p_texture
 		* @param p_width
 		* @param p_height
-		* @param p_singleChannel
+		* @param p_format RGBA8, R8 or RGBA16F
 		* @param p_minFilter
 		* @param p_magFilter
 		* @param p_horizontalWrapMode
@@ -202,7 +203,7 @@ namespace OvRendering::Resources::Loaders
 			Texture& p_texture,
 			uint32_t p_width,
 			uint32_t p_height,
-			bool p_singleChannel,
+			baregl::types::EInternalFormat p_format,
 			baregl::types::ETextureFilteringMode p_minFilter,
 			baregl::types::ETextureFilteringMode p_magFilter,
 			baregl::types::ETextureWrapMode p_horizontalWrapMode,
@@ -228,6 +229,26 @@ namespace OvRendering::Resources::Loaders
 			uint32_t p_width,
 			uint32_t p_height,
 			const uint8_t* p_data
+		);
+
+		/**
+		* Read the pixels of a region of an RGBA8, R8 or RGBA16F texture back, waiting for the GPU to have drawn it: one
+		* byte a channel, or one float for RGBA16F, rows tightly packed and from the top of the image. Returns false,
+		* reading nothing, when the region does not fit inside the texture or the texture is of another format
+		* @param p_texture
+		* @param p_x Column of the region's left edge, from 0
+		* @param p_y Row of the region's top edge, from 0 at the top of the image
+		* @param p_width
+		* @param p_height
+		* @param p_read
+		*/
+		static bool ReadPixels(
+			Texture& p_texture,
+			uint32_t p_x,
+			uint32_t p_y,
+			uint32_t p_width,
+			uint32_t p_height,
+			std::string& p_read
 		);
 
 		/**

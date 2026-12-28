@@ -96,7 +96,7 @@ TEST_SUITE("Textures from Lua")
 		CHECK(reasons.get<std::string>(9) == "the options have no field 'Colour' (Filter, Wrap, Mipmaps, Format)");
 		CHECK(reasons.get<std::string>(10) == "Filter must be \"Linear\" or \"Nearest\"");
 		CHECK(reasons.get<std::string>(11) == "Wrap must be \"Clamp\" or \"Repeat\"");
-		CHECK(reasons.get<std::string>(12) == "Format must be \"RGBA\" or \"Red\"");
+		CHECK(reasons.get<std::string>(12) == "Format must be \"RGBA\", \"Red\" or \"HDR\"");
 		CHECK(reasons.get<std::string>(13) == "Mipmaps must be a boolean");
 	}
 

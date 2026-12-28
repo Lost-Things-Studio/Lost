@@ -27,6 +27,7 @@
 #include <OvCore/Global/ServiceLocator.h>
 #include <OvCore/ResourceManagement/MaterialManager.h>
 #include <OvCore/ResourceManagement/ModelManager.h>
+#include <OvCore/ResourceManagement/TextureManager.h>
 #include <OvCore/SceneSystem/SceneManager.h>
 #include <OvCore/Helpers/InputHelpers.h>
 #include <OvCore/Rendering/UIRenderingUtils.h>
@@ -144,6 +145,36 @@ namespace
 		}
 
 		return parts;
+	}
+
+	/**
+	* Camera:SetTargetTexture: true once the camera draws into the texture, or into the frame again for nil; false, with a
+	* warning, for a texture no camera can draw into or a value that is no texture, the camera keeping what it had
+	*/
+	bool SetCameraTargetTexture(OvCore::ECS::Components::CCamera& p_camera, const sol::object& p_texture)
+	{
+		if (p_texture.get_type() == sol::type::lua_nil || p_texture.get_type() == sol::type::none)
+		{
+			p_camera.SetTargetTexture(nullptr);
+			return true;
+		}
+
+		if (p_texture.get_type() != sol::type::userdata || !p_texture.is<OvRendering::Resources::Texture*>())
+		{
+			OVLOG_WARNING("Camera:SetTargetTexture: the target must be a Texture, or nil");
+			return false;
+		}
+
+		auto& texture = *p_texture.as<OvRendering::Resources::Texture*>();
+
+		if (const auto error = OVSERVICE(OvCore::ResourceManagement::TextureManager).CheckCameraTarget(texture))
+		{
+			OVLOG_WARNING(std::format("Camera:SetTargetTexture: {}: {}", texture.path, *error));
+			return false;
+		}
+
+		p_camera.SetTargetTexture(&texture);
+		return true;
 	}
 
 	// The render size a script means when it gives none: the game's view
@@ -1273,6 +1304,8 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetFrustumLightCulling", &CCamera::SetFrustumLightCulling,
 		"SetDepthPrePass", &CCamera::SetDepthPrePass,
 		"SetProjectionMode", &CCamera::SetProjectionMode,
+		"SetTargetTexture", &SetCameraTargetTexture,
+		"GetTargetTexture", &CCamera::GetTargetTexture,
 		// From the camera's transform as it stands now, for a view of the given size (the game's view by default)
 		"GetViewMatrix", [](CCamera& p_this) { return p_this.GetCamera().CalculateViewMatrix(); },
 		"GetProjectionMatrix", [](CCamera& p_this, std::optional<FVector2> p_renderSize) {

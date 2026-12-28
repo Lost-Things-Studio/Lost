@@ -55,11 +55,12 @@ function Resources.CreateModel(path, geometry, materialName) end
 --- options.Filter: "Linear" (default) or "Nearest", how it is sampled between pixels
 --- options.Wrap: "Clamp" (default) or "Repeat", how it is sampled beyond its edges
 --- options.Mipmaps: true to make its mipmaps, again after each write (default false)
---- options.Format: "RGBA" (default), four bytes a pixel, or "Red", one byte a pixel, sampled as grey
+--- options.Format: "RGBA" (default), four bytes a pixel; "Red", one byte a pixel, sampled as grey; or "HDR", four half
+--- floats a pixel, for a camera to draw into (Camera:SetTargetTexture), not written by Texture:SetPixels
 ---@param path string
 ---@param width integer
 ---@param height integer
----@param options {Filter: "Linear"|"Nearest"|nil, Wrap: "Clamp"|"Repeat"|nil, Mipmaps: boolean|nil, Format: "RGBA"|"Red"|nil}|nil
+---@param options {Filter: "Linear"|"Nearest"|nil, Wrap: "Clamp"|"Repeat"|nil, Mipmaps: boolean|nil, Format: "RGBA"|"Red"|"HDR"|nil}|nil
 ---@return Texture|nil
 ---@return string|nil
 function Resources.CreateTexture(path, width, height, options) end

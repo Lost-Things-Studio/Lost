@@ -81,6 +81,20 @@ function Camera:SetDepthPrePass(enabled) end
 ---@param mode ProjectionMode
 function Camera:SetProjectionMode(mode) end
 
+--- Makes the camera draw the scene into a texture before each frame, for a surface of the scene to show it: a scope, a
+--- mirror, a screen, a model on a menu. The texture is made by Resources.CreateTexture with the Format "HDR", and gives
+--- the image its size and its proportions. The camera is then no longer one the frame can be drawn with
+--- (Scene:GetMainCamera); while its actor is inactive, the texture keeps the last image drawn. nil makes it draw the
+--- frame again. Not saved with the scene. Returns false, with a warning, for a value a camera cannot draw into: it
+--- keeps what it had
+---@param texture Texture|nil
+---@return boolean
+function Camera:SetTargetTexture(texture) end
+
+--- Returns the texture the camera draws into, or nil
+---@return Texture|nil
+function Camera:GetTargetTexture() end
+
 --- Returns the view matrix, from the camera's transform as it stands now (the engine's, used to draw)
 ---@return Matrix4
 function Camera:GetViewMatrix() end

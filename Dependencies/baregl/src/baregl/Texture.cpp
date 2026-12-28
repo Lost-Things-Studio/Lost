@@ -253,6 +253,58 @@ namespace baregl
 		return true;
 	}
 
+	bool Texture::DownloadRegion(
+		uint32_t p_x,
+		uint32_t p_y,
+		uint32_t p_width,
+		uint32_t p_height,
+		void* p_data,
+		uint32_t p_size,
+		types::EFormat p_format,
+		types::EPixelDataType p_type
+	) const
+	{
+		BAREGL_ASSERT(IsValid(), "Cannot download data from a texture before it has been allocated");
+		BAREGL_ASSERT(p_data, "Cannot download texture data to a null pointer");
+
+		if (m_type != GL_TEXTURE_2D)
+		{
+			BAREGL_LOG_ERROR("Cannot download a region of a texture that isn't 2D");
+			return false;
+		}
+
+		// Compared without adding, so that no sum wraps around
+		if (p_width == 0 || p_height == 0 ||
+			p_x >= m_desc.width || p_width > m_desc.width - p_x ||
+			p_y >= m_desc.height || p_height > m_desc.height - p_y)
+		{
+			BAREGL_LOG_ERROR("Cannot download a region that doesn't fit inside the texture");
+			return false;
+		}
+
+		GLint previousPackAlignment = 4;
+		glGetIntegerv(GL_PACK_ALIGNMENT, &previousPackAlignment);
+		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+
+		glGetTextureSubImage(
+			m_id,
+			0,
+			static_cast<GLint>(p_x),
+			static_cast<GLint>(p_y),
+			0,
+			static_cast<GLsizei>(p_width),
+			static_cast<GLsizei>(p_height),
+			1,
+			utils::EnumToValue<GLenum>(p_format),
+			utils::EnumToValue<GLenum>(p_type),
+			static_cast<GLsizei>(p_size),
+			p_data
+		);
+
+		glPixelStorei(GL_PACK_ALIGNMENT, previousPackAlignment);
+		return true;
+	}
+
 	void Texture::Resize(uint32_t p_width, uint32_t p_height)
 	{
 		BAREGL_ASSERT(IsValid(), "Cannot resize a texture before it has been allocated");

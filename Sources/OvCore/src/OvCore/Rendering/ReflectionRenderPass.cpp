@@ -44,6 +44,12 @@ void OvCore::Rendering::ReflectionRenderPass::Draw(OvRendering::Data::PipelineSt
 
 	using namespace OvCore::Rendering;
 
+	// The probes are captured once a frame, by the view that is no texture
+	if (m_renderer.GetDescriptor<SceneRenderer::SceneDescriptor>().targetTexture)
+	{
+		return;
+	}
+
 	auto& engineBufferRenderFeature = m_renderer.GetFeature<OvCore::Rendering::EngineBufferRenderFeature>();
 	auto& reflectionDescriptor = m_renderer.GetDescriptor<OvCore::Rendering::ReflectionRenderFeature::ReflectionDescriptor>();
 	auto& frameDescriptor = m_renderer.GetFrameDescriptor();

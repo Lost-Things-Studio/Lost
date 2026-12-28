@@ -13,6 +13,12 @@ baregl::Texture& OvRendering::Resources::Texture::GetTexture()
 	return *m_texture;
 }
 
+std::shared_ptr<baregl::Texture> OvRendering::Resources::Texture::ShareTexture()
+{
+	OVASSERT(m_texture != nullptr, "Trying to share a null Texture");
+	return m_texture;
+}
+
 uint64_t OvRendering::Resources::Texture::GetRevision() const
 {
 	return m_revision;

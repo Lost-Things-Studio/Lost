@@ -703,7 +703,7 @@ OvCore::ECS::Components::CCamera* OvCore::SceneSystem::Scene::FindMainCamera() c
 {
 	for (OvCore::ECS::Components::CCamera* camera : m_fastAccessComponents.cameras)
 	{
-		if (camera->owner.IsActive())
+		if (camera->owner.IsActive() && !camera->GetTargetTexture())
 		{
 			return camera;
 		}

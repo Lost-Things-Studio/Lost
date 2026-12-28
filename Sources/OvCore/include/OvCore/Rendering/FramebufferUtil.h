@@ -7,12 +7,29 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include <baregl/Framebuffer.h>
+#include <baregl/Texture.h>
 #include <baregl/types/EInternalFormat.h>
 
 namespace OvCore::Rendering::FramebufferUtil
 {
+	/**
+	* Prepare the given framebuffer for rendering into a texture that is there already, with the renderbuffers of its
+	* size it needs. Returns false if it cannot be drawn into
+	* @param p_framebuffer
+	* @param p_texture
+	* @param p_useDepth
+	* @param p_useStencil
+	*/
+	bool SetupFramebuffer(
+		baregl::Framebuffer& p_framebuffer,
+		std::shared_ptr<baregl::Texture> p_texture,
+		bool p_useDepth = true,
+		bool p_useStencil = false
+	);
+
 	/**
 	* Prepare the given framebuffer for rendering by attaching
 	* the necessary textures and renderbuffers.

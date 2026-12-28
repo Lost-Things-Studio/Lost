@@ -360,7 +360,7 @@ namespace
 
 	/**
 	* Resources.CreateTexture's options, or why they are refused: Filter ("Linear" or "Nearest"), Wrap ("Clamp" or
-	* "Repeat"), Mipmaps (a boolean) and Format ("RGBA" or "Red"), each optional, and no other field
+	* "Repeat"), Mipmaps (a boolean) and Format ("RGBA", "Red" or "HDR"), each optional, and no other field
 	*/
 	std::optional<std::string> ReadTextureOptions(const sol::object& p_options, OvCore::ResourceManagement::TextureManager::PixelTextureOptions& p_read)
 	{
@@ -403,7 +403,17 @@ namespace
 			}
 			else if (field == "Format")
 			{
-				error = choose(value, field, "RGBA", "Red", p_read.singleChannel);
+				using enum OvCore::ResourceManagement::TextureManager::EPixelFormat;
+				const std::string name = value.get_type() == sol::type::string ? value.as<std::string>() : std::string{};
+
+				if (name == "RGBA" || name == "Red" || name == "HDR")
+				{
+					p_read.format = name == "RGBA" ? RGBA : name == "Red" ? RED : HDR;
+				}
+				else
+				{
+					error = "Format must be \"RGBA\", \"Red\" or \"HDR\"";
+				}
 			}
 			else if (field == "Mipmaps")
 			{
@@ -450,7 +460,8 @@ namespace
 
 	/**
 	* Texture(), or nil and why: a texture of black and opaque pixels registered under the path, which needs no file,
-	* its pixels written by Texture:SetPixels; or the texture made there before, made again at the new size
+	* its pixels written by Texture:SetPixels, or drawn by a camera (Camera:SetTargetTexture); or the texture made there
+	* before, made again at the new size
 	*/
 	Results CreateTexture(sol::this_state p_state, const sol::object& p_path, const sol::object& p_width, const sol::object& p_height, const sol::object& p_options)
 	{
@@ -539,6 +550,37 @@ namespace
 		}
 
 		return true;
+	}
+
+	/**
+	* Texture:GetPixels: the bytes of a region, or nil and why: a texture loaded from a file, or a region out of the texture
+	*/
+	Results GetTexturePixels(
+		sol::this_state p_state,
+		OvRendering::Resources::Texture& p_texture,
+		const sol::object& p_x,
+		const sol::object& p_y,
+		const sol::object& p_width,
+		const sol::object& p_height
+	)
+	{
+		const auto x = WholeNumber(p_x);
+		const auto y = WholeNumber(p_y);
+		const auto width = WholeNumber(p_width);
+		const auto height = WholeNumber(p_height);
+
+		std::string pixels;
+
+		const auto error = x && y && width && height ?
+			OVSERVICE(OvCore::ResourceManagement::TextureManager).ReadPixels(p_texture, *x, *y, *width, *height, pixels) :
+			std::optional<std::string>{ "the region's x, y, width and height must be whole numbers" };
+
+		if (error)
+		{
+			return { sol::make_object(p_state, sol::lua_nil), sol::make_object(p_state, *error) };
+		}
+
+		return { sol::make_object(p_state, pixels), sol::make_object(p_state, sol::lua_nil) };
 	}
 }
 
@@ -721,7 +763,8 @@ void BindLuaGlobal(sol::state& p_luaState)
 		"GetPath", [](OvRendering::Resources::Texture& p_this) { return p_this.path; },
 		"GetWidth", [](OvRendering::Resources::Texture& p_this) { return p_this.GetTexture().GetDesc().width; },
 		"GetHeight", [](OvRendering::Resources::Texture& p_this) { return p_this.GetTexture().GetDesc().height; },
-		"SetPixels", &SetTexturePixels
+		"SetPixels", &SetTexturePixels,
+		"GetPixels", &GetTexturePixels
 	);
 	p_luaState["Shader"]   = []() { return AssetRef{EFT::SHADER,   ""}; };
 	// Material() makes an asset reference too; a material itself, from Resources.GetMaterial, has its properties read

@@ -28,6 +28,13 @@ how under "Changed" and "Removed".
   how far a `CONTINUOUS` body goes in a step before it is swept along its way, and how deep it is let in what stops it.
   A crate carried into a wall at a run went up to 3.6 cm in it, and goes 3 mm with both lowered. A project without them
   keeps what it had. See [Docs/Physics.md](Docs/Physics.md#fast-bodies).
+- **Cameras that draw into a texture**: `Camera:SetTargetTexture(texture)` makes a camera draw the scene into a texture
+  that a surface wears: a scope, a mirror, a screen, a character on a menu. The texture is made by
+  `Resources.CreateTexture` in the new `Format` `"HDR"`, which keeps the light of the scene for the frame's own post
+  processing. A camera at rest draws nothing, and its texture keeps the last image. `Texture:GetPixels(x, y, width,
+  height)` reads a region of a texture made from Lua back, what a camera drew included. In C++,
+  `OvCore::Rendering::CameraTextureRenderer`, `baregl::Texture::DownloadRegion`. The Lua API is now 1.47. See
+  [Docs/Rendering.md](Docs/Rendering.md#cameras-that-draw-into-a-texture).
 
 ### Fixed
 
