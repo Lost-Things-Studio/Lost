@@ -12,6 +12,7 @@
 #include <optional>
 
 #include "OvRendering/Animation/SkeletalData.h"
+#include "OvRendering/Geometry/SkinGeometry.h"
 #include "OvRendering/Resources/EmbeddedAssets.h"
 #include "OvRendering/Resources/Mesh.h"
 #include "OvTools/Utils/OptRef.h"
@@ -52,6 +53,11 @@ namespace OvRendering::Resources
 		* Returns the skeleton data (if any)
 		*/
 		const std::optional<Animation::Skeleton>& GetSkeleton() const;
+
+		/**
+		* Returns the triangles of a skinned model and what carries them, one per mesh, none for a model without a skeleton
+		*/
+		const std::vector<Geometry::SkinGeometry>& GetSkin() const;
 
 		/**
 		* Returns embedded material data extracted from the model
@@ -99,6 +105,7 @@ namespace OvRendering::Resources
 		std::vector<EmbeddedMaterialData> m_embeddedMaterials;
 		std::vector<EmbeddedTextureData> m_embeddedTextures;
 		std::optional<Animation::Skeleton> m_skeleton;
+		std::vector<Geometry::SkinGeometry> m_skin;
 		std::vector<Animation::SkeletalAnimation> m_animations;
 
 		Geometry::BoundingSphere m_boundingSphere;

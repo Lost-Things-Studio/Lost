@@ -31,6 +31,31 @@
   attachment, without being its child, may be drawn a frame behind it, and a read of it does not place that other
   attachment first.
 
+## Rays through the skin
+
+`SkinnedMeshRenderer:CastRay(origin, direction, distance)` tells every place where a ray goes through the model **as it is
+drawn**, from the nearest to the furthest: what a bullet, a blade or a pointer touches of a character. `Physics.CastRay` meets
+colliders, and never the parts of a ragdoll.
+
+```lua
+local tHits = oRenderer:CastRay(vFrom, vWay, 50)
+
+for _, tHit in ipairs(tHits) do
+	local sBone = tHit.Bone and oRenderer:GetBoneName(tHit.Bone)
+	print(tHit.Entering and "in" or "out", sBone, tHit.Point, tHit.Normal, tHit.Distance)
+end
+```
+
+- **In and out**: a closed model gives them by turns, so the length between both is how far the ray goes in it. A ray that
+  starts inside meets the way out first.
+- **The bone** is the one that carries the skin the most at that point, by its weights.
+- **The pose** is that of the moment of the call, as for a read of a bone: a ragdoll's bodies, the constraints and what a
+  script wrote are in it. A model that is not drawn is met as well.
+- **The cost**: the first ray after a pose puts each vertex in it, then every ray goes over the triangles. The engine's
+  mannequin, of 17,000 vertices and 14,000 triangles, takes 1.1 ms for the first and 0.2 ms for each of the others, on a
+  server's processor at 2.1 GHz. Rule out the models that a ray passes far from beforehand.
+- The triangles of a skinned model stay in memory for it, 44 bytes a vertex and 12 a triangle.
+
 ## Layers
 
 - Every animation layer plays clips from one source model (`SetAnimationSourceModel`).
@@ -331,7 +356,7 @@ arm, a leg) so that the last one reaches a target, over the animation: hands on 
 
 - **On demand, once per change**: the renderer samples its clips into a pose, then works the skeleton (global
   transforms, skinning matrices) out of it, only when something needs them:
-  - a script reading a bone (`GetBoneLocal*`, `GetBoneGlobal*`);
+  - a script reading a bone (`GetBoneLocal*`, `GetBoneGlobal*`), or sending a ray through the skin (`CastRay`);
   - the scene, once a frame after every `OnLateUpdate` and `Events.AddLateUpdate` callback and the constraints (the
     looks, the two-bone IK chains, the spring bones), before bone attachments are placed;
   - the drawing, in the editor outside play.

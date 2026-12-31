@@ -942,6 +942,33 @@ uint64_t OvCore::ECS::Components::CSkinnedMeshRenderer::GetSkeletonUpdateCount()
 	return m_skeletonUpdateCount;
 }
 
+std::vector<OvCore::Animation::SkinHit> OvCore::ECS::Components::CSkinnedMeshRenderer::CastRay(
+	const OvMaths::FVector3& p_origin,
+	const OvMaths::FVector3& p_direction,
+	float p_distance
+)
+{
+	SyncWithModel();
+
+	if (!HasCompatibleModel())
+	{
+		return {};
+	}
+
+	ResolvePose();
+
+	const bool atRest = !HasSkinningData();
+
+	if (m_posedSkeleton != m_skeletonUpdateCount || m_posedAtRest != atRest)
+	{
+		m_posedSkin.Pose(m_model->GetSkin(), atRest ? std::span<const OvMaths::FMatrix4>{} : std::span<const OvMaths::FMatrix4>{ m_boneMatrices });
+		m_posedSkeleton = m_skeletonUpdateCount;
+		m_posedAtRest = atRest;
+	}
+
+	return m_posedSkin.CastRay(owner.transform.GetWorldMatrix(), p_origin, p_direction, p_distance);
+}
+
 void OvCore::ECS::Components::CSkinnedMeshRenderer::MarkPoseDirty()
 {
 	m_poseDirty = true;
@@ -2023,6 +2050,7 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::RebuildRuntimeData(bool p_mo
 		m_ragdollTargetPose.clear();
 	}
 
+	m_posedSkeleton.reset();
 	m_localPose.clear();
 	m_globalPose.clear();
 	m_boneMatrices.clear();

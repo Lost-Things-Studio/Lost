@@ -35,6 +35,11 @@ how under "Changed" and "Removed".
   height)` reads a region of a texture made from Lua back, what a camera drew included. In C++,
   `OvCore::Rendering::CameraTextureRenderer`, `baregl::Texture::DownloadRegion`. The Lua API is now 1.47. See
   [Docs/Rendering.md](Docs/Rendering.md#cameras-that-draw-into-a-texture).
+- **Rays through the skin of a character**: `SkinnedMeshRenderer:CastRay(origin, direction, distance)` returns every place
+  where a ray goes in and out of a model as it is drawn, with the bone that carries the skin there: a bullet meets the arm
+  that is seen, bent as it is, and not a capsule around it. In C++, `OvCore::Animation::PosedSkin`, and
+  `Model::GetSkin`, the triangles that a skinned model keeps in memory for it. The Lua API is now 1.48. See
+  [Docs/Animation.md](Docs/Animation.md#rays-through-the-skin).
 
 ### Fixed
 

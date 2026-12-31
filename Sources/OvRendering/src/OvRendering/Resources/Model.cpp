@@ -25,6 +25,11 @@ const std::optional<OvRendering::Animation::Skeleton>& OvRendering::Resources::M
 	return m_skeleton;
 }
 
+const std::vector<OvRendering::Geometry::SkinGeometry>& OvRendering::Resources::Model::GetSkin() const
+{
+	return m_skin;
+}
+
 const std::vector<OvRendering::Resources::EmbeddedMaterialData>& OvRendering::Resources::Model::GetEmbeddedMaterials() const
 {
 	return m_embeddedMaterials;

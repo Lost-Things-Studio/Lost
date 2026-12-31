@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include <OvCore/Animation/PosedSkin.h>
 #include <OvCore/Animation/Retarget.h>
 #include <OvCore/ECS/Components/AComponent.h>
 #include <OvMaths/FMatrix4.h>
@@ -558,6 +559,15 @@ namespace OvCore::ECS::Components
 		uint64_t GetSkeletonUpdateCount() const;
 
 		/**
+		* Every place where a ray goes through the skin as it is drawn, in or out, from the nearest to the furthest, in world
+		* space. The physics have no part in it: the skin is met where the pose puts it, a ragdoll's included
+		* @param p_origin
+		* @param p_direction Of any length
+		* @param p_distance How far the ray goes
+		*/
+		std::vector<Animation::SkinHit> CastRay(const OvMaths::FVector3& p_origin, const OvMaths::FVector3& p_direction, float p_distance);
+
+		/**
 		* Hands the skeleton over to physics from the current pose: every part becomes a capsule joined to the nearest
 		* part above it, and its bone follows the capsule while the others keep their pose relative to their parent.
 		* The animation stops driving the skeleton until StopRagdoll. Returns false when a bone is unknown or the
@@ -816,6 +826,12 @@ namespace OvCore::ECS::Components
 		std::vector<OvMaths::FMatrix4> m_globalPose;
 		std::vector<OvMaths::FMatrix4> m_boneMatrices;
 		std::vector<OvMaths::FMatrix4> m_boneMatricesTransposed;
+
+		// The skin as the last ray met it, and the skeleton it is of, by its count: the next ray meets it as it is while the
+		// pose stands. A model drawn without a pose has the skin of its own file
+		Animation::PosedSkin m_posedSkin;
+		std::optional<uint64_t> m_posedSkeleton;
+		bool m_posedAtRest = false;
 
 		// While set, the ragdoll's parts drive their nodes (m_ragdollPartByNode, -1 for the others) in place of the
 		// animation, each with the world scale its joint had when the ragdoll started

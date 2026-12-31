@@ -4,12 +4,44 @@
 * @licence: MIT
 */
 
+#include <algorithm>
 #include <span>
 #include <utility>
 
 #include "OvRendering/Resources/Loaders/ModelLoader.h"
 
 OvRendering::Resources::Parsers::AssimpParser OvRendering::Resources::Loaders::ModelLoader::__ASSIMP;
+
+namespace
+{
+	// What a mesh of a skinned model keeps in memory once its vertices are on the graphics card
+	OvRendering::Geometry::SkinGeometry KeepSkin(OvRendering::Resources::MeshData& p_mesh)
+	{
+		OvRendering::Geometry::SkinGeometry skin{ .indices = std::move(p_mesh.indices), .materialIndex = p_mesh.materialIndex };
+		skin.points.reserve(p_mesh.GetVertexCount());
+
+		const auto keep = [&skin](const OvRendering::Geometry::Vertex& p_vertex) -> OvRendering::Geometry::SkinPoint&
+		{
+			auto& point = skin.points.emplace_back();
+			std::ranges::copy(p_vertex.position, point.position);
+			return point;
+		};
+
+		for (const auto& vertex : p_mesh.vertices)
+		{
+			keep(vertex);
+		}
+
+		for (const auto& vertex : p_mesh.skinnedVertices)
+		{
+			auto& point = keep(vertex);
+			std::ranges::copy(vertex.boneIDs, point.boneIDs);
+			std::ranges::copy(vertex.boneWeights, point.boneWeights);
+		}
+
+		return skin;
+	}
+}
 
 OvRendering::Resources::Model* OvRendering::Resources::Loaders::ModelLoader::Create(
 	const std::string& p_filepath,
@@ -55,6 +87,12 @@ OvRendering::Resources::Model* OvRendering::Resources::Loaders::ModelLoader::Cre
 
 	result->m_materialNames = std::move(p_data.materialNames);
 	result->m_skeleton = std::move(p_data.skeleton);
+
+	if (result->IsSkinned())
+	{
+		std::ranges::transform(p_data.meshes, std::back_inserter(result->m_skin), KeepSkin);
+	}
+
 	result->m_animations = std::move(p_data.animations);
 	result->m_embeddedMaterials = std::move(p_data.embeddedMaterials);
 	result->m_embeddedTextures = std::move(p_data.embeddedTextures);
@@ -72,6 +110,7 @@ void OvRendering::Resources::Loaders::ModelLoader::Reload(Model& p_model, ModelD
 	p_model.m_embeddedMaterials = std::move(newModel->m_embeddedMaterials);
 	p_model.m_embeddedTextures = std::move(newModel->m_embeddedTextures);
 	p_model.m_skeleton = std::move(newModel->m_skeleton);
+	p_model.m_skin = std::move(newModel->m_skin);
 	p_model.m_animations = std::move(newModel->m_animations);
 	p_model.m_boundingSphere = newModel->m_boundingSphere;
 	newModel->m_meshes.clear();
@@ -115,6 +154,7 @@ void OvRendering::Resources::Loaders::ModelLoader::Replace(
 	p_model.m_embeddedMaterials.clear();
 	p_model.m_embeddedTextures.clear();
 	p_model.m_skeleton.reset();
+	p_model.m_skin.clear();
 	p_model.m_animations.clear();
 	p_model.ComputeBoundingSphere();
 }
