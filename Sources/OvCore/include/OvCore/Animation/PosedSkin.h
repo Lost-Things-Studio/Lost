@@ -37,7 +37,7 @@ namespace OvCore::Animation
 	{
 	public:
 		/**
-		* Puts the skin in a pose
+		* Puts the skin in a pose. Its points are worked out only where a ray comes near
 		* @param p_geometries The model's meshes, which have to outlive the pose
 		* @param p_bones The skinning matrix of each bone. A point that none of them carries stays where it is at rest
 		*/
@@ -61,17 +61,24 @@ namespace OvCore::Animation
 			const OvMaths::FVector3& p_origin,
 			const OvMaths::FVector3& p_direction,
 			float p_distance
-		) const;
+		);
 
 	private:
+		struct PosedPart
+		{
+			OvMaths::FVector3 lowest;	// The box that the pose has it in
+			OvMaths::FVector3 highest;
+			bool posed = false;			// Whether its points are where the pose puts them
+		};
+
 		struct PosedMesh
 		{
 			const OvRendering::Geometry::SkinGeometry* geometry = nullptr;
 			std::vector<OvMaths::FVector3> positions;
-			OvMaths::FVector3 lowest;
-			OvMaths::FVector3 highest;
+			std::vector<PosedPart> parts;
 		};
 
 		std::vector<PosedMesh> m_meshes;
+		std::vector<OvMaths::FMatrix4> m_bones;
 	};
 }

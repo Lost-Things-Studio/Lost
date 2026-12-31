@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 #include <OvCore/Animation/PosedSkin.h>
 #include <OvMaths/FVector4.h>
@@ -18,6 +19,7 @@ namespace
 	using OvMaths::FVector3;
 	using OvMaths::FVector4;
 	using OvRendering::Geometry::SkinGeometry;
+	using OvRendering::Geometry::SkinPart;
 	using OvRendering::Geometry::SkinPoint;
 
 	using Double3 = std::array<double, 3>;
@@ -28,6 +30,9 @@ namespace
 
 	// How near each other two hits are the same one, met on the edge of two triangles, as a share of the ray
 	constexpr double kSameShare = 1e-7;
+
+	// How much larger the box of a part is than its points need, as a share
+	constexpr float kBoxShare = 1e-5f;
 
 	Double3 Subtract(const Double3& p_left, const Double3& p_right)
 	{
@@ -119,6 +124,42 @@ namespace
 		return heaviest;
 	}
 
+	// The lowest and the highest corner of a box that holds a part in a pose. Each of its points is between where the bones that
+	// carry it have it, so within the box around all of their balls
+	std::pair<FVector3, FVector3> FindBox(const SkinPart& p_part, std::span<const FMatrix4> p_bones)
+	{
+		constexpr float kFarthest = std::numeric_limits<float>::max();
+		FVector3 lowest{ kFarthest, kFarthest, kFarthest };
+		FVector3 highest = lowest * -1.0f;
+
+		for (const auto& reach : p_part.reaches)
+		{
+			const FMatrix4 bone = reach.bone && *reach.bone < p_bones.size() ? p_bones[*reach.bone] : FMatrix4::Identity;
+
+			const auto place = [&](size_t p_row)
+			{
+				const float* row = bone.data + p_row * 4;
+				return row[0] * reach.center.x + row[1] * reach.center.y + row[2] * reach.center.z + row[3];
+			};
+
+			// How far a ball goes along an axis, once a bone has scaled it, and a little more for what is lost by rounding
+			const auto extend = [&](size_t p_row)
+			{
+				const float* row = bone.data + p_row * 4;
+				return reach.radius * std::hypot(row[0], row[1], row[2]) * (1.0f + kBoxShare) + std::abs(place(p_row)) * kBoxShare;
+			};
+
+			lowest = {
+				std::min(lowest.x, place(0) - extend(0)), std::min(lowest.y, place(1) - extend(1)), std::min(lowest.z, place(2) - extend(2))
+			};
+			highest = {
+				std::max(highest.x, place(0) + extend(0)), std::max(highest.y, place(1) + extend(1)), std::max(highest.z, place(2) + extend(2))
+			};
+		}
+
+		return { lowest, highest };
+	}
+
 	// Whether a segment comes in a box
 	bool MeetsBox(const Double3& p_origin, const Double3& p_way, const FVector3& p_lowest, const FVector3& p_highest)
 	{
@@ -149,6 +190,7 @@ namespace
 
 void OvCore::Animation::PosedSkin::Pose(std::span<const SkinGeometry> p_geometries, std::span<const FMatrix4> p_bones)
 {
+	m_bones.assign(p_bones.begin(), p_bones.end());
 	m_meshes.resize(p_geometries.size());
 
 	for (size_t i = 0; i < p_geometries.size(); ++i)
@@ -156,16 +198,12 @@ void OvCore::Animation::PosedSkin::Pose(std::span<const SkinGeometry> p_geometri
 		auto& mesh = m_meshes[i];
 		mesh.geometry = &p_geometries[i];
 		mesh.positions.resize(p_geometries[i].points.size());
-		mesh.lowest = FVector3{ std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max() };
-		mesh.highest = mesh.lowest * -1.0f;
-
-		for (size_t point = 0; point < mesh.positions.size(); ++point)
+		mesh.parts.resize(p_geometries[i].parts.size());
+		std::ranges::transform(p_geometries[i].parts, mesh.parts.begin(), [this](const SkinPart& p_part)
 		{
-			const FVector3 posed = PosePoint(p_geometries[i].points[point], p_bones);
-			mesh.positions[point] = posed;
-			mesh.lowest = { std::min(mesh.lowest.x, posed.x), std::min(mesh.lowest.y, posed.y), std::min(mesh.lowest.z, posed.z) };
-			mesh.highest = { std::max(mesh.highest.x, posed.x), std::max(mesh.highest.y, posed.y), std::max(mesh.highest.z, posed.z) };
-		}
+			const auto [lowest, highest] = FindBox(p_part, m_bones);
+			return PosedPart{ .lowest = lowest, .highest = highest };
+		});
 	}
 }
 
@@ -179,7 +217,7 @@ std::vector<OvCore::Animation::SkinHit> OvCore::Animation::PosedSkin::CastRay(
 	const FVector3& p_origin,
 	const FVector3& p_direction,
 	float p_distance
-) const
+)
 {
 	const float length = FVector3::Length(p_direction);
 
@@ -203,21 +241,15 @@ std::vector<OvCore::Animation::SkinHit> OvCore::Animation::PosedSkin::CastRay(
 
 	std::vector<Met> met;
 
-	for (const auto& mesh : m_meshes)
+	const auto castAt = [&](const PosedMesh& p_mesh, const std::vector<uint32_t>& p_indices)
 	{
-		if (!MeetsBox(origin, goes, mesh.lowest, mesh.highest))
-		{
-			continue;
-		}
+		const auto& points = p_mesh.geometry->points;
 
-		const auto& indices = mesh.geometry->indices;
-		const auto& points = mesh.geometry->points;
-
-		for (size_t i = 0; i + 2 < indices.size(); i += 3)
+		for (size_t i = 0; i + 2 < p_indices.size(); i += 3)
 		{
-			const Double3 first = ToDouble(mesh.positions[indices[i]]);
-			const Double3 one = Subtract(ToDouble(mesh.positions[indices[i + 1]]), first);
-			const Double3 other = Subtract(ToDouble(mesh.positions[indices[i + 2]]), first);
+			const Double3 first = ToDouble(p_mesh.positions[p_indices[i]]);
+			const Double3 one = Subtract(ToDouble(p_mesh.positions[p_indices[i + 1]]), first);
+			const Double3 other = Subtract(ToDouble(p_mesh.positions[p_indices[i + 2]]), first);
 			const Double3 normal = Cross(one, other);
 			const double facing = Dot(normal, goes);
 
@@ -249,10 +281,36 @@ std::vector<OvCore::Animation::SkinHit> OvCore::Animation::PosedSkin::CastRay(
 				.point = p_origin + way * static_cast<float>(share),
 				.normal = FVector3::Normalize(ToXYZ(out)),
 				.distance = p_distance * static_cast<float>(share),
-				.bone = FindBone({ &points[indices[i]], &points[indices[i + 1]], &points[indices[i + 2]] }, { 1.0 - second - third, second, third }),
-				.materialIndex = mesh.geometry->materialIndex,
+				.bone = FindBone({ &points[p_indices[i]], &points[p_indices[i + 1]], &points[p_indices[i + 2]] }, { 1.0 - second - third, second, third }),
+				.materialIndex = p_mesh.geometry->materialIndex,
 				.entering = facing < 0.0
 			} });
+		}
+	};
+
+	for (auto& mesh : m_meshes)
+	{
+		for (size_t i = 0; i < mesh.parts.size(); ++i)
+		{
+			const auto& part = mesh.geometry->parts[i];
+			auto& posed = mesh.parts[i];
+
+			if (!MeetsBox(origin, goes, posed.lowest, posed.highest))
+			{
+				continue;
+			}
+
+			if (!posed.posed)
+			{
+				for (const uint32_t point : part.points)
+				{
+					mesh.positions[point] = PosePoint(mesh.geometry->points[point], m_bones);
+				}
+
+				posed.posed = true;
+			}
+
+			castAt(mesh, part.indices);
 		}
 	}
 

@@ -51,10 +51,11 @@ end
 - **The bone** is the one that carries the skin the most at that point, by its weights.
 - **The pose** is that of the moment of the call, as for a read of a bone: a ragdoll's bodies, the constraints and what a
   script wrote are in it. A model that is not drawn is met as well.
-- **The cost**: the first ray after a pose puts each vertex in it, then every ray goes over the triangles. The engine's
-  mannequin, of 17,000 vertices and 14,000 triangles, takes 1.1 ms for the first and 0.2 ms for each of the others, on a
-  server's processor at 2.1 GHz. Rule out the models that a ray passes far from beforehand.
-- The triangles of a skinned model stay in memory for it, 44 bytes a vertex and 12 a triangle.
+- **The cost**: the skin is kept in parts, one for each bone, and a ray only looks at those whose box it goes through. The
+  first one to do so after a pose puts the part's vertices in it. The engine's mannequin, of 17,000 vertices and 14,000
+  triangles, takes 0.08 ms for the first ray, through its head, and 0.02 ms for each one of a grid over the whole of it, on a
+  server's processor at 2.1 GHz. A ray that goes by all of it takes some 2 microseconds.
+- The triangles of a skinned model stay in memory for it, about 50 bytes a vertex and 12 a triangle.
 
 ## Layers
 

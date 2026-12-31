@@ -16,9 +16,9 @@ OvRendering::Resources::Parsers::AssimpParser OvRendering::Resources::Loaders::M
 namespace
 {
 	// What a mesh of a skinned model keeps in memory once its vertices are on the graphics card
-	OvRendering::Geometry::SkinGeometry KeepSkin(OvRendering::Resources::MeshData& p_mesh)
+	OvRendering::Geometry::SkinGeometry KeepSkin(const OvRendering::Resources::MeshData& p_mesh)
 	{
-		OvRendering::Geometry::SkinGeometry skin{ .indices = std::move(p_mesh.indices), .materialIndex = p_mesh.materialIndex };
+		OvRendering::Geometry::SkinGeometry skin{ .materialIndex = p_mesh.materialIndex };
 		skin.points.reserve(p_mesh.GetVertexCount());
 
 		const auto keep = [&skin](const OvRendering::Geometry::Vertex& p_vertex) -> OvRendering::Geometry::SkinPoint&
@@ -39,6 +39,8 @@ namespace
 			std::ranges::copy(vertex.boneIDs, point.boneIDs);
 			std::ranges::copy(vertex.boneWeights, point.boneWeights);
 		}
+
+		skin.parts = OvRendering::Geometry::DivideSkin(skin.points, p_mesh.indices);
 
 		return skin;
 	}
