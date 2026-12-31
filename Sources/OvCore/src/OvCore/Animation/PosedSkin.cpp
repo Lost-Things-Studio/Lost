@@ -169,6 +169,11 @@ void OvCore::Animation::PosedSkin::Pose(std::span<const SkinGeometry> p_geometri
 	}
 }
 
+bool OvCore::Animation::PosedSkin::IsOf(std::span<const SkinGeometry> p_geometries) const
+{
+	return m_meshes.size() == p_geometries.size() && (m_meshes.empty() || m_meshes.front().geometry == p_geometries.data());
+}
+
 std::vector<OvCore::Animation::SkinHit> OvCore::Animation::PosedSkin::CastRay(
 	const FMatrix4& p_modelToWorld,
 	const FVector3& p_origin,

@@ -73,6 +73,11 @@ local function CastHead(oRenderer, vWay)
 	return tFound
 end
 
+-- How far a ray from ahead goes until the face, beside its middle, in metres
+local function CastFace(oRenderer)
+	return oRenderer:CastRay(Vector3.new(0.05, 1.6, FROM), Vector3.new(0, 0, -1), FAR)[1].Distance
+end
+
 local function ExpectSame(tFound, sWhat)
 	if not oCheck:Equal(#tFound, #t.tHead, sWhat .. ": how many times the head is met") then
 		return
@@ -164,7 +169,13 @@ local function Begin()
 
 	-- The head turns, then its body moves, turns and grows: the same place of it is met
 	local nHead = oRenderer:GetBoneIndex("head")
+	local nBefore = CastFace(oRenderer)
 	oRenderer:SetBoneLocalRotation(nHead, oRenderer:GetBoneLocalRotation(nHead) * Quaternion.new(Vector3.new(20, 35, 10)))
+	-- Nothing has asked where a bone is since the head turned: the ray has the skin follow by itself
+	local nAfter = CastFace(oRenderer)
+	oRenderer:GetBoneGlobalPosition(nHead)
+	oCheck:Expect(math.abs(nAfter - nBefore) > NEAR, "a ray just after the head turned meets it elsewhere")
+	oCheck:Near(nAfter, CastFace(oRenderer), "and where it is met once its bones are read", NEAR)
 	ExpectSame(CastHead(oRenderer, t.vWay), "a head that turned")
 	oTransform:SetLocalPosition(Vector3.new(-2, 0.5, 1))
 	oTransform:SetLocalRotation(Quaternion.new(Vector3.new(0, 70, 25)))

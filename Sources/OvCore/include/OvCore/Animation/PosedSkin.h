@@ -44,6 +44,12 @@ namespace OvCore::Animation
 		void Pose(std::span<const OvRendering::Geometry::SkinGeometry> p_geometries, std::span<const OvMaths::FMatrix4> p_bones);
 
 		/**
+		* Whether it is the skin of these meshes: a model that is loaded again in place has others
+		* @param p_geometries
+		*/
+		bool IsOf(std::span<const OvRendering::Geometry::SkinGeometry> p_geometries) const;
+
+		/**
 		* Every place where a ray goes through the skin, in or out, from the nearest to the furthest
 		* @param p_modelToWorld Where the model stands in the space of the ray
 		* @param p_origin

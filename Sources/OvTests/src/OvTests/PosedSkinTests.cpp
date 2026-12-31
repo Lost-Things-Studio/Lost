@@ -150,6 +150,18 @@ TEST_SUITE("Posed skin")
 		}
 	}
 
+	TEST_CASE("a skin knows the meshes it is of, for those of a model that is loaded again to be posed in their turn")
+	{
+		std::vector<SkinGeometry> box{ Box() }, again{ Box() };
+		PosedSkin skin;
+		CHECK_FALSE(skin.IsOf(box));
+
+		skin.Pose(box, {});
+		CHECK(skin.IsOf(box));
+		CHECK_FALSE(skin.IsOf(again));
+		CHECK_FALSE(skin.IsOf({}));
+	}
+
 	TEST_CASE("a ray that starts inside meets the way out, and one too short, or without a way, meets nothing")
 	{
 		std::vector<SkinGeometry> box{ Box() };

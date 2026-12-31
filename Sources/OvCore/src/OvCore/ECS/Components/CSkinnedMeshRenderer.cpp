@@ -957,11 +957,12 @@ std::vector<OvCore::Animation::SkinHit> OvCore::ECS::Components::CSkinnedMeshRen
 
 	ResolvePose();
 
+	const auto& skin = m_model->GetSkin();
 	const bool atRest = !HasSkinningData();
 
-	if (m_posedSkeleton != m_skeletonUpdateCount || m_posedAtRest != atRest)
+	if (m_posedSkeleton != m_skeletonUpdateCount || m_posedAtRest != atRest || !m_posedSkin.IsOf(skin))
 	{
-		m_posedSkin.Pose(m_model->GetSkin(), atRest ? std::span<const OvMaths::FMatrix4>{} : std::span<const OvMaths::FMatrix4>{ m_boneMatrices });
+		m_posedSkin.Pose(skin, atRest ? std::span<const OvMaths::FMatrix4>{} : std::span<const OvMaths::FMatrix4>{ m_boneMatrices });
 		m_posedSkeleton = m_skeletonUpdateCount;
 		m_posedAtRest = atRest;
 	}
