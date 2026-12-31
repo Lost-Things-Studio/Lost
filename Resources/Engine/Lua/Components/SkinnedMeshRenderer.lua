@@ -140,6 +140,15 @@ function SkinnedMeshRenderer:GetPoseEvaluationCount() end
 ---@return integer
 function SkinnedMeshRenderer:GetSkeletonUpdateCount() end
 
+--- Returns every place where a ray goes through the skin as it is drawn, in or out, from the nearest to the furthest. The
+--- physics have no part in it: the skin is met where the pose puts it, a ragdoll's included, to its last triangle.
+--- The first ray after a pose has to put the skin in it, the next ones do not
+---@param origin Vector3
+---@param direction Vector3 Of any length
+---@param distance number How far the ray goes
+---@return SkinHit[]
+function SkinnedMeshRenderer:CastRay(origin, direction, distance) end
+
 --- Sets the playback time of a layer in seconds
 ---@param timeSeconds number
 ---@param layer? integer

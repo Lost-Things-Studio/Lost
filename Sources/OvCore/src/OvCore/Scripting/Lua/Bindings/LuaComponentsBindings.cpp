@@ -1115,7 +1115,22 @@ void BindLuaComponents(sol::state& p_luaState)
 		},
 		"GetRagdollCenterOfMass", &CSkinnedMeshRenderer::GetRagdollCenterOfMass,
 		"GetRagdollPartVelocity", &CSkinnedMeshRenderer::GetRagdollPartVelocity,
-		"GetRagdollRootOffset", &CSkinnedMeshRenderer::GetRagdollRootOffset
+		"GetRagdollRootOffset", &CSkinnedMeshRenderer::GetRagdollRootOffset,
+		"CastRay", [](CSkinnedMeshRenderer& p_this, const FVector3& p_origin, const FVector3& p_direction, float p_distance)
+		{
+			return sol::as_table(p_this.CastRay(p_origin, p_direction, p_distance));
+		}
+	);
+
+	// The vectors are given as copies, as those of a PhysicsHit are
+	p_luaState.new_usertype<OvCore::Animation::SkinHit>("SkinHit",
+		sol::no_constructor,
+		"Point", sol::readonly_property([](const OvCore::Animation::SkinHit& p_hit) { return p_hit.point; }),
+		"Normal", sol::readonly_property([](const OvCore::Animation::SkinHit& p_hit) { return p_hit.normal; }),
+		"Distance", sol::readonly(&OvCore::Animation::SkinHit::distance),
+		"Bone", sol::readonly_property([](const OvCore::Animation::SkinHit& p_hit) { return p_hit.bone; }),
+		"Material", sol::readonly(&OvCore::Animation::SkinHit::materialIndex),
+		"Entering", sol::readonly(&OvCore::Animation::SkinHit::entering)
 	);
 
 	p_luaState.new_enum<OvPhysics::Entities::PhysicalObject::ECollisionDetectionMode>("CollisionDetectionMode", {
