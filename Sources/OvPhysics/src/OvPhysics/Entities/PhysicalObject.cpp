@@ -784,6 +784,12 @@ void OvPhysics::Entities::PhysicalObject::RecreateBody()
 			JPH::EActivation::DontActivate
 		);
 	}
+	else if (m_hasPhysicsPose)
+	{
+		// A script moved it since the last step: that step is not where the physics has it anymore, and the body made again
+		// after this one is not to go back there
+		ResetPhysicsPose(m_bodyPosition, m_bodyRotation);
+	}
 }
 
 void OvPhysics::Entities::PhysicalObject::Consider()

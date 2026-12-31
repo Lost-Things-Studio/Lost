@@ -218,6 +218,33 @@ TEST_SUITE("Physics interpolation")
 		CHECK(HeightOf(box) > 29.9f);
 	}
 
+	TEST_CASE("an interpolated body that is moved, then made again more than once, stays where it was put")
+	{
+		World world;
+		auto& box = world.AddBox({ 0.0f, 10.0f, 0.0f }, { 0.5f, 0.5f, 0.5f }, false);
+		box.SetInterpolated(true);
+
+		for (int frame = 0; frame < 30; ++frame)
+			world.Frame();
+
+		// Each of these makes the body again, as a script does with a body that it uses for something else
+		box.GetTransform().SetLocalPosition({ 20.0f, 30.0f, 5.0f });
+		box.SetSize({ 0.1f, 0.1f, 0.1f });
+		box.SetMass(2.0f);
+		box.SetLinearVelocity(FVector3::Zero);
+
+		for (int frame = 0; frame < 12; ++frame)
+		{
+			world.Frame();
+
+			const FVector3 position = box.GetTransform().GetWorldPosition();
+			CHECK(position.x == doctest::Approx(20.0f));
+			CHECK(position.y > 29.9f);
+			CHECK(position.y <= 30.0f);
+			CHECK(position.z == doctest::Approx(5.0f));
+		}
+	}
+
 	TEST_CASE("a character controller is interpolated on its position, and its rotation stays the script's")
 	{
 		World world;

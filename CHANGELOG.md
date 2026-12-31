@@ -47,6 +47,8 @@ how under "Changed" and "Removed".
   at its speed for up to a step, an elbow straightened past its range, or a hand thrown into the ground, for a frame. A
   part now stops at the end of its joint's range. Once the root is let go, the body is drawn between the last two steps,
   where the physics have stopped it. See [Docs/Physics.md](Docs/Physics.md).
+- **An interpolated body that a script moves stays there**: moved, then given its size and its mass, it went back to where
+  its last step had left it. A pool of bodies that are used again, each with another size, works with `SetInterpolated`.
 
 ## [0.1.0] - 2026-12-25
 
