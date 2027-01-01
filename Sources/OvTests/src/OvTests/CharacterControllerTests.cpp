@@ -579,6 +579,76 @@ TEST_SUITE("Character controller")
 		CHECK(PositionOf(thing).y > 0.0f);
 	}
 
+	TEST_CASE("what is too light to be an obstacle neither lifts it nor throws it, and is stopped by it")
+	{
+		for (const float factor : { 0.0f, 1.0f })
+		{
+			CAPTURE(factor);
+			World world;
+			world.AddFloor(-0.5f);
+			// One holds itself up in the air, the other one stands across a gap
+			world.AddBox({ -1.0f, -0.25f, 0.0f }, { 0.7f, 0.25f, 1.0f });
+			world.AddBox({ 1.0f, -0.25f, 0.0f }, { 0.7f, 0.25f, 1.0f });
+			auto& character = world.AddCharacter({ 0.0f, kStandingHeight + 0.01f, 0.0f });
+			character.SetGravityFactor(factor);
+			character.SetObstacleMass(1.0f);
+			world.Step(0.5f);
+			const FVector3 stood = PositionOf(character);
+
+			auto& thing = world.AddBox({ 0.05f, -0.3f, 0.0f }, { 0.04f, 0.05f, 0.015f }, FQuaternion::Identity, false);
+			thing.SetMass(0.09f);
+			thing.SetLinearVelocity({ 0.0f, 4.0f, 0.0f });
+			thing.SetAngularVelocity({ 25.0f, 0.0f, 0.0f });
+			bool isToldOfThing = false;
+			bool isThingTold = false;
+			float highest = -1.0f;
+			character.CollisionStayEvent += [&](PhysicalObject& p_other) { isToldOfThing |= &p_other == &thing; };
+			thing.CollisionStayEvent += [&](PhysicalObject& p_other) { isThingTold |= &p_other == &character; };
+
+			for (int step = 0; step < 90; ++step)
+			{
+				world.Step(kStep);
+				CHECK(FVector3::Distance(PositionOf(character), stood) < 0.001f);
+				highest = std::max(highest, PositionOf(thing).y);
+			}
+
+			// It would have gone half a metre up
+			CHECK(highest < 0.1f);
+			CHECK(PositionOf(thing).y > -0.5f);
+			CHECK(isToldOfThing);
+			CHECK(isThingTold);
+		}
+	}
+
+	TEST_CASE("it goes on through what is lighter than an obstacle, which it shoves ahead, and is stopped by what is not")
+	{
+		for (const float mass : { 4.9f, 5.0f })
+		{
+			CAPTURE(mass);
+			World world;
+			world.AddFloor();
+			auto& character = world.AddCharacter({ 0.0f, kStandingHeight, 0.0f });
+			auto& box = world.AddBox({ 1.5f, 0.5f, 0.0f }, { 0.5f, 0.5f, 0.5f }, FQuaternion::Identity, false);
+			box.SetMass(mass);
+			character.SetPushStrength(0.0f);
+			character.SetObstacleMass(5.0f);
+			world.Step(kStep);
+			character.SetLinearVelocity({ 2.0f, 0.0f, 0.0f });
+			world.Step(1.0f);
+
+			if (mass < 5.0f)
+			{
+				CHECK(PositionOf(character).x == doctest::Approx(2.0f).epsilon(0.01));
+				CHECK(PositionOf(box).x > 2.0f + kRadius + 0.4f);
+			}
+			else
+			{
+				CHECK(PositionOf(character).x == doctest::Approx(1.0f - kRadius).epsilon(0.05));
+				CHECK(PositionOf(box).x == doctest::Approx(1.5f).epsilon(0.01));
+			}
+		}
+	}
+
 	TEST_CASE("a dynamic body that it stands on takes it along, aside or up")
 	{
 		for (const FVector3& way : { FVector3{ 1.0f, 0.0f, 0.0f }, FVector3{ 0.0f, 1.0f, 0.0f } })
@@ -637,6 +707,12 @@ TEST_SUITE("Character controller")
 		CHECK(character.GetGroundSnapDistance() == doctest::Approx(0.3f));
 		character.SetPushStrength(-3.0f);
 		CHECK(character.GetPushStrength() == 0.0f);
+		CHECK(character.GetObstacleMass() == 0.0f);
+		character.SetObstacleMass(2.0f);
+		character.SetObstacleMass(std::nanf(""));
+		CHECK(character.GetObstacleMass() == 2.0f);
+		character.SetObstacleMass(-3.0f);
+		CHECK(character.GetObstacleMass() == 0.0f);
 		character.SetGravityFactor(0.5f);
 		CHECK(character.GetGravityFactor() == 0.5f);
 

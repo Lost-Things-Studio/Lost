@@ -47,6 +47,7 @@ function CharacterCheck:OnFixedUpdate(nDelta)
 		oCheck:Near(oController:GetGroundSnapDistance(), 0.2, "ground snap distance")
 		oCheck:Near(oController:GetGravityFactor(), 1, "gravity factor, absent from the file")
 		oCheck:Near(oController:GetPushStrength(), 150, "push strength")
+		oCheck:Near(oController:GetObstacleMass(), 2.5, "obstacle mass")
 		oCheck:Near(oController:GetMass(), 80, "mass")
 		oCheck:Equal(oController:GetCollisionLayer(), Physics.GetLayerIndex("Player"), "layer")
 	elseif nStep == 30 then

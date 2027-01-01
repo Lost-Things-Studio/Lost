@@ -82,6 +82,11 @@ how under "Changed" and "Removed".
 - **`warn` writes to the log**: once a script has turned it on with `warn("@on")`, what scripts say with it is logged as a
   warning. It went to the console of the process, which a game or the editor does not show. See
   [Docs/Scripting.md](Docs/Scripting.md).
+- **Light bodies that are no obstacle to a character**: `CharacterController:SetObstacleMass(mass)` (`obstacle_mass` in a file,
+  "Obstacle Mass" in the inspector) tells from which mass a dynamic body stops a character, bears it and takes it along. A can
+  that spun under a foot threw a person at 18 m/s. The character's body shoves a lighter one out of its way, and both are told
+  that they touch. It is 0 by default: every body is an obstacle, as before. The Lua API is now 1.55. See
+  [Docs/Physics.md](Docs/Physics.md#character-controllers).
 
 ### Fixed
 

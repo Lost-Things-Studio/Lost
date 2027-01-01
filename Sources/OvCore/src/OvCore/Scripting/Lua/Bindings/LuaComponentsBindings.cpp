@@ -1269,6 +1269,8 @@ void BindLuaComponents(sol::state& p_luaState)
 		"SetGravityFactor", &CCharacterController::SetGravityFactor,
 		"GetPushStrength", &CCharacterController::GetPushStrength,
 		"SetPushStrength", &CCharacterController::SetPushStrength,
+		"GetObstacleMass", &CCharacterController::GetObstacleMass,
+		"SetObstacleMass", &CCharacterController::SetObstacleMass,
 		"GetRealVelocity", &CCharacterController::GetRealVelocity,
 		"GetGroundState", &CCharacterController::GetGroundState,
 		"IsGrounded", &CCharacterController::IsGrounded,
