@@ -1364,8 +1364,13 @@ namespace
 		/**
 		* @param p_range (what changes the joint's range, if anything)
 		* @param p_settings
+		* @param p_linearVelocity
 		*/
-		explicit Puppet(const std::function<void(OvPhysics::Settings::RagdollPartSettings&)>& p_range = nullptr, const PhysicsSettings& p_settings = MakeSettings()) : World(p_settings)
+		explicit Puppet(
+			const std::function<void(OvPhysics::Settings::RagdollPartSettings&)>& p_range = nullptr,
+			const PhysicsSettings& p_settings = MakeSettings(),
+			const FVector3& p_linearVelocity = FVector3::Zero
+		) : World(p_settings)
 		{
 			OvPhysics::Settings::RagdollPartSettings root;
 			root.position = { 0.0f, 10.0f, 0.0f };
@@ -1385,7 +1390,7 @@ namespace
 				p_range(upper);
 			}
 
-			ragdoll = engine.CreateRagdoll({ root, upper }, FVector3::Zero);
+			ragdoll = engine.CreateRagdoll({ root, upper }, p_linearVelocity);
 		}
 
 		~Puppet()
@@ -1623,6 +1628,39 @@ TEST_SUITE("Driven ragdolls")
 		// The upper part stands on the root as it was made, an inverted pendulum held up by its motors
 		CHECK(puppet.JointError(FQuaternion::Identity) < 3.0f);
 		CHECK(puppet.ragdoll->GetPartPosition(1).y == doctest::Approx(10.4f).epsilon(0.002));
+	}
+
+	TEST_CASE("a driven ragdoll that starts on the move goes on at its speed from its first target")
+	{
+		constexpr float kStep = 1.0f / 60.0f;
+		const FVector3 velocity = { 5.0f, 0.0f, 0.0f };
+
+		// How far it is from where its target goes, at most, in the two steps of its first frame at 30 frames a second
+		const auto GetFurthest = [&](const FVector3& p_targetVelocity)
+		{
+			Puppet puppet(nullptr, MakeSettings(), velocity);
+			REQUIRE(puppet.ragdoll);
+			puppet.ragdoll->SetDriven(true, p_targetVelocity);
+			puppet.ragdoll->SetRootTarget({ 0.0f, 10.0f, 0.0f }, FQuaternion::Identity);
+
+			float furthest = 0.0f;
+			for (int step = 1; step <= 2; ++step)
+			{
+				puppet.Step(kStep);
+				furthest = std::max(furthest, std::abs(puppet.ragdoll->GetPartPosition(0).x - velocity.x * kStep * static_cast<float>(step)));
+			}
+
+			return furthest;
+		};
+
+		const float told = GetFurthest(velocity);
+		const float still = GetFurthest(FVector3::Zero);
+		CAPTURE(told);
+		CAPTURE(still);
+
+		// Held to a target that does not move, it is braked at once
+		CHECK(told < 0.005f);
+		CHECK(still > 0.1f);
 	}
 
 	TEST_CASE("a joint turns its part to its target, the closer the stronger, and a limp one falls over")

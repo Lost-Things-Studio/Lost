@@ -1053,7 +1053,7 @@ void OvPhysics::Entities::Ragdoll::SetIterations(uint32_t p_velocity, uint32_t p
 	m_implementation->ApplyIterations();
 }
 
-void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
+void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven, const OvMaths::FVector3& p_linearVelocity)
 {
 	auto& implementation = *m_implementation;
 
@@ -1064,9 +1064,9 @@ void OvPhysics::Entities::Ragdoll::SetDriven(bool p_driven)
 
 	implementation.driven = p_driven;
 
-	// The first targets after this hold still: no velocity is made up from targets set long ago
+	// The first targets after this go at the velocity given: none is made up from targets set long ago
 	implementation.hasRootTarget = false;
-	implementation.rootLinearVelocity = JPH::Vec3::sZero();
+	implementation.rootLinearVelocity = Conversion::ToJoltVector3(p_linearVelocity);
 	implementation.rootAngularVelocity = JPH::Vec3::sZero();
 	implementation.sinceRootTarget = 0.0f;
 	implementation.lastStep = 0.0f;
@@ -1242,7 +1242,8 @@ void OvPhysics::Entities::Ragdoll::SetRootTarget(const OvMaths::FVector3& p_posi
 
 	rotation = rotation.Normalized();
 
-	// The target's velocity is measured over the simulation time between two targets: none passed, it keeps the last
+	// The target's velocity is measured over the simulation time between two targets: none passed, or for a first one, it
+	// keeps the one it has
 	const float ahead = ClampAhead(p_ahead);
 	const float between = implementation.sinceRootTarget + ahead;
 
@@ -1257,11 +1258,6 @@ void OvPhysics::Entities::Ragdoll::SetRootTarget(const OvMaths::FVector3& p_posi
 			implementation.rootLinearVelocity = JPH::Vec3::sZero();
 			implementation.rootAngularVelocity = JPH::Vec3::sZero();
 		}
-	}
-	else if (!implementation.hasRootTarget)
-	{
-		implementation.rootLinearVelocity = JPH::Vec3::sZero();
-		implementation.rootAngularVelocity = JPH::Vec3::sZero();
 	}
 
 	implementation.rootPosition = position;
