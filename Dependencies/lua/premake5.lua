@@ -3,6 +3,12 @@ project "lua"
 	language "C"
 	cdialect "C17"
 	files { "**.h", "**.c", "**.lua" }
+
+	-- All of Lua is compiled as one unit: see lua_unit.c
+	filter { "files:src/**.c" }
+		flags { "ExcludeFromBuild" }
+	filter {}
+
 	includedirs { "include" }
 	targetdir (outputdir .. "%{cfg.buildcfg}/%{prj.name}")
 	objdir (objoutdir .. "%{cfg.buildcfg}/%{prj.name}")
