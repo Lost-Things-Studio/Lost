@@ -57,7 +57,7 @@ namespace OvPhysics::Tools
 		double softness = 0.0;
 
 		// A row before this one, for a friction: this one then has the body go at just its goal, either way, and pushes no more
-		// than a share of what that one does
+		// than a share of what that one does, 0 at the least
 		int32_t pressedBy = kNone;
 		double share = 0.0;
 	};

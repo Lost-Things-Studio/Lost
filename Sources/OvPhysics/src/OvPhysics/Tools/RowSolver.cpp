@@ -47,6 +47,8 @@ bool OvPhysics::Tools::RowSolver::Add(const VelocityRow& p_row)
 	const auto& turn = p_row.turn;
 
 	row.asked = p_row;
+	// A friction holds nothing at the least
+	row.asked.share = std::max(p_row.share, 0.0);
 	row.turns = {
 		m_body.xx * turn[0] + m_body.xy * turn[1] + m_body.xz * turn[2],
 		m_body.xy * turn[0] + m_body.yy * turn[1] + m_body.yz * turn[2],
