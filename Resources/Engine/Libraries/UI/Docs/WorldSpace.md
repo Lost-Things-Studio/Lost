@@ -88,6 +88,9 @@ model given to a panel in it. A class deriving from `DModelPanel` can override `
 check `IsPlacementStale()` before preparing its placement, and the base method returns the canvas rect
 it placed the model on, or nil when it had nothing to do, so the class doesn't compute it again.
 
+The controller only comes to the panels that have a `PlaceInWorld` or an `UpdateWorld`, and to their
+parents: a class has it from its registration, it is not seen when it is given to a panel already made.
+
 | Method | Description |
 |---|---|
 | `SetModel(actor)` | Carries the actor, destroying the previous model |
