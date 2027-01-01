@@ -370,6 +370,10 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   later, between the last two steps, where the ground and what it falls on have stopped it. It goes from one to the other
   over a fifth of a second. While it drives a ragdoll, the pose is worked out at every frame, whatever the renderer's
   pose evaluation rate: a frame left out would send the last pose again, as if the animation had stopped.
+- **A pose that is not set in every frame**: a script that sets the pose of a far character at every other frame, to take
+  less time, calls `KeepRagdollTargets()` in the others. The targets go on as they were going until the next pose, in place
+  of stopping there, and the parts move as evenly as they would with a pose in each frame. It is for the frame that it is
+  called in alone: a body whose pose stays as it is stops there. It returns false without a driven ragdoll.
 - **The joint limits** stand around the pose the ragdoll starts in or each part's `Rest`, as for a passive one. A motion
   that would take a joint past its limit cannot be followed: limits for a driven ragdoll allow both ends of the motions
   it plays, from wherever it starts (a walk twists the chest over the pelvis both ways).
@@ -383,4 +387,4 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
 - `StopRagdoll` gives the skeleton back to the animation at once.
 - In C++, `OvPhysics::Entities::Ragdoll::SetDriven`, `SetPartStrength`, `SetRootStrength`, `SetJointLoad`,
   `SetPartLayer`, `SetPartRange`, `SetPartLoads`, `SetIterations`, `SetPartTarget`, `SetRootTarget`, `GetRootOffset` and
-  `GetDrawnTime`, and `PhysicsEngine::GetTimeSinceStep`.
+  `GetDrawnTime`, `CSkinnedMeshRenderer::KeepRagdollTargets` and `PhysicsEngine::GetTimeSinceStep`.

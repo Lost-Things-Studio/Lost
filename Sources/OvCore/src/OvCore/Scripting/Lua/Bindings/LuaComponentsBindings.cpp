@@ -993,6 +993,7 @@ void BindLuaComponents(sol::state& p_luaState)
 		"IsRagdoll", &CSkinnedMeshRenderer::IsRagdoll,
 		"AddRagdollImpulse", &CSkinnedMeshRenderer::AddRagdollImpulse,
 		"IsRagdollDriven", &CSkinnedMeshRenderer::IsRagdollDriven,
+		"KeepRagdollTargets", &CSkinnedMeshRenderer::KeepRagdollTargets,
 		// Lua would take a string of digits for a number: a strength is refused unless it is one
 		"SetRagdollStrength", [](CSkinnedMeshRenderer& p_this, sol::object p_strength, sol::object p_boneName)
 		{

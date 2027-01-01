@@ -872,10 +872,12 @@ void OvCore::ECS::Components::CSkinnedMeshRenderer::UpdatePose()
 	ResolvePoseForDrawing();
 
 	// Once a frame, the clips, the scripts and the constraints done: the parts are sent where they now ask
-	if (m_ragdoll && m_ragdoll->IsDriven())
+	if (m_ragdoll && m_ragdoll->IsDriven() && !m_ragdollTargetsKept)
 	{
 		DriveRagdoll();
 	}
+
+	m_ragdollTargetsKept = false;
 }
 
 const OvRendering::Animation::Skeleton* OvCore::ECS::Components::CSkinnedMeshRenderer::GetSkeleton() const
@@ -1409,6 +1411,12 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::AddRagdollImpulse(const std:
 
 	m_ragdoll->AddImpulse(static_cast<size_t>(part), p_impulse);
 	return true;
+}
+
+bool OvCore::ECS::Components::CSkinnedMeshRenderer::KeepRagdollTargets()
+{
+	m_ragdollTargetsKept = IsRagdollDriven();
+	return m_ragdollTargetsKept;
 }
 
 bool OvCore::ECS::Components::CSkinnedMeshRenderer::IsRagdollDriven() const
