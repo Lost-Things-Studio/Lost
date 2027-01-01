@@ -79,3 +79,9 @@ function Physics.DoLayersCollide(layer1, layer2) end
 ---@param layer2 integer
 ---@param collide boolean
 function Physics.SetLayersCollide(layer1, layer2, collide) end
+
+--- Returns how long the physics took in this frame, in seconds of a real clock, whatever the time scale: the steps of the
+--- frame, the character controllers, and what the scripts did as bodies touched. A frame without a step takes next to
+--- nothing. The queries of the scripts are not in it. To measure a game with, not to make one
+---@return number
+function Physics.GetUpdateTime() end

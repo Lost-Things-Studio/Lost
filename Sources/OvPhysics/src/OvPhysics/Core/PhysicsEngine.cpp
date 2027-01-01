@@ -5,6 +5,7 @@
 */
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <mutex>
@@ -455,6 +456,15 @@ void OvPhysics::Core::PhysicsEngine::PostUpdate()
 
 float OvPhysics::Core::PhysicsEngine::Update(float p_deltaTime)
 {
+	const auto start = std::chrono::steady_clock::now();
+	const float simulatedTime = Simulate(p_deltaTime);
+	m_updateDuration = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+
+	return simulatedTime;
+}
+
+float OvPhysics::Core::PhysicsEngine::Simulate(float p_deltaTime)
+{
 	PreUpdate();
 
 	m_accumulatedTime += p_deltaTime;
@@ -506,6 +516,11 @@ void OvPhysics::Core::PhysicsEngine::Interpolate()
 float OvPhysics::Core::PhysicsEngine::GetTimeSinceStep() const
 {
 	return std::clamp(m_accumulatedTime, 0.0f, kFixedTimeStep);
+}
+
+double OvPhysics::Core::PhysicsEngine::GetUpdateDuration() const
+{
+	return m_updateDuration;
 }
 
 std::optional<RaycastHit> OvPhysics::Core::PhysicsEngine::Raycast(OvMaths::FVector3 p_origin, OvMaths::FVector3 p_direction, float p_distance)

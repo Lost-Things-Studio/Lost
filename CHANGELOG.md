@@ -40,6 +40,9 @@ how under "Changed" and "Removed".
   that is seen, bent as it is, and not a capsule around it. In C++, `OvCore::Animation::PosedSkin`, and
   `Model::GetSkin`, the triangles that a skinned model keeps in memory for it. The Lua API is now 1.48. See
   [Docs/Animation.md](Docs/Animation.md#rays-through-the-skin).
+- **How long the physics take**: `Physics.GetUpdateTime()` tells a script how long they took in the frame, steps, characters
+  and contacts together, for a bench or a check. In C++, `PhysicsEngine::GetUpdateDuration`. The Lua API is now 1.49. See
+  [Docs/Physics.md](Docs/Physics.md#how-much-a-step-holds).
 
 ### Changed
 
