@@ -110,7 +110,14 @@ namespace
 		std::string Run(const std::string& p_script)
 		{
 			const auto result = lua.safe_script(p_script, sol::script_pass_on_error);
-			return result.valid() ? std::string{} : sol::error(result).what();
+
+			if (result.valid())
+			{
+				return {};
+			}
+
+			const sol::error error = result;
+			return error.what();
 		}
 	};
 }
