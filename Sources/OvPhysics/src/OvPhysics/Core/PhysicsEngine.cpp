@@ -125,6 +125,16 @@ namespace
 	}
 
 	/**
+	* Two physical objects told to go through each other
+	*/
+	bool AreIgnored(const JPH::Body& p_body1, const JPH::Body& p_body2)
+	{
+		return !IsRagdollBody(p_body1) && !IsRagdollBody(p_body2) &&
+			reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_body1.GetUserData())->IsIgnoring(
+				*reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_body2.GetUserData()));
+	}
+
+	/**
 	* A query only reports physical objects, never debris, and triggers only when asked
 	*/
 	class QueryBodyFilter final : public JPH::BodyFilter
@@ -277,6 +287,11 @@ public:
 	*/
 	JPH::ValidateResult OnContactValidate(const JPH::Body& p_body1, const JPH::Body& p_body2, JPH::RVec3Arg, const JPH::CollideShapeResult&) override
 	{
+		if (AreIgnored(p_body1, p_body2))
+		{
+			return JPH::ValidateResult::RejectAllContactsForThisBodyPair;
+		}
+
 		// A piece of debris rests on static and kinematic bodies only: never on a dynamic one (another piece of debris,
 		// a ragdoll among them), nor on a character
 		const bool isDebris1 = IsDebrisBody(p_body1);

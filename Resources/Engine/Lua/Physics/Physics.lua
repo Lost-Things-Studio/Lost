@@ -80,6 +80,21 @@ function Physics.DoLayersCollide(layer1, layer2) end
 ---@param collide boolean
 function Physics.SetLayersCollide(layer1, layer2, collide) end
 
+--- Returns true if the two objects collide where they meet: their layers do, and they were not told to go through each
+--- other. A trigger and debris have rules of their own, which are not counted
+---@param object1 PhysicalObject
+---@param object2 PhysicalObject
+---@return boolean
+function Physics.DoObjectsCollide(object1, object2) end
+
+--- Makes two objects go through each other, or collide again as their layers have them do, from the next physics step: a
+--- thing and the one that carries it, an arrow and the archer. No event tells that they meet meanwhile, and the queries see
+--- both still. It lasts until one of them is destroyed, and is not saved with the scene
+---@param object1 PhysicalObject
+---@param object2 PhysicalObject
+---@param collide boolean
+function Physics.SetObjectsCollide(object1, object2, collide) end
+
 --- Returns how long the physics took in this frame, in seconds of a real clock, whatever the time scale: the steps of the
 --- frame, the character controllers, and what the scripts did as bodies touched. A frame without a step takes next to
 --- nothing. The queries of the scripts are not in it. To measure a game with, not to make one

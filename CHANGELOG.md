@@ -43,6 +43,10 @@ how under "Changed" and "Removed".
 - **How long the physics take**: `Physics.GetUpdateTime()` tells a script how long they took in the frame, steps, characters
   and contacts together, for a bench or a check. In C++, `PhysicsEngine::GetUpdateDuration`. The Lua API is now 1.49. See
   [Docs/Physics.md](Docs/Physics.md#how-much-a-step-holds).
+- **Two objects that go through each other**: `Physics.SetObjectsCollide(object1, object2, false)` lets a thing through the one
+  who carries it, and nobody else, where a layer could only leave out everyone. `Physics.DoObjectsCollide` tells whether two
+  objects collide. In C++, `PhysicalObject::SetIgnored`. The Lua API is now 1.50. See
+  [Docs/Physics.md](Docs/Physics.md#collision-layers).
 
 ### Changed
 

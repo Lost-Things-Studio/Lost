@@ -55,6 +55,10 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
 - From Lua: `Physics.GetLayerIndex(name)` (`nil` when no layer has that name), `Physics.GetLayerName(layer)`,
   `Physics.DoLayersCollide(a, b)` and `Physics.SetLayersCollide(a, b, collide)`, which applies from the next physics
   step and wakes the bodies of both layers. Stopping play in the editor puts back the project's settings.
+- **Two objects alone** go through each other once `Physics.SetObjectsCollide(object1, object2, false)` told them to,
+  whatever their layers: a crate and the one who carries it, which still meets everyone else. A character controller is one
+  of them as any other. It applies from the next physics step, lasts until one of the two is destroyed, and no scene keeps
+  it. In C++, `PhysicalObject::SetIgnored`.
 - `Physics.Raycast` sees every layer. A trigger only reports the objects of the layers it collides with.
 - Heights given by `SetHeights` and a mesh collider's triangles come from scripts and are not saved with the scene or
   the prefab: the script that sets them sets them again when the scene loads.

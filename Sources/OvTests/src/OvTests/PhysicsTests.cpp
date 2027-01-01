@@ -173,6 +173,113 @@ TEST_SUITE("Physics layers")
 		CHECK(crate.GetTransform().GetWorldPosition().y == doctest::Approx(0.75f).epsilon(0.05));
 	}
 
+	TEST_CASE("two bodies told to ignore each other go through, and meet everything else")
+	{
+		World world;
+		auto& floor = world.AddBox({ 0.0f, 0.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		auto& shelf = world.AddBox({ 0.0f, 2.0f, 0.0f }, { 1.0f, 0.1f, 1.0f }, 3);
+		auto& first = world.AddBox({ -0.5f, 3.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 1, false);
+		auto& second = world.AddBox({ 0.5f, 3.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 1, false);
+
+		int starts = 0;
+		shelf.CollisionStartEvent += [&starts](PhysicalObject&) { ++starts; };
+
+		first.SetIgnored(shelf, true);
+		CHECK(first.IsIgnoring(shelf));
+		CHECK(shelf.IsIgnoring(first));
+		CHECK_FALSE(first.IsIgnoring(floor));
+		CHECK_FALSE(second.IsIgnoring(shelf));
+
+		world.Step(2.0f);
+		CHECK(first.GetTransform().GetWorldPosition().y == doctest::Approx(0.75f).epsilon(0.05));
+		CHECK(second.GetTransform().GetWorldPosition().y == doctest::Approx(2.35f).epsilon(0.05));
+		CHECK(starts == 1);
+
+		// A query meets what another body goes through
+		CHECK(Holds(world.engine.OverlapSphere({ 0.0f, 2.0f, 0.0f }, 0.1f), { &shelf }));
+	}
+
+	TEST_CASE("a pair at rest is told to ignore each other, then to collide again")
+	{
+		World world;
+		world.AddBox({ 0.0f, -2.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		auto& shelf = world.AddBox({ 0.0f, 0.0f, 0.0f }, { 2.0f, 0.5f, 2.0f }, 3);
+		auto& crate = world.AddBox({ 0.0f, 0.75f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 1, false);
+
+		int stops = 0;
+		crate.CollisionStopEvent += [&stops](PhysicalObject&) { ++stops; };
+
+		world.Step(3.0f);
+		REQUIRE(crate.IsSleeping());
+
+		// By either of them, whatever the one that was told first
+		shelf.SetIgnored(crate, true);
+		world.Step(0.1f);
+		CHECK(crate.GetTransform().GetWorldPosition().y < 0.74f);
+		CHECK(stops == 1);
+
+		// It is in the shelf by now, which pushes it out
+		crate.SetIgnored(shelf, false);
+		CHECK_FALSE(crate.IsIgnoring(shelf));
+		CHECK_FALSE(shelf.IsIgnoring(crate));
+		world.Step(2.0f);
+		CHECK(crate.GetTransform().GetWorldPosition().y == doctest::Approx(0.75f).epsilon(0.05));
+	}
+
+	TEST_CASE("bodies that do not move from each other see the change at once")
+	{
+		World world;
+		auto& shelf = world.AddBox({ 0.0f, 0.0f, 0.0f }, { 2.0f, 0.5f, 2.0f }, 3);
+		auto& crate = world.AddBox({ 0.0f, 0.6f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 1, false);
+		crate.SetLinearFactor(FVector3::Zero);
+		crate.SetAngularFactor(FVector3::Up);
+
+		int starts = 0;
+		int stops = 0;
+		crate.CollisionStartEvent += [&starts](PhysicalObject&) { ++starts; };
+		crate.CollisionStopEvent += [&stops](PhysicalObject&) { ++stops; };
+
+		crate.SetIgnored(shelf, true);
+		world.Step(0.1f);
+		CHECK(starts == 0);
+
+		crate.SetIgnored(shelf, false);
+		world.Step(0.1f);
+		CHECK(starts == 1);
+
+		crate.SetIgnored(shelf, true);
+		world.Step(0.1f);
+		CHECK(stops == 1);
+	}
+
+	TEST_CASE("what a body ignores lasts while it changes, and goes with either of the two")
+	{
+		World world;
+		auto& floor = world.AddBox({ 0.0f, 0.0f, 0.0f }, { 5.0f, 0.5f, 5.0f }, 3);
+		auto& crate = world.AddBox({ 0.0f, 3.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 1, false);
+		world.AddBox({ 3.0f, 3.0f, 0.0f }, { 0.25f, 0.25f, 0.25f }, 1, false);
+
+		crate.SetIgnored(crate, true);
+		CHECK_FALSE(crate.IsIgnoring(crate));
+
+		// Each of these makes the body again
+		crate.SetIgnored(floor, true);
+		crate.SetSize({ 0.3f, 0.3f, 0.3f });
+		crate.SetMass(5.0f);
+		floor.SetLayer(2);
+		world.Step(2.0f);
+		CHECK(crate.GetTransform().GetWorldPosition().y < -1.0f);
+
+		const PhysicalObject* const gone = world.bodies.back().get();
+		crate.SetIgnored(*world.bodies.back(), true);
+		CHECK(crate.IsIgnoring(*gone));
+		world.bodies.pop_back();
+		CHECK_FALSE(crate.IsIgnoring(*gone));
+		CHECK(crate.IsIgnoring(floor));
+		crate.SetIgnored(floor, false);
+		CHECK_FALSE(crate.IsIgnoring(floor));
+	}
+
 	TEST_CASE("bodies at rest wake up when what they collide with changes")
 	{
 		// A body at rest sleeps: a change of layers must wake it, or it would stay up on what it now goes through

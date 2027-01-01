@@ -189,6 +189,11 @@ OvPhysics::Entities::PhysicalObject::PhysicalObject(OvMaths::FTransform& p_trans
 
 OvPhysics::Entities::PhysicalObject::~PhysicalObject()
 {
+	for (PhysicalObject* other : m_ignored)
+	{
+		std::erase(other->m_ignored, this);
+	}
+
 	DestroyBody();
 	PhysicalObject::DestroyedEvent.Invoke(*this);
 
@@ -620,6 +625,40 @@ void OvPhysics::Entities::PhysicalObject::SetLayer(uint16_t p_layer)
 uint16_t OvPhysics::Entities::PhysicalObject::GetLayer() const
 {
 	return m_layer;
+}
+
+void OvPhysics::Entities::PhysicalObject::SetIgnored(PhysicalObject& p_other, bool p_ignored)
+{
+	if (&p_other == this || IsIgnoring(p_other) == p_ignored)
+	{
+		return;
+	}
+
+	if (p_ignored)
+	{
+		m_ignored.push_back(&p_other);
+		p_other.m_ignored.push_back(this);
+	}
+	else
+	{
+		std::erase(m_ignored, &p_other);
+		std::erase(p_other.m_ignored, this);
+	}
+
+	// Two bodies that do not move from each other keep the contacts they had, or had not, and two at rest sleep on
+	for (PhysicalObject* object : { this, &p_other })
+	{
+		if (object->m_body)
+		{
+			object->m_bodyInterface->InvalidateContactCache(object->m_body->GetID());
+			object->WakeNeighbours();
+		}
+	}
+}
+
+bool OvPhysics::Entities::PhysicalObject::IsIgnoring(const PhysicalObject& p_other) const
+{
+	return std::find(m_ignored.begin(), m_ignored.end(), &p_other) != m_ignored.end();
 }
 
 void OvPhysics::Entities::PhysicalObject::WakeUp()

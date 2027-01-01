@@ -586,6 +586,25 @@ namespace
 
 namespace
 {
+	/**
+	* Returns the physical object a script hands to a function, and raises when it is none: sol reads the handle of a
+	* component without looking at what it holds
+	* @param p_function
+	* @param p_value
+	*/
+	OvCore::ECS::Components::CPhysicalObject& ReadPhysicalObject(std::string_view p_function, const sol::stack_object& p_value)
+	{
+		const auto* handle = OvCore::Scripting::GetComponentHandle(p_value.lua_state(), p_value.stack_index());
+		auto* object = handle ? dynamic_cast<OvCore::ECS::Components::CPhysicalObject*>(&handle->Resolve()) : nullptr;
+
+		if (!object)
+		{
+			throw std::runtime_error(std::format("{}: a physical object or a character controller is expected", p_function));
+		}
+
+		return *object;
+	}
+
 	// The type of the uniform a material's property stands for, as its shader declares it, or nothing without a shader
 	std::optional<baregl::types::EUniformType> UniformTypeOf(OvCore::Resources::Material& p_material, const std::string& p_name)
 	{
@@ -1347,6 +1366,21 @@ void BindLuaGlobal(sol::state& p_luaState)
 			}
 
 			OVSERVICE(OvPhysics::Core::PhysicsEngine).SetLayersCollide(static_cast<uint16_t>(p_layer1), static_cast<uint16_t>(p_layer2), p_collide);
+		},
+		"DoObjectsCollide", [](const sol::stack_object& p_object1, const sol::stack_object& p_object2)
+		{
+			const auto& object1 = ReadPhysicalObject("Physics.DoObjectsCollide", p_object1);
+			const auto& object2 = ReadPhysicalObject("Physics.DoObjectsCollide", p_object2);
+
+			return &object1 != &object2 && !object1.IsIgnoring(object2) &&
+				OVSERVICE(OvPhysics::Core::PhysicsEngine).DoLayersCollide(object1.GetCollisionLayer(), object2.GetCollisionLayer());
+		},
+		"SetObjectsCollide", [](const sol::stack_object& p_object1, const sol::stack_object& p_object2, bool p_collide)
+		{
+			auto& object1 = ReadPhysicalObject("Physics.SetObjectsCollide", p_object1);
+			auto& object2 = ReadPhysicalObject("Physics.SetObjectsCollide", p_object2);
+
+			object1.SetIgnored(object2, !p_collide);
 		},
 		"GetLayerMask", [isLayer, asInteger](sol::variadic_args p_layers)
 		{

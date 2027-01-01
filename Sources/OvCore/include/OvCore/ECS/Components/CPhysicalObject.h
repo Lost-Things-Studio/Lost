@@ -153,6 +153,20 @@ namespace OvCore::ECS::Components
 		void WakeUp();
 
 		/**
+		* Has the physical object and another go through each other, or collide again as their layers have them do, from the
+		* next simulation step. It lasts as long as the two of them do, and is not serialized
+		* @param p_other
+		* @param p_ignored
+		*/
+		void SetIgnored(CPhysicalObject& p_other, bool p_ignored);
+
+		/**
+		* Returns true if the physical object and the other were told to go through each other
+		* @param p_other
+		*/
+		bool IsIgnoring(const CPhysicalObject& p_other) const;
+
+		/**
 		* Returns the collision layer of the physical object (0 to OvPhysics::Settings::PhysicsSettings::kLayerCount - 1)
 		*/
 		uint16_t GetCollisionLayer() const;
