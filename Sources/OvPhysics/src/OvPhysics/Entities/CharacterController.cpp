@@ -73,6 +73,41 @@ namespace
 		const bool m_ignoreRagdolls;
 	};
 
+	/**
+	* A character meets a dynamic body as a wall that stands where the body is: however light, it would push the character
+	* at its own speed. What a character stands on takes it along by its ground velocity, and a kinematic body pushes it
+	*/
+	class CharacterListener final : public JPH::CharacterContactListener
+	{
+	public:
+		void OnContactAdded(const JPH::CharacterVirtual*, const JPH::CharacterContact& p_contact, JPH::CharacterContactSettings& p_settings) override
+		{
+			p_settings.mCanPushCharacter = p_contact.mMotionTypeB != JPH::EMotionType::Dynamic;
+		}
+
+		void OnContactPersisted(const JPH::CharacterVirtual*, const JPH::CharacterContact& p_contact, JPH::CharacterContactSettings& p_settings) override
+		{
+			p_settings.mCanPushCharacter = p_contact.mMotionTypeB != JPH::EMotionType::Dynamic;
+		}
+
+		void OnContactSolve(
+			const JPH::CharacterVirtual*, const JPH::BodyID&, const JPH::SubShapeID&, JPH::RVec3Arg, JPH::Vec3Arg p_normal, JPH::Vec3Arg,
+			const JPH::PhysicsMaterial*, JPH::Vec3Arg p_velocity, JPH::Vec3& p_newVelocity
+		) override
+		{
+			// A wall never holds back what goes away from it: Jolt would stop a character that a faster body comes after
+			const float away = p_velocity.Dot(p_normal);
+
+			if (away > 0.0f && p_newVelocity.Dot(p_normal) < away)
+			{
+				p_newVelocity = p_velocity;
+			}
+		}
+	};
+
+	// It holds nothing of a character: one does for all
+	CharacterListener characterListener;
+
 	JPH::Plane MakeSupportingVolume(const JPH::Vec3& p_up, float p_halfHeight)
 	{
 		// Only what touches the lower half-sphere of the capsule can hold the character
@@ -332,6 +367,7 @@ void OvPhysics::Entities::CharacterController::Attach(JPH::PhysicsSystem& p_phys
 	m_physicsSystem = &p_physicsSystem;
 	m_character = new JPH::CharacterVirtual(&settings, Conversion::ToJoltVector3(m_transform->GetWorldPosition()), JPH::Quat::sIdentity(), &p_physicsSystem);
 	m_character->AddRef();
+	m_character->SetListener(&characterListener);
 	m_teleported = true;
 }
 
