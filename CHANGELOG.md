@@ -99,6 +99,10 @@ how under "Changed" and "Removed".
   which braked it, and between two physics steps it started ahead of its pose. A body that became a ragdoll at a run was
   drawn up to 17 cm from where it belonged at 30 frames a second, then caught up. The target now goes at the velocity given to
   `StartRagdoll`. See [Docs/Physics.md](Docs/Physics.md).
+- **A character controller weighs by its own gravity**: it laid its full weight on any dynamic body under it, whatever its
+  `gravity_factor`. One of 80 kg that a script holds up, its factor at 0, threw a thing of 90 g that came under it in the air
+  down at 60 m/s, and through the ground. It now weighs by that factor, as it falls. See
+  [Docs/Physics.md](Docs/Physics.md#character-controllers).
 
 ## [0.1.0] - 2026-12-25
 

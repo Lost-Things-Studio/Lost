@@ -195,6 +195,8 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   with up to `push_strength` newtons (100 by default); bodies meet it as they would a kinematic body, and cannot push
   it, however heavy or fast: what a blow does to it is the script's, by `AddImpulse`. A kinematic body, as a door, pushes
   it, and what it stands on takes it along.
+- It weighs on a dynamic body it stands on, a raft or a seesaw, by its `mass` times the gravity it falls with. One whose
+  `gravity_factor` is 0, as a script holds it up by itself, weighs nothing there: what its weight does is the script's too.
 - Its collision layer works as a body's, for what it stands on and walks into. Queries meet it, triggers see it come
   in and go, and it raises collision events with what it touches, static bodies included. Those events come from its
   own moves: standing still, it raises none with a dynamic body that comes to rest against it.
