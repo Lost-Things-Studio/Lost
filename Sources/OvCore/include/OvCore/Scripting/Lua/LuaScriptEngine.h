@@ -42,10 +42,20 @@ namespace OvCore::Scripting
 	struct LuaFrameEvents;
 
 	/**
+	* What the Lua state warns of, on its way to the log
+	*/
+	struct LuaWarnings;
+
+	class LuaAllocator;
+
+	/**
 	* Lua script engine context
 	*/
 	struct LuaScriptEngineContext
 	{
+		// What the state uses goes after it
+		std::unique_ptr<LuaAllocator> allocator;
+		std::unique_ptr<LuaWarnings> warnings;
 		std::unique_ptr<sol::state> luaState;
 		std::unique_ptr<LuaFrameEvents> frameEvents;
 		std::filesystem::path projectAssetsPath;

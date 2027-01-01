@@ -226,6 +226,28 @@ TEST_SUITE("Lua modules")
 		}
 	}
 
+	TEST_CASE("what a script warns of is logged whole, once it has asked for it")
+	{
+		OvTests::TempFolder project;
+		OvTests::TempFolder engineAssets;
+		OvTests::LogCapture logs;
+
+		project.WriteFile("Scripts/Early.lua", "warn('@too early') warn('too early') return true");
+		project.WriteFile("Scripts/Warns.lua", "warn('@on') warn('the switch is ', '@off') warn('@other') warn('a spring', ' is loose') return true");
+		project.WriteFile("Scripts/Late.lua", "warn('@off') warn('too late') return true");
+
+		OvCore::Scripting::ScriptEngine engine(project.GetPath(), engineAssets.GetPath());
+
+		for (const char* script : { "Scripts/Early.lua", "Scripts/Warns.lua", "Scripts/Late.lua" })
+		{
+			CHECK(engine.GetScript(script).is<bool>());
+		}
+
+		CHECK(logs.Count(OvDebug::ELogLevel::LOG_WARNING) == 2);
+		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_WARNING, "Lua warning: the switch is @off"));
+		CHECK(logs.Contains(OvDebug::ELogLevel::LOG_WARNING, "Lua warning: a spring is loose"));
+	}
+
 	TEST_CASE("an actor destroyed in the middle of a frame has only its end told")
 	{
 		OvTests::TempFolder project;

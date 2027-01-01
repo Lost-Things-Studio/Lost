@@ -4,6 +4,8 @@
 
 - Lua 5.4, with the `base`, `math`, `string`, `table`, `coroutine` and `utf8` libraries. There is no `io`, `os` or
   `package`: files go through `Storage`, in the save folder only (see [Saving](Saving.md)).
+- What a script says with `warn` goes to the log, as a warning. Lua has it off at first: `warn("@on")` turns it on, and
+  `warn("@off")` off again, for every script.
 - A module is loaded with `require(path)`, or with `Resources.GetScript(path)`:
   - the path is relative to the project's `Assets` (`"Scripts/Core/Signal"`), `.lua` optional for `require`;
   - a leading colon resolves in the engine's resources (`":Libraries/UI/Init"`);

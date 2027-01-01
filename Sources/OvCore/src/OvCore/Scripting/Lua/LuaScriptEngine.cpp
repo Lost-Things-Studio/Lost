@@ -21,6 +21,7 @@
 #include <OvDebug/Assertion.h>
 #include <OvTools/Filesystem/VirtualFileSystem.h>
 #include <OvCore/SceneSystem/Scene.h>
+#include <OvCore/Scripting/Lua/LuaAllocator.h>
 #include <OvCore/Scripting/Lua/LuaApi.h>
 #include <OvCore/Scripting/ScriptEngine.h>
 #include <OvCore/ECS/Components/Behaviour.h>
@@ -49,10 +50,51 @@ namespace OvCore::Scripting
 		OvTools::Eventing::ListenerID updateListener = 0;
 		OvTools::Eventing::ListenerID lateUpdateListener = 0;
 	};
+
+	struct LuaWarnings
+	{
+		// Off until a script asks for them with warn("@on"), as Lua has it
+		bool areOn = false;
+		// The parts of the one that is being told
+		std::string message;
+		bool isOpen = false;
+	};
 }
 
 namespace
 {
+	/**
+	* Takes a part of what the Lua state warns of, and logs the whole once it has the last one. A warning of one part that
+	* starts with "@" is an order: "@on" and "@off" are the ones there are
+	* @param p_warnings
+	* @param p_part
+	* @param p_hasMore
+	*/
+	void OnLuaWarning(void* p_warnings, const char* p_part, int p_hasMore)
+	{
+		auto& warnings = *static_cast<OvCore::Scripting::LuaWarnings*>(p_warnings);
+		const std::string_view part = p_part;
+
+		if (!warnings.isOpen && !p_hasMore && part.starts_with('@'))
+		{
+			warnings.areOn = part == "@on" || (warnings.areOn && part != "@off");
+			return;
+		}
+
+		warnings.message += part;
+		warnings.isOpen = p_hasMore != 0;
+
+		if (!warnings.isOpen)
+		{
+			if (warnings.areOn)
+			{
+				OVLOG_WARNING("Lua warning: " + warnings.message);
+			}
+
+			warnings.message.clear();
+		}
+	}
+
 	/**
 	* Runs the callbacks of an event: those added while it runs start at the next frame, a removed one is skipped at
 	* once, and one that fails or whose owner is gone is removed
@@ -498,7 +540,12 @@ void OvCore::Scripting::LuaScriptEngine::CreateContext()
 {
 	OVASSERT(m_context.luaState == nullptr, "A Lua context already exists!");
 
-	m_context.luaState = std::make_unique<sol::state>();
+	m_context.allocator = std::make_unique<LuaAllocator>();
+	m_context.luaState = std::make_unique<sol::state>(sol::default_at_panic, &LuaAllocator::Reallocate, m_context.allocator.get());
+
+	m_context.warnings = std::make_unique<LuaWarnings>();
+	lua_setwarnf(m_context.luaState->lua_state(), &OnLuaWarning, m_context.warnings.get());
+
 	LuaApi::OpenLibraries(*m_context.luaState);
 
 	// Scripts allocate mostly short-lived values every frame (vectors, temporary tables): the
@@ -560,6 +607,8 @@ void OvCore::Scripting::LuaScriptEngine::DestroyContext()
 	}
 
 	m_context.luaState.reset();
+	m_context.warnings.reset();
+	m_context.allocator.reset();
 }
 
 sol::object OvCore::Scripting::LuaScriptEngine::GetScript(const std::string& p_path)
