@@ -159,6 +159,15 @@ TEST_SUITE("Row solver")
 		}
 	}
 
+	TEST_CASE("a friction with a share below 0 holds nothing")
+	{
+		RowSolver solver = Begin();
+
+		REQUIRE(solver.Add(Floor()));
+		REQUIRE(solver.Add({ .way = { 1.0, 0.0, 0.0 }, .pressedBy = 0, .share = -0.4 }));
+		CheckVelocity(solver.Solve({ { 2.0, -1.0, 0.0 }, {} }, kRounds), { 2.0, 0.0, 0.0 });
+	}
+
 	TEST_CASE("a soft row lets the body go slower than its goal by as much as it pushes")
 	{
 		auto solver = Begin();
