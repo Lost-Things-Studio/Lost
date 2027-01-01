@@ -216,6 +216,16 @@ void OvCore::ECS::Components::CPhysicalObject::WakeUp()
 	m_physicalObject->WakeUp();
 }
 
+void OvCore::ECS::Components::CPhysicalObject::SetIgnored(CPhysicalObject& p_other, bool p_ignored)
+{
+	m_physicalObject->SetIgnored(*p_other.m_physicalObject, p_ignored);
+}
+
+bool OvCore::ECS::Components::CPhysicalObject::IsIgnoring(const CPhysicalObject& p_other) const
+{
+	return m_physicalObject->IsIgnoring(*p_other.m_physicalObject);
+}
+
 void OvCore::ECS::Components::CPhysicalObject::SetDebris(bool p_debris)
 {
 	m_physicalObject->SetDebris(p_debris);

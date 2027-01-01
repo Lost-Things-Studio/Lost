@@ -346,6 +346,37 @@ TEST_SUITE("Character controller")
 		CHECK(character.IsGrounded());
 	}
 
+	TEST_CASE("it goes through the one box that it was told to ignore, which another character pushes")
+	{
+		World world;
+		world.AddFloor();
+		auto& carrier = world.AddCharacter({ 0.0f, kStandingHeight, 0.0f });
+		auto& other = world.AddCharacter({ 0.0f, kStandingHeight, 5.0f });
+		auto& crate = world.AddBox({ 1.5f, 0.5f, 0.0f }, { 0.5f, 0.5f, 0.5f }, FQuaternion::Identity, false);
+		auto& otherCrate = world.AddBox({ 1.5f, 0.5f, 5.0f }, { 0.5f, 0.5f, 0.5f }, FQuaternion::Identity, false);
+
+		int meets = 0;
+		carrier.CollisionStartEvent += [&meets, &crate](PhysicalObject& p_other) { meets += &p_other == &crate ? 1 : 0; };
+
+		carrier.SetIgnored(crate, true);
+		carrier.SetLinearVelocity({ 2.0f, 0.0f, 0.0f });
+		other.SetLinearVelocity({ 2.0f, 0.0f, 0.0f });
+		world.Step(1.0f);
+
+		// One is in the middle of its crate, which has not moved; the other one pushed its own ahead of it
+		CHECK(PositionOf(carrier).x == doctest::Approx(2.0f).epsilon(0.02));
+		CHECK(PositionOf(crate).x == doctest::Approx(1.5f).epsilon(0.01));
+		CHECK(PositionOf(otherCrate).x > PositionOf(other).x + 0.8f);
+		CHECK(meets == 0);
+
+		// It is pushed again as soon as the two collide
+		carrier.SetLinearVelocity(FVector3::Zero);
+		carrier.SetIgnored(crate, false);
+		world.Step(1.0f);
+		CHECK(std::abs(PositionOf(crate).x - PositionOf(carrier).x) > 0.8f);
+		CHECK(meets == 1);
+	}
+
 	TEST_CASE("queries meet it, and it raises trigger and collision events")
 	{
 		World world;

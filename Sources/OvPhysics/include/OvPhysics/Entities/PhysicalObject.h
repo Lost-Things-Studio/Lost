@@ -302,6 +302,20 @@ namespace OvPhysics::Entities
 		uint16_t GetLayer() const;
 
 		/**
+		* Has the physical object and another go through each other, or collide again as their layers have them do, from the
+		* next simulation step. The queries still meet both. It lasts as long as the two of them do, and is not serialized
+		* @param p_other
+		* @param p_ignored
+		*/
+		void SetIgnored(PhysicalObject& p_other, bool p_ignored);
+
+		/**
+		* Returns true if the physical object and the other were told to go through each other
+		* @param p_other
+		*/
+		bool IsIgnoring(const PhysicalObject& p_other) const;
+
+		/**
 		* Wakes the body up if it sleeps, so that it sees a change of what it collides with
 		*/
 		void WakeUp();
@@ -424,6 +438,7 @@ namespace OvPhysics::Entities
 		bool					m_static = false;
 		bool					m_debris = false;
 		uint16_t				m_layer = 0;
+		std::vector<PhysicalObject*> m_ignored; // Those it goes through, each of which has it in its own
 		bool					m_trigger = false;
 		bool					m_enabled = true;
 		bool					m_considered = false;

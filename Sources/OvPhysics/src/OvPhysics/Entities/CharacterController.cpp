@@ -37,12 +37,14 @@ namespace
 	constexpr float kMinimumMass = 0.001f;
 
 	/**
-	* A character's sweeps go through its own body, through debris, and through ragdolls when the settings ask it
+	* A character's sweeps go through its own body, through debris, through what it was told to go through, and through
+	* ragdolls when the settings ask it
 	*/
 	class CharacterBodyFilter final : public JPH::BodyFilter
 	{
 	public:
-		CharacterBodyFilter(const JPH::BodyID& p_ownBody, bool p_ignoreRagdolls) :
+		CharacterBodyFilter(const OvPhysics::Entities::PhysicalObject& p_character, const JPH::BodyID& p_ownBody, bool p_ignoreRagdolls) :
+			m_character(p_character),
 			m_ownBody(p_ownBody),
 			m_ignoreRagdolls(p_ignoreRagdolls)
 		{
@@ -61,10 +63,12 @@ namespace
 				return !m_ignoreRagdolls;
 			}
 
-			return !reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_body.GetUserData())->IsDebris();
+			const auto& object = *reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_body.GetUserData());
+			return !object.IsDebris() && !m_character.IsIgnoring(object);
 		}
 
 	private:
+		const OvPhysics::Entities::PhysicalObject& m_character;
 		const JPH::BodyID m_ownBody;
 		const bool m_ignoreRagdolls;
 	};
@@ -421,7 +425,7 @@ void OvPhysics::Entities::CharacterController::Step(float p_deltaTime, const JPH
 
 	const JPH::BroadPhaseLayerFilter broadPhaseFilter;
 	const JPH::DefaultObjectLayerFilter layerFilter(p_layerPairFilter, m_layer);
-	const CharacterBodyFilter bodyFilter(m_body->GetID(), p_ignoreRagdolls);
+	const CharacterBodyFilter bodyFilter(*this, m_body->GetID(), p_ignoreRagdolls);
 	const JPH::ShapeFilter shapeFilter;
 	const JPH::Vec3 up = m_character->GetUp();
 
