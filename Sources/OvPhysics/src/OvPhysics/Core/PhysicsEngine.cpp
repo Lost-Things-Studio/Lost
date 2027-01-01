@@ -180,6 +180,33 @@ namespace
 	}
 
 	/**
+	* Where a ray of a length met a body, or nothing when the body is gone
+	*/
+	std::optional<OvPhysics::Entities::PhysicsHit> ToPhysicsHit(
+		const JPH::PhysicsSystem& p_physicsSystem,
+		const JPH::RRayCast& p_ray,
+		const JPH::RayCastResult& p_hit,
+		float p_length)
+	{
+		const JPH::BodyLockRead lock(p_physicsSystem.GetBodyLockInterface(), p_hit.mBodyID);
+
+		if (!lock.Succeeded())
+		{
+			return std::nullopt;
+		}
+
+		const JPH::Body& body = lock.GetBody();
+		const JPH::RVec3 point = p_ray.GetPointOnRay(p_hit.mFraction);
+
+		return OvPhysics::Entities::PhysicsHit{
+			ToPhysicalObject(body.GetUserData()),
+			Conversion::ToOvVector3(point),
+			Conversion::ToOvVector3(body.GetWorldSpaceSurfaceNormal(p_hit.mSubShapeID2, point)),
+			p_hit.mFraction * p_length
+		};
+	}
+
+	/**
 	* Keeps each object's nearest hit, nearest object first
 	*/
 	std::vector<OvPhysics::Entities::PhysicsHit> KeepNearestPerObject(std::vector<OvPhysics::Entities::PhysicsHit> p_hits)
@@ -603,23 +630,46 @@ std::vector<OvPhysics::Entities::PhysicsHit> OvPhysics::Core::PhysicsEngine::Cas
 
 	for (const JPH::RayCastResult& hit : collector.mHits)
 	{
-		JPH::BodyLockRead lock(m_physicsSystem->GetBodyLockInterface(), hit.mBodyID);
-
-		if (lock.Succeeded())
+		if (const auto met = ToPhysicsHit(*m_physicsSystem, ray, hit, distance))
 		{
-			const JPH::Body& body = lock.GetBody();
-			const JPH::RVec3 point = ray.GetPointOnRay(hit.mFraction);
-
-			hits.push_back({
-				ToPhysicalObject(body.GetUserData()),
-				Conversion::ToOvVector3(point),
-				Conversion::ToOvVector3(body.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point)),
-				hit.mFraction * distance
-			});
+			hits.push_back(*met);
 		}
 	}
 
 	return KeepNearestPerObject(std::move(hits));
+}
+
+std::vector<std::optional<OvPhysics::Entities::PhysicsHit>> OvPhysics::Core::PhysicsEngine::CastRow(const OvMaths::FVector3& p_origin, const OvMaths::FVector3& p_step, uint32_t p_count, const OvMaths::FVector3& p_direction, float p_distance, const Settings::QuerySettings& p_settings) const
+{
+	const JPH::Vec3 direction = Conversion::ToJoltVector3(p_direction);
+	const float distance = CastDistance(p_distance);
+
+	std::vector<std::optional<Entities::PhysicsHit>> hits(p_count);
+
+	if (!(distance > 0.0f) || !std::isfinite(distance) || !IsFinite(p_origin) || !IsFinite(p_step) || !IsUsableDirection(direction))
+	{
+		return hits;
+	}
+
+	const JPH::Vec3 way = direction.Normalized() * distance;
+	const LayerMaskFilter layerFilter(p_settings.layerMask);
+	const QueryBodyFilter bodyFilter(p_settings.includeTriggers);
+	const JPH::RayCastSettings castSettings;
+
+	for (uint32_t index = 0; index < p_count; ++index)
+	{
+		const JPH::RRayCast ray(Conversion::ToJoltVector3(p_origin + p_step * static_cast<float>(index)), way);
+		JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> collector;
+
+		m_physicsSystem->GetNarrowPhaseQuery().CastRay(ray, castSettings, collector, {}, layerFilter, bodyFilter);
+
+		if (collector.HadHit())
+		{
+			hits[index] = ToPhysicsHit(*m_physicsSystem, ray, collector.mHit, distance);
+		}
+	}
+
+	return hits;
 }
 
 std::vector<OvPhysics::Entities::PhysicsHit> OvPhysics::Core::PhysicsEngine::CastSphere(const OvMaths::FVector3& p_origin, float p_radius, const OvMaths::FVector3& p_direction, float p_distance, const Settings::QuerySettings& p_settings) const

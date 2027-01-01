@@ -101,6 +101,18 @@ namespace OvPhysics::Core
 		std::vector<Entities::PhysicsHit> CastRay(const OvMaths::FVector3& p_origin, const OvMaths::FVector3& p_direction, float p_distance, const Settings::QuerySettings& p_settings = {}) const;
 
 		/**
+		* Casts a row of parallel rays from points evenly apart, and returns what each one meets first, in their order:
+		* nothing for a ray that meets nothing. Each ray meets what CastRay would
+		* @param p_origin (of the first ray)
+		* @param p_step (from the origin of a ray to that of the next one)
+		* @param p_count
+		* @param p_direction (need not be normalized)
+		* @param p_distance
+		* @param p_settings
+		*/
+		std::vector<std::optional<Entities::PhysicsHit>> CastRow(const OvMaths::FVector3& p_origin, const OvMaths::FVector3& p_step, uint32_t p_count, const OvMaths::FVector3& p_direction, float p_distance, const Settings::QuerySettings& p_settings = {}) const;
+
+		/**
 		* Sweeps a sphere and returns the objects it meets, nearest first, each once. A convex object the sphere
 		* overlaps at its origin is met at distance 0; a mesh or a height field is met only from the side its faces look
 		* to. An infinite distance reaches 100 km

@@ -85,6 +85,19 @@ function QueriesCheck:OnUpdate(nDelta)
 			oCheck:Near(tSide[1].Normal.x, -1, "side normal")
 		end
 
+		-- Over the column, then past the boxes and over the floor, then past it too
+		local tFar, tNormals = Physics.CastRow(vFrom, Vector3.new(1, 0, 0), 4, vDown, 30)
+		oCheck:Equal(#tFar, 4, "a distance for each ray of a row")
+		oCheck:Equal(#tNormals, 4, "a normal for each")
+		oCheck:Near(tFar[1] or 0, 4.5, "what the first ray of a row meets")
+		oCheck:Near(tFar[2] or 0, 19.5, "what the second does")
+		oCheck:Near(tNormals[2] and tNormals[2].y or 0, 1, "the normal there")
+		oCheck:Equal(tFar[4], false, "a ray of a row that meets nothing")
+		oCheck:Equal(tNormals[4], false, "the normal it has not")
+		oCheck:Near(Physics.CastRow(vFrom, vFrom, 1, vDown, 30, Physics.GetLayerMask("Floor"))[1] or 0, 19.5, "a row on the floor's layer")
+		oCheck:Near(Physics.CastRow(Vector3.new(0, -6, 0), vFrom, 1, vDown, 30, nil, true)[1] or 0, 3.5, "a row with triggers")
+		oCheck:Equal(#Physics.CastRow(vFrom, vFrom, -1, vDown, 30), 0, "a row of no ray")
+
 		local tSphere = Physics.CastSphere(vFrom, 0.25, vDown, 30)
 		if oCheck:Equal(Names(tSphere), "Enemy,Wall,Floor", "sphere cast") then
 			oCheck:Near(tSphere[1].Distance, 4.25, "sphere cast distance")

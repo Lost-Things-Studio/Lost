@@ -1416,6 +1416,31 @@ void BindLuaGlobal(sol::state& p_luaState)
 		{
 			return sol::as_table(PhysicsWrapper::CastRay(p_origin, p_direction, p_distance, querySettings("CastRay", p_layerMask, p_includeTriggers)));
 		},
+		"CastRow", [querySettings](const OvMaths::FVector3& p_origin, const OvMaths::FVector3& p_step, int p_count, const OvMaths::FVector3& p_direction, float p_distance, const sol::object& p_layerMask, const sol::object& p_includeTriggers, sol::this_state p_state)
+		{
+			const auto hits = OVSERVICE(OvPhysics::Core::PhysicsEngine).CastRow(
+				p_origin, p_step, static_cast<uint32_t>(std::max(p_count, 0)), p_direction, p_distance, querySettings("CastRow", p_layerMask, p_includeTriggers)
+			);
+
+			auto distances = sol::table::create(p_state.L, static_cast<int>(hits.size()));
+			auto normals = sol::table::create(p_state.L, static_cast<int>(hits.size()));
+
+			for (size_t index = 0; index < hits.size(); ++index)
+			{
+				if (const auto& hit = hits[index])
+				{
+					distances.raw_set(index + 1, hit->distance);
+					normals.raw_set(index + 1, hit->normal);
+				}
+				else
+				{
+					distances.raw_set(index + 1, false);
+					normals.raw_set(index + 1, false);
+				}
+			}
+
+			return std::make_tuple(distances, normals);
+		},
 		"CastSphere", [querySettings](const OvMaths::FVector3& p_origin, float p_radius, const OvMaths::FVector3& p_direction, float p_distance, const sol::object& p_layerMask, const sol::object& p_includeTriggers)
 		{
 			return sol::as_table(PhysicsWrapper::CastSphere(p_origin, p_radius, p_direction, p_distance, querySettings("CastSphere", p_layerMask, p_includeTriggers)));
