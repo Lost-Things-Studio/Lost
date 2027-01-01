@@ -123,7 +123,7 @@ local function Think(panel, deltaTime)
 end
 
 local function Layout(panel)
-	if panel.m_Removed or not panel.m_Visible then
+	if panel.m_Removed or not panel.m_Visible or not panel.m_Changed then
 		return false
 	end
 
@@ -144,10 +144,15 @@ local function Layout(panel)
 	return laidOut
 end
 
+-- The last pass over what has changed. While it is painted, a panel is marked in a way of its own: a change that
+-- a Paint makes under it marks it again, for the next update, and one whose Paint raises an error stays marked,
+-- to be painted again
 local function Paint(panel)
-	if panel.m_Removed or not panel.m_Visible then
+	if panel.m_Removed or not panel.m_Visible or not panel.m_Changed then
 		return
 	end
+
+	panel.m_Changed = "painting"
 
 	if panel.m_PaintDirty then
 		panel:Paint(panel.m_Width, panel.m_Height)
@@ -158,6 +163,15 @@ local function Paint(panel)
 
 	for i = 1, #children do
 		Paint(children[i])
+	end
+
+	if panel.m_Changed == "painting" then
+		panel.m_Changed = false
+	end
+
+	-- Asked for by the last layout pass of the update: it is for the next one
+	if panel.m_LayoutDirty then
+		panel:InvalidateLayout()
 	end
 end
 
@@ -217,7 +231,7 @@ end
 
 -- Places the panels anchored in the 3D world, parents first, before the mouse is hit-tested
 local function UpdateWorld(self, panel, view, deltaTime)
-	if panel.m_Removed or not panel.m_Visible then
+	if panel.m_Removed or not panel.m_Visible or not panel.m_InWorld then
 		return
 	end
 
@@ -245,7 +259,7 @@ end
 -- Places what panels carry in the world (see DModelPanel), once the layout is final. A hidden subtree
 -- is walked once, which puts its models away, then skipped until it changes (Panel:InvalidatePlacement).
 local function PlaceInWorld(self, panel, deltaTime)
-	if panel.m_Removed then
+	if panel.m_Removed or not panel.m_InWorld then
 		return
 	end
 

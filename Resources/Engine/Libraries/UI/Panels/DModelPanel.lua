@@ -230,7 +230,7 @@ end
 local function IsPlacementCurrent(self, placed, frame)
 	local controller = self.m_Controller
 
-	if GetMovedAt(self) > placed.version
+	if controller.m_GeometryVersion > placed.version and GetMovedAt(self) > placed.version
 		or placed.frameScale ~= frame.scale
 		or placed.actorScaleX ~= frame.actorScaleX
 		or placed.actorScaleY ~= frame.actorScaleY
