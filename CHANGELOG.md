@@ -60,6 +60,9 @@ how under "Changed" and "Removed".
   moves goes around them without a physical object for each, for a tenth of what it takes in a script. The Lua API is now
   1.53. See
   [Docs/Physics.md](Docs/Physics.md#boxes-to-go-around).
+- **Driven ragdolls whose pose is not set in every frame**: in the frames where a script leaves the pose of a far character as
+  it is, `SkinnedMeshRenderer:KeepRagdollTargets()` has its parts go on as they were going. They stopped there until now, and
+  went twice as fast in the next one. The Lua API is now 1.54. See [Docs/Physics.md](Docs/Physics.md#driven-ragdolls).
 
 ### Changed
 

@@ -611,6 +611,14 @@ namespace OvCore::ECS::Components
 		bool IsRagdollDriven() const;
 
 		/**
+		* Has the targets of a driven ragdoll go on as they were going, for this frame, rather than be taken from the pose: for
+		* a pose that a script sets less often than the frames are drawn, in those where it has not set it. Sent again as it
+		* was, it would stop the parts, which would have twice the way to go in the next one
+		* @return false without a driven ragdoll
+		*/
+		bool KeepRagdollTargets();
+
+		/**
 		* Sets how hard a driven ragdoll's joints turn its parts towards the pose, from 0 (limp) to 1 (stiff): every
 		* part's, or, given a bone, the part that moves it (or the nearest part above it) and every part below that one.
 		* Returns false without a ragdoll, or when no part moves the bone
@@ -845,6 +853,9 @@ namespace OvCore::ECS::Components
 		std::vector<int32_t> m_ragdollParentPart;
 		std::vector<OvMaths::FMatrix4> m_ragdollPhysicsPose;
 		std::vector<OvMaths::FMatrix4> m_ragdollTargetPose;
+
+		// Whether the targets are left to go on in this frame
+		bool m_ragdollTargetsKept = false;
 	};
 
 	template<>
