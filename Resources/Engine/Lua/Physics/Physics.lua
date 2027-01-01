@@ -38,6 +38,27 @@ function Physics.CastRay(origin, direction, distance, layerMask, includeTriggers
 ---@return (Vector3|false)[]
 function Physics.CastRow(origin, step, count, direction, distance, layerMask, includeTriggers) end
 
+--- Solves the velocity of a body that a script moves itself, held by what it touches: a lamp on its chain, a bag on its strap.
+--- Each row asks the body to go along a way, and to turn about an axis, at a speed at the least: it pushes no more than that
+--- takes, and never pulls. They are gone through one after the other, several times, until they agree. Everything is a list of
+--- plain numbers, to be kept from a call to the next: solving makes no value.
+---
+--- A row is 11 numbers, and the rows follow each other in one list: the way (x, y, z), a unit vector; how a push along it
+--- turns the body (x, y, z), the arm of the point from the middle of the mass, across the way; the speed it has in this step;
+--- the one it keeps after it; how much slower it may go for each newton second, 0 for something hard; for a friction, the
+--- number of the row that presses it, from 1 and before it, else 0; and the share of its push that it holds, either way.
+---
+--- The body is 7 numbers: how much faster a push of one newton second has it go, then turn about the axes of the world, the
+--- xx, xy, xz, yy, yz and zz of a matrix. A velocity is 6: how it goes, in metres a second, and turns, in radians a second.
+---@param rows number[]
+---@param count integer how many rows of the list are read
+---@param body number[]
+---@param velocity number[] the one it would have, which becomes the one it has in this step
+---@param rounds integer how many times the rows are gone through
+---@param kept? number[] is filled with the velocity that it keeps after the step
+---@param keptRounds? integer how many more times they are for that one; needed with kept
+function Physics.SolveRows(rows, count, body, velocity, rounds, kept, keptRounds) end
+
 --- Sweeps a sphere and returns the objects it meets, nearest first, each once. A box, a sphere or a capsule the sphere
 --- overlaps at its origin is met at distance 0; a mesh or a height field is met only from the side its faces look to
 ---@param origin Vector3

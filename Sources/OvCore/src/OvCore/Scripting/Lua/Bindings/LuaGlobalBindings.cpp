@@ -65,6 +65,7 @@
 #include <OvWindowing/Inputs/InputManager.h>
 
 #include <OvCore/Scripting/Lua/LuaComponentRef.h>
+#include <OvCore/Scripting/Lua/LuaRowSolving.h>
 
 namespace
 {
@@ -1441,6 +1442,7 @@ void BindLuaGlobal(sol::state& p_luaState)
 
 			return std::make_tuple(distances, normals);
 		},
+		"SolveRows", &OvCore::Scripting::SolveRows,
 		"CastSphere", [querySettings](const OvMaths::FVector3& p_origin, float p_radius, const OvMaths::FVector3& p_direction, float p_distance, const sol::object& p_layerMask, const sol::object& p_includeTriggers)
 		{
 			return sol::as_table(PhysicsWrapper::CastSphere(p_origin, p_radius, p_direction, p_distance, querySettings("CastSphere", p_layerMask, p_includeTriggers)));

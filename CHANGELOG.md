@@ -51,6 +51,10 @@ how under "Changed" and "Removed".
   goes before it meets something, and the normal there. A script reads the ground along a way for a fraction of what a
   `Physics.CastRay` for each point takes. In C++, `PhysicsEngine::CastRow`. The Lua API is now 1.51. See
   [Docs/Physics.md](Docs/Physics.md#queries).
+- **What holds a thing that a script moves**: `Physics.SolveRows` finds how a lamp on its chain, a bag on its strap or a rifle
+  on its sling goes, from what pushes it at each point that it touches, with frictions. It takes a fifth of
+  what the same loop does in a script. In C++, `OvPhysics::Tools::RowSolver`. The Lua API is now 1.52. See
+  [Docs/Physics.md](Docs/Physics.md#bodies-that-a-script-moves).
 
 ### Changed
 

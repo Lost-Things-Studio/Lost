@@ -229,6 +229,35 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   distances. `ResultObjects` is a copy, as a hit's vectors are. It does not normalize its direction: it reaches the
   direction's length times `distance`.
 
+## Bodies that a script moves
+
+Some things are not for the engine to move: a lamp on its chain, a bag on its strap, a rifle on its sling. They follow a
+body that is animated, and have to go with it in the same frame. A script then tells how each touches the rest, and
+`Physics.SolveRows(rows, count, body, velocity, rounds[, kept, keptRounds])` finds how it goes.
+
+- A **row** asks the thing to go along a way, and to turn about an axis, at a speed at the least. It pushes no more than
+  that takes, and never pulls: a floor, a strap drawn tight, a wall. The rows are gone through one after the other,
+  `rounds` times, until they agree.
+- It is 11 numbers, and the rows follow each other in one list:
+
+| Numbers | What they are |
+| --- | --- |
+| 1 to 3 | The way, a unit vector |
+| 4 to 6 | How a push along it turns the thing: the arm of the point, from the middle of the mass, across the way |
+| 7 | The speed that it has in this step, in metres a second |
+| 8 | The speed that it keeps after it |
+| 9 | How much slower it may go for each newton second that the row pushes: 0 for something hard |
+| 10 | For a friction, the number of the row that presses it, from 1 and before it; 0 for any other |
+| 11 | For a friction, the share of that push that it holds, either way |
+
+- `body` is how the thing yields to a push of one newton second: how much faster it goes, then the `xx`, `xy`, `xz`, `yy`,
+  `yz` and `zz` of how much faster it turns about the axes of the world.
+- `velocity` is how it would go without them, in metres a second, and turn, in radians a second. It becomes the one that it
+  has in this step. `kept`, when it is given, is filled with the one that it goes on with: a thing that is in a wall comes
+  out of it at some speed, and has none of it left once it is out.
+- All the lists are plain numbers, to be kept from a frame to the next: the call makes no value. A row that is not made of
+  numbers, or a friction that is pressed by nothing, raises an error.
+
 ## Ragdolls
 
 - `SkinnedMeshRenderer:StartRagdoll(parts, velocity)` hands the skeleton over to capsules joined by swing-twist

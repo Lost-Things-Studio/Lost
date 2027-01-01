@@ -98,6 +98,13 @@ function QueriesCheck:OnUpdate(nDelta)
 		oCheck:Near(Physics.CastRow(Vector3.new(0, -6, 0), vFrom, 1, vDown, 30, nil, true)[1] or 0, 3.5, "a row with triggers")
 		oCheck:Equal(#Physics.CastRow(vFrom, vFrom, -1, vDown, 30), 0, "a row of no ray")
 
+		-- A thing of 1 kg that falls at 2 m/s on a floor that it is in, and slides on it
+		local tVelocity, tKept = { 3, -2, 0, 0, 0, 0 }, {}
+		Physics.SolveRows({ 0, 1, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0.4 }, 2, { 1, 1, 0, 0, 1, 0, 1 }, tVelocity, 8, tKept, 8)
+		oCheck:Near(tVelocity[2], 0.5, "how a floor brings a thing out")
+		oCheck:Near(tVelocity[1], 2, "what its friction leaves")
+		oCheck:Near(tKept[2], 0, "what the thing keeps of it")
+
 		local tSphere = Physics.CastSphere(vFrom, 0.25, vDown, 30)
 		if oCheck:Equal(Names(tSphere), "Enemy,Wall,Floor", "sphere cast") then
 			oCheck:Near(tSphere[1].Distance, 4.25, "sphere cast distance")
