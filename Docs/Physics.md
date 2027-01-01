@@ -258,6 +258,28 @@ body that is animated, and have to go with it in the same frame. A script then t
 - All the lists are plain numbers, to be kept from a frame to the next: the call makes no value. A row that is not made of
   numbers, or a friction that is pressed by nothing, raises an error.
 
+### Boxes to go around
+
+A `BoxSet` holds boxes that nothing else than the script knows of: the pouches that a character wears, the crates of a
+cart. What the script moves goes around them, an arm or a hand, in the same frame, without a physical object for each.
+
+```lua
+local oWorn = BoxSet.new()
+oWorn:Add(Vector3.new(0.1, 0, 0.15), Vector3.new(0.04, 0.08, 0.03), nil, 1)
+
+-- Each frame: where the bone of this group is, then how far an elbow has to go to the left
+oWorn:Place(1, vChest, qChest)
+local nGoes = oWorn:GetWayOut(vElbow, 0.05, vLeft)
+```
+
+- `Add(center, halfExtents[, rotation, group])` adds a box to a group, in the axes of that group. The groups are numbered
+  from 1 to 1024, and a box goes to the first one when none is told.
+- `Place(group, position, rotation)` places a group with all its boxes. It may be told in any axes, as long as what is
+  asked is told in the same ones: those of the world, or those of a chest.
+- `GetDepth(from, to, radius)` returns how deep a capsule goes into the box that it is the deepest in, 0 for none.
+- `GetWayOut(center, radius, direction)` returns how far a ball goes that way to be out of all of them, 0 for one that is
+  in none where it is.
+
 ## Ragdolls
 
 - `SkinnedMeshRenderer:StartRagdoll(parts, velocity)` hands the skeleton over to capsules joined by swing-twist

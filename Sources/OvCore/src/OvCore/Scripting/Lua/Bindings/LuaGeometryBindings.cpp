@@ -14,14 +14,17 @@
 #include <tuple>
 #include <vector>
 
+#include <OvMaths/FQuaternion.h>
 #include <OvMaths/FVector3.h>
 
+#include "OvCore/Helpers/BoxSet.h"
 #include "OvCore/Helpers/DistanceField.h"
 
 #include <sol/sol.hpp>
 
 namespace
 {
+	using OvCore::Helpers::BoxSet;
 	using OvCore::Helpers::DistanceField;
 	using OvCore::Helpers::MeshData;
 
@@ -181,16 +184,49 @@ namespace
 
 		return { sol::make_object(p_state, result), sol::make_object(p_state, sol::lua_nil) };
 	}
+
+	// The group of a box set that a script tells: they are numbered from 1
+	uint32_t ReadBoxGroup(const char* p_function, double p_group)
+	{
+		if (p_group != std::floor(p_group) || p_group < 1.0 || p_group > static_cast<double>(BoxSet::kMaxGroups))
+		{
+			throw sol::error(std::format("BoxSet:{}: a group is a whole number from 1 to {}", p_function, BoxSet::kMaxGroups));
+		}
+
+		return static_cast<uint32_t>(p_group) - 1;
+	}
 }
 
 void BindLuaGeometry(sol::state& p_luaState)
 {
+	using OvMaths::FQuaternion;
 	using OvMaths::FVector3;
 
 	p_luaState.new_usertype<MeshData>("MeshData",
 		sol::no_constructor,
 		"GetVertexCount", [](const MeshData& p_mesh) { return p_mesh.vertices.size(); },
 		"GetTriangleCount", [](const MeshData& p_mesh) { return p_mesh.indices.size() / 3; }
+	);
+
+	p_luaState.new_usertype<BoxSet>("BoxSet",
+		sol::constructors<BoxSet()>(),
+		"Add", [](BoxSet& p_set, const FVector3& p_center, const FVector3& p_halfExtents, sol::optional<FQuaternion> p_rotation, sol::optional<double> p_group) {
+			p_set.Add(ReadBoxGroup("Add", p_group.value_or(1.0)), p_center, p_rotation.value_or(FQuaternion::Identity), p_halfExtents);
+		},
+		"Place", [](BoxSet& p_set, double p_group, const FVector3& p_position, const FQuaternion& p_rotation) {
+			p_set.Place(ReadBoxGroup("Place", p_group), p_position, p_rotation);
+		},
+		"GetDepth", &BoxSet::GetDepth,
+		"GetWayOut", [](const BoxSet& p_set, const FVector3& p_center, float p_radius, const FVector3& p_direction) {
+			const float length = FVector3::Length(p_direction);
+
+			if (!(length > 0.0f))
+			{
+				throw sol::error("BoxSet:GetWayOut: the direction has no length");
+			}
+
+			return p_set.GetWayOut(p_center, p_radius, p_direction / length);
+		}
 	);
 
 	p_luaState.new_usertype<DistanceField>("DistanceField",
