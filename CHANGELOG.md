@@ -53,6 +53,10 @@ how under "Changed" and "Removed".
 - **Scripts that make many values are faster**: the memory of the scripts has its own allocator, where the values of a size
   lie together and the first free place is taken again. The scripts of a scene of eight animated characters take 20 to 40 %
   less time, for 4 MB more. Nothing changes for a project.
+- **The maths of scripts are faster**: to make a `Vector3` or a `Quaternion`, to read its fields, to add, to scale, to turn and
+  the other calls that scripts make by the thousand go straight to the maths library. They take a fifth to four fifths of the
+  time they did, and the scripts of a crowd of animated characters 22 to 24 % less. What they give is the same to the bit, and
+  so are their errors. Nothing changes for a project.
 - **`warn` writes to the log**: once a script has turned it on with `warn("@on")`, what scripts say with it is logged as a
   warning. It went to the console of the process, which a game or the editor does not show. See
   [Docs/Scripting.md](Docs/Scripting.md).

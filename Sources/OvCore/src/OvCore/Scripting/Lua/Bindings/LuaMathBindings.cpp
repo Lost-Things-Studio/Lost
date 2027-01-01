@@ -14,6 +14,7 @@
 #include <OvMaths/FQuaternion.h>
 
 #include <OvCore/Scripting/Lua/LuaComponentRef.h>
+#include <OvCore/Scripting/Lua/LuaMathCalls.h>
 
 namespace
 {
@@ -310,4 +311,6 @@ void BindLuaMath(sol::state& p_luaState)
 	RemoveFinalizer<FMatrix3>(p_luaState);
 	RemoveFinalizer<FMatrix4>(p_luaState);
 	RemoveFinalizer<FQuaternion>(p_luaState);
+
+	OvCore::Scripting::HastenMathCalls(p_luaState.lua_state());
 }
