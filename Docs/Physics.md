@@ -208,6 +208,10 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   nearest first, each once, as a table of `PhysicsHit`: `Object`, `Point`, `Normal` (out of the object) and
   `Distance`. `Point` and `Normal` are copies, to keep or change freely. Nothing met gives an empty table. A ray that
   starts inside a box, a sphere or a capsule meets it at distance 0. A distance of `math.huge` reaches 100 km.
+- `Physics.CastRow(origin, step, count, direction, distance[, layerMask, includeTriggers])` casts parallel rays from
+  points evenly apart, to read the ground along a way, or a wall across it. It returns two lists with a value for each
+  ray: how far the first object it meets is, and its normal there, both `false` when it meets none. Each ray meets what
+  `CastRay` would, for a fraction of its cost: the objects met are not told.
 - `Physics.CastSphere(origin, radius, direction, distance[, layerMask, includeTriggers])` sweeps a sphere the same way.
   A box, a sphere or a capsule that the sphere overlaps at its origin is met at distance 0, whichever way it goes.
 - A mesh or a height field is met only by a ray or a sphere that goes into the side its faces look to: a ray cast up

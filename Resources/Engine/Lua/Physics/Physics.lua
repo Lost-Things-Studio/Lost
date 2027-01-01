@@ -24,6 +24,20 @@ function Physics.Raycast(origin, direction, distance) end
 ---@return PhysicsHit[]
 function Physics.CastRay(origin, direction, distance, layerMask, includeTriggers) end
 
+--- Casts a row of parallel rays from points evenly apart, in one call: to read the ground along a way, or a wall across it,
+--- for much less than a CastRay for each. Returns two lists with a value for each ray, in their order: how far the first
+--- object it meets is, and its normal there. Both are false for a ray that meets none. Each ray meets what CastRay would
+---@param origin Vector3 where the first ray starts
+---@param step Vector3 from where a ray starts to where the next one does
+---@param count integer
+---@param direction Vector3 need not be normalized
+---@param distance number math.huge reaches 100 km
+---@param layerMask? integer the layers seen (Physics.GetLayerMask), every layer when nil
+---@param includeTriggers? boolean false when nil
+---@return (number|false)[]
+---@return (Vector3|false)[]
+function Physics.CastRow(origin, step, count, direction, distance, layerMask, includeTriggers) end
+
 --- Sweeps a sphere and returns the objects it meets, nearest first, each once. A box, a sphere or a capsule the sphere
 --- overlaps at its origin is met at distance 0; a mesh or a height field is met only from the side its faces look to
 ---@param origin Vector3

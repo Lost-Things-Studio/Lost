@@ -47,6 +47,10 @@ how under "Changed" and "Removed".
   who carries it, and nobody else, where a layer could only leave out everyone. `Physics.DoObjectsCollide` tells whether two
   objects collide. In C++, `PhysicalObject::SetIgnored`. The Lua API is now 1.50. See
   [Docs/Physics.md](Docs/Physics.md#collision-layers).
+- **A row of rays in one call**: `Physics.CastRow` casts parallel rays from points evenly apart, and returns how far each one
+  goes before it meets something, and the normal there. A script reads the ground along a way for a fraction of what a
+  `Physics.CastRay` for each point takes. In C++, `PhysicsEngine::CastRow`. The Lua API is now 1.51. See
+  [Docs/Physics.md](Docs/Physics.md#queries).
 
 ### Changed
 

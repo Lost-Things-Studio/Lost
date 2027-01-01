@@ -335,6 +335,80 @@ TEST_SUITE("Physics queries")
 		CHECK(defaultAndEnemy[1].object == &column.wall);
 	}
 
+	TEST_CASE("a row of rays meets what a ray from each of its points would")
+	{
+		Column column;
+
+		// From beside the column to its middle, through the edge of the enemy, whose half extent is 0.5
+		const FVector3 origin{ -0.75f, 0.0f, 0.0f };
+		const FVector3 step{ 0.25f, -2.0f, 0.1f };
+		const auto settings = QuerySettings{ 0xFFFF, true };
+		const auto row = column.engine.CastRow(origin, step, 6, { 0.0f, -2.0f, 0.0f }, 30.0f, settings);
+
+		REQUIRE(row.size() == 6);
+
+		size_t met = 0;
+		for (size_t index = 0; index < row.size(); ++index)
+		{
+			const auto ray = column.engine.CastRay(origin + step * static_cast<float>(index), kDown, 30.0f, settings);
+
+			CAPTURE(index);
+			REQUIRE(row[index].has_value() == !ray.empty());
+
+			if (row[index])
+			{
+				++met;
+				CHECK(row[index]->object == ray.front().object);
+				CHECK(row[index]->distance == ray.front().distance);
+				CHECK(FVector3::Distance(row[index]->normal, ray.front().normal) == 0.0f);
+				CHECK(FVector3::Distance(row[index]->point, ray.front().point) == 0.0f);
+			}
+		}
+
+		CHECK(met == 6);
+		CHECK(row[0]->object == &column.floor);
+		CHECK(row[2]->object == &column.enemy);
+	}
+
+	TEST_CASE("a row of rays says which ones meet nothing, and takes the layers and the distance of its query")
+	{
+		Column column;
+
+		// The second ray alone is over the floor, and the third past it
+		const auto row = column.engine.CastRow({ -5.0f, -18.0f, 0.0f }, { 5.0f, 0.0f, 0.0f }, 3, kDown, 5.0f);
+		REQUIRE(row.size() == 3);
+		CHECK_FALSE(row[0].has_value());
+		REQUIRE(row[1].has_value());
+		CheckHit(*row[1], column.floor, 1.5f, { 0.0f, 1.0f, 0.0f });
+		CHECK_FALSE(row[2].has_value());
+
+		const auto floorOnly = column.engine.CastRow({ 0.0f, 0.0f, 0.0f }, { 0.1f, 0.0f, 0.0f }, 2, kDown, 30.0f, { 1u << 3, false });
+		REQUIRE((floorOnly[0].has_value() && floorOnly[1].has_value()));
+		CHECK(floorOnly[0]->object == &column.floor);
+		CHECK(floorOnly[1]->object == &column.floor);
+
+		CHECK_FALSE(column.engine.CastRow({ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 1, kDown, 3.0f)[0].has_value());
+		CHECK(column.engine.CastRow({ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 0, kDown, 30.0f).empty());
+	}
+
+	TEST_CASE("a row of rays that cannot be cast meets nothing, for each of its rays")
+	{
+		Column column;
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const FVector3 zero{ 0.0f, 0.0f, 0.0f };
+
+		for (const auto& row : {
+			column.engine.CastRow(zero, zero, 2, zero, 30.0f),
+			column.engine.CastRow(zero, zero, 2, kDown, -1.0f),
+			column.engine.CastRow(zero, { nan, 0.0f, 0.0f }, 2, kDown, 30.0f),
+			column.engine.CastRow({ 0.0f, nan, 0.0f }, zero, 2, kDown, 30.0f) })
+		{
+			REQUIRE(row.size() == 2);
+			CHECK_FALSE(row[0].has_value());
+			CHECK_FALSE(row[1].has_value());
+		}
+	}
+
 	TEST_CASE("a ray that starts inside an object meets it at distance 0")
 	{
 		Column column;
