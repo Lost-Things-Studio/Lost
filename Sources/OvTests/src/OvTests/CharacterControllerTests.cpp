@@ -499,6 +499,91 @@ TEST_SUITE("Character controller")
 		CHECK(PositionOf(box).x > boxStart + 0.5f);
 	}
 
+	TEST_CASE("a dynamic body does not push it, whatever its speed, its mass or its force, and a kinematic one does")
+	{
+		for (const float mass : { 0.5f, 20.0f, 500.0f })
+		{
+			CAPTURE(mass);
+			World world;
+			world.AddFloor();
+			auto& character = world.AddCharacter({ 0.0f, kStandingHeight, 0.0f });
+			auto& box = world.AddBox({ 1.5f, kStandingHeight, 0.0f }, { 0.2f, 0.2f, 0.2f }, FQuaternion::Identity, false);
+			box.SetMass(mass);
+			// Straight at it: it would roll around the capsule
+			box.SetLinearFactor({ 1.0f, 0.0f, 0.0f });
+			box.SetAngularFactor(FVector3::Zero);
+			world.Step(kStep);
+			box.SetLinearVelocity({ -5.0f, 0.0f, 0.0f });
+
+			for (int step = 0; step < 60; ++step)
+			{
+				box.AddForce({ -20.0f * mass, 0.0f, 0.0f });
+				world.Step(kStep);
+			}
+
+			CHECK(std::abs(PositionOf(character).x) < 0.001f);
+			CHECK(PositionOf(box).x - 0.2f - kRadius == doctest::Approx(0.0f).epsilon(0.03));
+			CHECK(std::abs(character.GetRealVelocity().x) < 0.001f);
+		}
+
+		World world;
+		world.AddFloor();
+		auto& character = world.AddCharacter({ 0.0f, kStandingHeight, 0.0f });
+		auto& door = world.AddBox({ 1.5f, 1.0f, 0.0f }, { 0.2f, 0.9f, 0.5f });
+		door.SetKinematic(true);
+		door.SetStatic(false);
+
+		for (int step = 1; step <= 60; ++step)
+		{
+			door.GetTransform().SetLocalPosition({ 1.5f - 1.5f * static_cast<float>(step) / 60.0f, 1.0f, 0.0f });
+			world.Step(kStep);
+		}
+		CHECK(PositionOf(character).x < -0.4f);
+	}
+
+	TEST_CASE("a dynamic body that it stands on takes it along, aside or up")
+	{
+		for (const FVector3& way : { FVector3{ 1.0f, 0.0f, 0.0f }, FVector3{ 0.0f, 1.0f, 0.0f } })
+		{
+			CAPTURE(way.y);
+			World world;
+			auto& raft = world.AddBox({ 0.0f, -0.5f, 0.0f }, { 3.0f, 0.5f, 3.0f }, FQuaternion::Identity, false);
+			raft.SetMass(2000.0f);
+			raft.SetLinearFactor(way);
+			raft.SetAngularFactor(FVector3::Zero);
+			auto& character = world.AddCharacter({ 0.0f, kStandingHeight, 0.0f });
+
+			for (int step = 0; step < 120; ++step)
+			{
+				// Faster and faster
+				raft.SetLinearVelocity(way * (static_cast<float>(step) / 60.0f));
+				world.Step(kStep);
+			}
+
+			const FVector3 stands = PositionOf(character) - PositionOf(raft);
+			CHECK(stands.x == doctest::Approx(0.0f).epsilon(0.05));
+			CHECK(stands.y == doctest::Approx(0.5f + kStandingHeight).epsilon(0.02));
+		}
+	}
+
+	TEST_CASE("it goes away from a faster body that comes after it, and along one that is pressed on its side")
+	{
+		World world;
+		world.AddFloor();
+		auto& character = world.AddCharacter({ 0.0f, kStandingHeight, 0.0f });
+		auto& chaser = world.AddBox({ 1.0f, kStandingHeight, 0.0f }, { 0.2f, 0.2f, 0.2f }, FQuaternion::Identity, false);
+		world.Step(kStep);
+
+		for (int step = 0; step < 60; ++step)
+		{
+			chaser.SetLinearVelocity({ -3.0f, 9.81f * kStep, 0.0f });
+			character.SetLinearVelocity({ -1.0f, 0.0f, 0.5f });
+			world.Step(kStep);
+			CHECK(character.GetRealVelocity().x == doctest::Approx(-1.0f).epsilon(0.02));
+			CHECK(character.GetRealVelocity().z == doctest::Approx(0.5f).epsilon(0.02));
+		}
+	}
+
 	TEST_CASE("the settings it is given are kept within their ranges")
 	{
 		World world;

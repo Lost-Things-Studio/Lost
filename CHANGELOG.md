@@ -59,6 +59,10 @@ how under "Changed" and "Removed".
 
 ### Fixed
 
+- **A dynamic body no longer pushes a character controller**: however light, it took it along at its own speed. It stops
+  there as against a wall, and what the blow does to the character is the script's, by `AddImpulse`. A kinematic body, as
+  a door, still pushes it, and what it stands on still takes it along. See
+  [Docs/Physics.md](Docs/Physics.md#character-controllers).
 - **A driven ragdoll drawn past what stops it**: in a frame that falls between two physics steps, each part was moved on
   at its speed for up to a step, an elbow straightened past its range, or a hand thrown into the ground, for a frame. A
   part now stops at the end of its joint's range. Once the root is let go, the body is drawn between the last two steps,
