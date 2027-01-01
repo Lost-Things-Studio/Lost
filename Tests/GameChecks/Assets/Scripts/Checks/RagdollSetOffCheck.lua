@@ -14,8 +14,9 @@ local SPEED = Vector3.new(0, 0, 5)
 -- How fast the time of the game goes, pass after pass: a check has 60 frames a second, which are 30, 60 and 100 a second of it
 local SCALES = { 2, 1, 0.6 }
 
--- When they become ragdolls, and when a pass ends, in seconds of the game
-local STARTS = 0.5
+-- When they become ragdolls, which is between two steps of the physics at the last of the scales, and when a pass ends, in
+-- seconds of the game
+local STARTS = 0.505
 local ENDS = 1.5
 
 -- How far from where the pose has them the hips of the one that goes on may be drawn, at most, and how far those of the other are,
