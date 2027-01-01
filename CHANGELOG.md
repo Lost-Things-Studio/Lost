@@ -41,6 +41,15 @@ how under "Changed" and "Removed".
   `Model::GetSkin`, the triangles that a skinned model keeps in memory for it. The Lua API is now 1.48. See
   [Docs/Animation.md](Docs/Animation.md#rays-through-the-skin).
 
+### Changed
+
+- **Scripts that make many values are faster**: the memory of the scripts has its own allocator, where the values of a size
+  lie together and the first free place is taken again. The scripts of a scene of eight animated characters take 20 to 40 %
+  less time, for 4 MB more. Nothing changes for a project.
+- **`warn` writes to the log**: once a script has turned it on with `warn("@on")`, what scripts say with it is logged as a
+  warning. It went to the console of the process, which a game or the editor does not show. See
+  [Docs/Scripting.md](Docs/Scripting.md).
+
 ### Fixed
 
 - **A driven ragdoll drawn past what stops it**: in a frame that falls between two physics steps, each part was moved on
