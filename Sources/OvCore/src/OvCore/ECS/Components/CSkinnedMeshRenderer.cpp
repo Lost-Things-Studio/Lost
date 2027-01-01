@@ -1338,6 +1338,17 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 		parentPart.push_back(partSettings.parent);
 	}
 
+	if (p_drive.driven)
+	{
+		// It is drawn ahead of its last step, by the time gathered toward the next: it starts as far behind the pose
+		const OvMaths::FVector3 ahead = p_linearVelocity * OVSERVICE(OvPhysics::Core::PhysicsEngine).GetTimeSinceStep();
+
+		for (auto& partSettings : settings)
+		{
+			partSettings.position -= ahead;
+		}
+	}
+
 	auto ragdoll = OVSERVICE(OvPhysics::Core::PhysicsEngine).CreateRagdoll(settings, p_linearVelocity, p_drive.keepMasses);
 	if (!ragdoll)
 	{
@@ -1359,7 +1370,7 @@ bool OvCore::ECS::Components::CSkinnedMeshRenderer::StartRagdoll(const std::vect
 
 		m_ragdoll->SetRootStrength(p_drive.rootStrength);
 		m_ragdoll->SetJointLoad(p_drive.jointLoad);
-		m_ragdoll->SetDriven(true);
+		m_ragdoll->SetDriven(true, p_linearVelocity);
 
 		// The parts hold the pose they start in from the first step on
 		m_skeletonDirty = true;

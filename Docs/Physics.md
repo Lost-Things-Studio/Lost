@@ -337,7 +337,9 @@ the parts from there. The body takes a shove and comes back, sags as it weakens,
   tells one from a passive ragdoll, which goes on as before.
 - **The targets**: each joint turns its part towards the rotation the pose gives it over its parent part; the root, the
   first part, is pulled towards where the pose puts it in the world, in position and rotation. The pose is the one drawn
-  without the ragdoll: the clips, the rotations a script sets in `OnLateUpdate`, the look-ats and the two-bone IK.
+  without the ragdoll: the clips, the rotations a script sets in `OnLateUpdate`, the look-ats and the two-bone IK. A target
+  goes, between two poses, at the speed it had since the last ones; the root's first one goes at the `velocity` given, so that
+  a body that starts at a run runs on.
 - **The drawing**: the root's bone is drawn where its body stands, and each other part's turned as its body is over its
   parent's, at the place the pose gives it there: the bones keep their lengths, even while a shove or a limit leaves
   the bodies apart at their joint. The constraints apply over that pose. A bone a constraint turns is drawn as the

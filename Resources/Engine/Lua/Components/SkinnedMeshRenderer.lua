@@ -306,7 +306,7 @@ function SkinnedMeshRenderer:SetBoneLocalScale(boneIndex, scale) end
 --- the clips, the scripts and the constraints ask, and the pose is drawn from where they stand, the constraints
 --- applying on top of them
 ---@param parts RagdollPart[]
----@param linearVelocity Vector3|nil Of every part at the start, world space
+---@param linearVelocity Vector3|nil Of every part at the start, and of the first target of a driven one's root, world space
 ---@param drive RagdollDrive|nil
 ---@return boolean
 function SkinnedMeshRenderer:StartRagdoll(parts, linearVelocity, drive) end

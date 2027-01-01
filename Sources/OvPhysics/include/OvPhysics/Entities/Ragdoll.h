@@ -171,8 +171,10 @@ namespace OvPhysics::Entities
 		* rotation over its parent part, and the root is pulled towards its target in the world. A driven ragdoll never
 		* sleeps; one that is not driven hangs loose, its motors off
 		* @param p_driven
+		* @param p_linearVelocity how fast the root's first target goes: no velocity can be told from a single target, and one
+		* taken to hold still would brake a ragdoll that starts on the move
 		*/
-		void SetDriven(bool p_driven);
+		void SetDriven(bool p_driven, const OvMaths::FVector3& p_linearVelocity = OvMaths::FVector3::Zero);
 
 		/**
 		* Returns true while the ragdoll is driven

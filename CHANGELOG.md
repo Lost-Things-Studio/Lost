@@ -95,6 +95,10 @@ how under "Changed" and "Removed".
   where the physics have stopped it. See [Docs/Physics.md](Docs/Physics.md).
 - **An interpolated body that a script moves stays there**: moved, then given its size and its mass, it went back to where
   its last step had left it. A pool of bodies that are used again, each with another size, works with `SetInterpolated`.
+- **A driven ragdoll that starts on the move goes on**: for its first frame, its root was pulled to a target that held still,
+  which braked it, and between two physics steps it started ahead of its pose. A body that became a ragdoll at a run was
+  drawn up to 17 cm from where it belonged at 30 frames a second, then caught up. The target now goes at the velocity given to
+  `StartRagdoll`. See [Docs/Physics.md](Docs/Physics.md).
 
 ## [0.1.0] - 2026-12-25
 
