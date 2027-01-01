@@ -57,7 +57,8 @@ how under "Changed" and "Removed".
   [Docs/Physics.md](Docs/Physics.md#bodies-that-a-script-moves).
 - **Boxes that a script asks**: a `BoxSet` holds the pouches that a character wears or the crates of a cart, in groups that go
   with what moves, and tells how deep a limb is in them, and how far a ball has to go to be out of them. What a script
-  moves goes around them without a physical object for each. The Lua API is now 1.53. See
+  moves goes around them without a physical object for each, for a tenth of what it takes in a script. The Lua API is now
+  1.53. See
   [Docs/Physics.md](Docs/Physics.md#boxes-to-go-around).
 
 ### Changed
