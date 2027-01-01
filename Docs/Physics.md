@@ -64,6 +64,9 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
 - A step holds 20,480 contacts at most, between all the bodies awake. Beyond, some are left out and bodies may go through
   one another: an error tells it once in the log. Boxes in a heap make about three each.
 - There can be 65,536 bodies, ragdolls' parts included. A step takes the memory they and their joints need.
+- `Physics.GetUpdateTime()` tells how long the physics took in the frame, in seconds of a real clock: its steps, the
+  character controllers, and what the scripts did as bodies touched. It is known from the fixed update on. A frame without
+  a step takes next to nothing, so measure over many frames, and look at the worst as well as at the mean.
 
 ## Triggers and contacts
 

@@ -5,6 +5,7 @@
 */
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -127,6 +128,32 @@ TEST_SUITE("Physics layers")
 		CHECK_FALSE(engine.DoLayersCollide(3, 2));
 		engine.SetLayersCollide(3, 2, true);
 		CHECK(engine.DoLayersCollide(2, 3));
+	}
+
+	TEST_CASE("the engine tells how long its last update took, and that one alone")
+	{
+		World world;
+		CHECK(world.engine.GetUpdateDuration() == 0.0);
+
+		world.AddBox({ 0.0f, -0.5f, 0.0f }, { 50.0f, 0.5f, 50.0f }, 0);
+
+		for (int box = 0; box < 400; ++box)
+		{
+			world.AddBox({ (box % 20) * 1.5f - 15.0f, 0.5f, (box / 20) * 1.5f - 15.0f }, { 0.5f, 0.5f, 0.5f }, 0, false);
+		}
+
+		const auto start = std::chrono::steady_clock::now();
+		world.engine.Update(4.0f / 60.0f);
+		const double outside = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+		const double stepped = world.engine.GetUpdateDuration();
+
+		CHECK(stepped > 0.0);
+		CHECK(stepped <= outside);
+
+		// Nothing is simulated in this one
+		CHECK(world.engine.Update(0.0f) == 0.0f);
+		CHECK(world.engine.GetUpdateDuration() > 0.0);
+		CHECK(world.engine.GetUpdateDuration() < stepped);
 	}
 
 	TEST_CASE("bodies on layers that ignore each other go through")

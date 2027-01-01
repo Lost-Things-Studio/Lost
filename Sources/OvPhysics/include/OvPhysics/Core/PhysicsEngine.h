@@ -77,6 +77,12 @@ namespace OvPhysics::Core
 		*/
 		float GetTimeSinceStep() const;
 
+		/**
+		* Returns how long the last Update took, in seconds of a real clock: its steps, the characters, and what the
+		* scripts did of the contacts. 0 before the first one
+		*/
+		double GetUpdateDuration() const;
+
 		/* Casts a ray against all Physical Object in the Scene and returns information on what was hit
 		 * @param p_origin
 		 * @param p_end
@@ -178,6 +184,7 @@ namespace OvPhysics::Core
 		std::unique_ptr<Entities::Ragdoll> CreateRagdoll(const std::vector<Settings::RagdollPartSettings>& p_parts, const OvMaths::FVector3& p_linearVelocity, bool p_keepMasses = false);
 
 	private:
+		float Simulate(float p_deltaTime);
 		void PreUpdate();
 		void UpdateCharacters(float p_deltaTime);
 		void PostUpdate();
@@ -205,6 +212,7 @@ namespace OvPhysics::Core
 		std::unique_ptr<ContactListener> m_contactListener;
 		std::unique_ptr<JPH::PhysicsSystem> m_physicsSystem;
 		float m_accumulatedTime = 0.0f;
+		double m_updateDuration = 0.0;
 		bool m_contactsLost = false; // Whether a step ever left contacts out, which is told once
 		uint32_t m_ragdollCount = 0;
 		OvTools::Eventing::ListenerID m_createdListener = 0;

@@ -1377,6 +1377,7 @@ void BindLuaGlobal(sol::state& p_luaState)
 
 			return mask;
 		},
+		"GetUpdateTime", []() { return OVSERVICE(OvPhysics::Core::PhysicsEngine).GetUpdateDuration(); },
 		"CastRay", [querySettings](const OvMaths::FVector3& p_origin, const OvMaths::FVector3& p_direction, float p_distance, const sol::object& p_layerMask, const sol::object& p_includeTriggers)
 		{
 			return sol::as_table(PhysicsWrapper::CastRay(p_origin, p_direction, p_distance, querySettings("CastRay", p_layerMask, p_includeTriggers)));
