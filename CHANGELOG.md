@@ -63,6 +63,10 @@ how under "Changed" and "Removed".
   so are their errors. Nothing changes for a project.
 - **Lua is compiled as one unit**: what its files call of each other, tens of times for each line of a script, is laid in
   place. Scripts take 5 to 9 % less time. Nothing of Lua changes, nor for a project. See `Dependencies/lua/lua_unit.c`.
+- **An interface at rest costs less**: the UI library's controller leaves out of its layout and paint passes what nothing has
+  changed in, and out of its passes over the world what has nothing there. An update of 120 panels takes 0.04 ms of scripts
+  in place of 0.15 where nothing changes, and 0.07 ms in place of 0.16 with twenty models on them. Nothing changes for a
+  project: `InvalidateLayout` and `InvalidatePaint` ask for a pass as before.
 - **`warn` writes to the log**: once a script has turned it on with `warn("@on")`, what scripts say with it is logged as a
   warning. It went to the console of the process, which a game or the editor does not show. See
   [Docs/Scripting.md](Docs/Scripting.md).

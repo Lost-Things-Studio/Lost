@@ -61,6 +61,29 @@ local function ApplyActive(panel)
 	panel.m_PlacedHidden = false
 end
 
+-- Has the layout and the paint passes come to the panel: they leave out one with nothing changed on it nor under
+-- it. The parents of a marked panel are marked too, except over a hidden one, which marks them when it is shown,
+-- and while they are painted (see the controller's Paint)
+local function MarkChanged(panel)
+	panel.m_Changed = true
+
+	local parent = panel.m_Parent
+
+	while parent and parent.m_Changed ~= true do
+		parent.m_Changed = true
+		parent = parent.m_Parent
+	end
+end
+
+-- Has the passes over what is in the world come to the panels that UpdateWorld and PlaceInWorld are for: they leave
+-- out the others. A parent that loses its last one stays marked: it is only walked for nothing
+local function MarkInWorld(panel)
+	while panel and not panel.m_InWorld do
+		panel.m_InWorld = true
+		panel = panel.m_Parent
+	end
+end
+
 local function HasTransform(panel)
 	return panel.m_Rotation ~= 0 or panel.m_ScaleX ~= 1 or panel.m_ScaleY ~= 1
 end
@@ -102,6 +125,10 @@ local function AttachTo(panel, parent)
 	parent:InvalidateLayout()
 	panel:InvalidatePlacement()
 	MarkMoved(panel)
+
+	if panel.m_InWorld then
+		MarkInWorld(parent)
+	end
 end
 
 -- Marking the whole subtree first makes Remove calls made from the callbacks return immediately
@@ -156,6 +183,8 @@ function Panel:Setup(controller, parent)
 	self.m_KeyboardInputEnabled = false
 	self.m_LayoutDirty = true
 	self.m_PaintDirty = true
+	self.m_Changed = true
+	self.m_InWorld = self.UpdateWorld ~= nil or self.PlaceInWorld ~= nil
 	self.m_PlacedHidden = false
 	self.m_Removing = false
 	self.m_Removed = false
@@ -537,12 +566,14 @@ function Panel:InvalidateLayout(layoutNow)
 		self.m_LayoutDirty = false
 	else
 		self.m_LayoutDirty = true
+		MarkChanged(self)
 	end
 end
 
 --- Schedules Paint, which applies the visual state of the panel to its components
 function Panel:InvalidatePaint()
 	self.m_PaintDirty = true
+	MarkChanged(self)
 end
 
 --- Has the controller walk the panel and its parents again in the placement pass, even hidden: it skips
