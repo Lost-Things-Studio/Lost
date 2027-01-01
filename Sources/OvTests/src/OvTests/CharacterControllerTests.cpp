@@ -541,6 +541,44 @@ TEST_SUITE("Character controller")
 		CHECK(PositionOf(character).x < -0.4f);
 	}
 
+	TEST_CASE("it weighs on a dynamic body that it stands on by the share of gravity that it falls with")
+	{
+		for (const float factor : { 0.0f, 0.5f, 1.0f })
+		{
+			CAPTURE(factor);
+			World world;
+			auto& box = world.AddBox({ 0.0f, 2.0f, 0.0f }, { 0.5f, 0.1f, 0.5f }, FQuaternion::Identity, false);
+			box.SetMass(20.0f);
+			auto& character = world.AddCharacter({ 0.0f, 2.1f + kStandingHeight, 0.0f });
+			character.SetGravityFactor(factor);
+
+			const float fall = 9.81f * kStep;
+			world.Step(kStep);
+			CHECK(character.GetGroundObject() == &box);
+			CHECK(box.GetLinearVelocity().y == doctest::Approx(-fall * (1.0f + factor * character.GetMass() / box.GetMass())).epsilon(0.02));
+		}
+	}
+
+	TEST_CASE("one that a script holds up does not throw a light body that comes under it in the air")
+	{
+		World world;
+		world.AddFloor();
+		auto& character = world.AddCharacter({ 0.0f, kStandingHeight + 0.5f, 0.0f });
+		character.SetMass(80.0f);
+		character.SetGravityFactor(0.0f);
+		auto& thing = world.AddBox({ 0.0f, 0.3f, 0.0f }, { 0.04f, 0.05f, 0.015f }, FQuaternion::Identity, false);
+		thing.SetMass(0.09f);
+		thing.SetLinearVelocity({ 0.0f, 3.0f, 0.0f });
+
+		for (int step = 0; step < 60; ++step)
+		{
+			world.Step(kStep);
+			CHECK(thing.GetLinearVelocity().y > -5.0f);
+		}
+
+		CHECK(PositionOf(thing).y > 0.0f);
+	}
+
 	TEST_CASE("a dynamic body that it stands on takes it along, aside or up")
 	{
 		for (const FVector3& way : { FVector3{ 1.0f, 0.0f, 0.0f }, FVector3{ 0.0f, 1.0f, 0.0f } })

@@ -111,7 +111,8 @@ namespace OvPhysics::Entities
 		float GetGroundSnapDistance() const;
 
 		/**
-		* Defines the share of the world's gravity the character falls with (0 floats, 1 falls as a body does)
+		* Defines the share of the world's gravity the character falls with (0 floats, 1 falls as a body does), and weighs with
+		* on the dynamic body it stands on
 		* @param p_factor
 		*/
 		void SetGravityFactor(float p_factor);

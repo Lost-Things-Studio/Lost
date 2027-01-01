@@ -56,7 +56,7 @@ function CharacterController:SetGroundSnapDistance(distance) end
 ---@return number
 function CharacterController:GetGravityFactor() end
 
---- Sets the share of the world's gravity the character falls with (1 by default, 0 floats)
+--- Sets the share of the world's gravity the character falls with, and weighs with on what it stands on (1 by default, 0 floats)
 ---@param factor number
 function CharacterController:SetGravityFactor(factor) end
 

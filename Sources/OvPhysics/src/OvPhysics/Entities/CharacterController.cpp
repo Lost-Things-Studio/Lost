@@ -514,10 +514,12 @@ void OvPhysics::Entities::CharacterController::Step(float p_deltaTime, const JPH
 	updateSettings.mStickToFloorStepDown = -up * m_groundSnapDistance;
 	updateSettings.mWalkStairsStepUp = up * m_stepHeight;
 
+	// The gravity given here is only for its weight, which Jolt lays on what it stands on: one that a script holds up weighs nothing
+	const JPH::Vec3 gravity = m_physicsSystem->GetGravity() * m_gravityFactor;
 	const JPH::RVec3 previousPosition = m_character->GetPosition();
 
 	m_character->SetLinearVelocity(stepVelocity);
-	m_character->ExtendedUpdate(p_deltaTime, m_physicsSystem->GetGravity(), updateSettings, broadPhaseFilter, layerFilter, bodyFilter, shapeFilter, p_allocator);
+	m_character->ExtendedUpdate(p_deltaTime, gravity, updateSettings, broadPhaseFilter, layerFilter, bodyFilter, shapeFilter, p_allocator);
 
 	const JPH::Vec3 realVelocity = JPH::Vec3(m_character->GetPosition() - previousPosition) / p_deltaTime;
 	m_realVelocity = Conversion::ToOvVector3(realVelocity);
