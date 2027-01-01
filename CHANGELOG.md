@@ -61,6 +61,8 @@ how under "Changed" and "Removed".
   the other calls that scripts make by the thousand go straight to the maths library. They take a fifth to four fifths of the
   time they did, and the scripts of a crowd of animated characters 22 to 24 % less. What they give is the same to the bit, and
   so are their errors. Nothing changes for a project.
+- **Lua is compiled as one unit**: what its files call of each other, tens of times for each line of a script, is laid in
+  place. Scripts take 5 to 9 % less time. Nothing of Lua changes, nor for a project. See `Dependencies/lua/lua_unit.c`.
 - **`warn` writes to the log**: once a script has turned it on with `warn("@on")`, what scripts say with it is logged as a
   warning. It went to the console of the process, which a game or the editor does not show. See
   [Docs/Scripting.md](Docs/Scripting.md).
