@@ -108,6 +108,9 @@ how under "Changed" and "Removed".
   `gravity_factor`. One of 80 kg that a script holds up, its factor at 0, threw a thing of 90 g that came under it in the air
   down at 60 m/s, and through the ground. It now weighs by that factor, as it falls. See
   [Docs/Physics.md](Docs/Physics.md#character-controllers).
+- **Two runs of a game that do the same**: `pairs` went over the strings of a table in another order in each process, so
+  that sums over them, and then all that moves by them, were not quite the same from one run to the next. The order is now
+  the same in every process. See [Docs/Scripting.md](Docs/Scripting.md#update-order-and-time).
 
 ## [0.1.0] - 2026-12-25
 

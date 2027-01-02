@@ -158,6 +158,10 @@ binding.
   - the callbacks live with the Lua state, like the modules: they outlive a scene change, and the editor drops them
     when play starts and stops. They run only while the scene plays.
   - The standard library's timers and tweens run this way, in `LateUpdate` (see [Standard library](StandardLibrary.md)).
+- **Two runs that do the same**: given the same steps of time (`OvGame --frame-time`) and the same input, scripts do the same in
+  every run on a machine, to the last digit. `pairs` goes over the strings of a table in an order of its own, which is the same in each
+  process. Two things still differ: `math.random`, until a script gives it a seed with `math.randomseed`, and the order of
+  `pairs` over keys that are tables, actors or functions, which follows from where they are in memory.
 - **The game's end**: `Events.AddQuit(callback[, owner])` calls a function once, with nothing, as the game ends:
   - a built game quitting (`Application.Quit`) or its window closed, the end of `OvGame --frames`, a game stopped in the
     editor, or the editor closed during one;
