@@ -25,6 +25,7 @@ It covers:
 | PNG writer | An image reads back pixel for pixel, CRCs and Adler-32 included, over one or several deflate blocks |
 | Save storage | The paths a script may name, writing and reading, the errors, the limits, links never followed |
 | Lua Json, Lua Storage | The bindings in a bare Lua state: round trips, refused values, the project's limits, the sandbox |
+| Lua tables | `pairs` over the same strings in the same order in every Lua state |
 | Project settings | Layer names and ignored pairs, the save folder's name, the runtime limits and their ranges |
 | Physics layers, queries, engine | Layers by name, bodies that go through each other, two bodies alone told to, at rest or not, and for as long as both last, casts and overlaps on a column of boxes, a second engine, the time an update simulates (whole steps, ten at most), a step that leaves contacts out telling it once, a crowd of 200 ragdolls |
 | Physics debris | Debris resting on static and kinematic bodies, through a dynamic body and other debris; no event and no query meeting it, until it is an ordinary body again |

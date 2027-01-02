@@ -140,3 +140,39 @@ TEST_SUITE("Lua Storage")
 		CHECK_FALSE(std::filesystem::exists(folder.GetPath().parent_path() / "escape.json"));
 	}
 }
+
+TEST_SUITE("Lua tables")
+{
+	TEST_CASE("pairs goes over the same strings in the same order in every state")
+	{
+		const auto list = []
+		{
+			sol::state lua;
+			lua.open_libraries(sol::lib::base, sol::lib::table);
+
+			const auto result = lua.safe_script(R"(
+				local tNames, tOrder = {}, {}
+
+				for i = 1, 200 do
+					tNames["name" .. i] = i
+				end
+
+				for sName in pairs(tNames) do
+					tOrder[#tOrder + 1] = sName
+				end
+
+				return table.concat(tOrder, " ")
+			)", sol::script_pass_on_error);
+
+			REQUIRE(result.valid());
+			return result.get<std::string>();
+		};
+
+		const std::string first = list();
+
+		for (int state = 0; state < 4; ++state)
+		{
+			CHECK(list() == first);
+		}
+	}
+}

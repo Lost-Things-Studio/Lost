@@ -13,6 +13,12 @@
 #include "lprefix.h"
 #include "luaconf.h"
 
+/*
+** Where a string is in a table follows from this number, and so does the order that pairs goes over them in. Lua draws one
+** for each process, from the clock and from addresses: the same scripts would not do quite the same in two runs of a game.
+*/
+#define luai_makeseed(L)	((void)(L), 0u)
+
 /* What the files of Lua share is for this unit alone */
 #undef LUAI_FUNC
 #undef LUAI_DDEC
