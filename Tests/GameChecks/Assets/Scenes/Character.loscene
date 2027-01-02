@@ -56,6 +56,7 @@
                             <step_height>0.25</step_height>
                             <ground_snap_distance>0.2</ground_snap_distance>
                             <push_strength>150</push_strength>
+                            <obstacle_mass>2.5</obstacle_mass>
                         </data>
                     </component>
                 </components>

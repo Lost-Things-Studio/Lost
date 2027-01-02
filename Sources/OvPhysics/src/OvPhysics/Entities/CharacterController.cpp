@@ -37,13 +37,13 @@ namespace
 	constexpr float kMinimumMass = 0.001f;
 
 	/**
-	* A character's sweeps go through its own body, through debris, through what it was told to go through, and through
-	* ragdolls when the settings ask it
+	* A character's sweeps go through its own body, through debris, through what is too light to be an obstacle, through what
+	* it was told to go through, and through ragdolls when the settings ask it
 	*/
 	class CharacterBodyFilter final : public JPH::BodyFilter
 	{
 	public:
-		CharacterBodyFilter(const OvPhysics::Entities::PhysicalObject& p_character, const JPH::BodyID& p_ownBody, bool p_ignoreRagdolls) :
+		CharacterBodyFilter(const OvPhysics::Entities::CharacterController& p_character, const JPH::BodyID& p_ownBody, bool p_ignoreRagdolls) :
 			m_character(p_character),
 			m_ownBody(p_ownBody),
 			m_ignoreRagdolls(p_ignoreRagdolls)
@@ -64,11 +64,11 @@ namespace
 			}
 
 			const auto& object = *reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_body.GetUserData());
-			return !object.IsDebris() && !m_character.IsIgnoring(object);
+			return !object.IsDebris() && m_character.IsObstacle(object) && !m_character.IsIgnoring(object);
 		}
 
 	private:
-		const OvPhysics::Entities::PhysicalObject& m_character;
+		const OvPhysics::Entities::CharacterController& m_character;
 		const JPH::BodyID m_ownBody;
 		const bool m_ignoreRagdolls;
 	};
@@ -225,6 +225,21 @@ void OvPhysics::Entities::CharacterController::SetPushStrength(float p_strength)
 float OvPhysics::Entities::CharacterController::GetPushStrength() const
 {
 	return m_pushStrength;
+}
+
+void OvPhysics::Entities::CharacterController::SetObstacleMass(float p_mass)
+{
+	m_obstacleMass = std::isfinite(p_mass) ? std::max(p_mass, 0.0f) : m_obstacleMass;
+}
+
+float OvPhysics::Entities::CharacterController::GetObstacleMass() const
+{
+	return m_obstacleMass;
+}
+
+bool OvPhysics::Entities::CharacterController::IsObstacle(const PhysicalObject& p_object) const
+{
+	return p_object.IsStatic() || p_object.IsKinematic() || p_object.GetMass() >= m_obstacleMass;
 }
 
 void OvPhysics::Entities::CharacterController::AddForce(const OvMaths::FVector3& p_force)

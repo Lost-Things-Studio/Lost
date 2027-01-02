@@ -197,6 +197,10 @@ time. Above 60 FPS, some frames make no step and have no `OnFixedUpdate`; below,
   it, and what it stands on takes it along.
 - It weighs on a dynamic body it stands on, a raft or a seesaw, by its `mass` times the gravity it falls with. One whose
   `gravity_factor` is 0, as a script holds it up by itself, weighs nothing there: what its weight does is the script's too.
+- **Light bodies**: every dynamic body is an obstacle by default, a can as a car: one that rolls under a character takes it
+  along, and one that comes up under it lifts it. `SetObstacleMass(mass)` (`obstacle_mass` in a file) has it that only
+  the bodies of at least that mass, in kilograms, stop it, bear it and take it along. Its body shoves the lighter ones out of
+  its way at the speed it goes at, whatever its `push_strength`. They still meet it, and both are told by `OnCollision...`.
 - Its collision layer works as a body's, for what it stands on and walks into. Queries meet it, triggers see it come
   in and go, and it raises collision events with what it touches, static bodies included. Those events come from its
   own moves: standing still, it raises none with a dynamic body that comes to rest against it.

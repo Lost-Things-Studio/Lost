@@ -134,6 +134,24 @@ namespace OvPhysics::Entities
 		float GetPushStrength() const;
 
 		/**
+		* Defines the mass from which a dynamic body is an obstacle to the character, in kilograms (0, every one is). A lighter one
+		* does not stop it, bear it nor move it: the character's body shoves it out of its way
+		* @param p_mass
+		*/
+		void SetObstacleMass(float p_mass);
+
+		/**
+		* Returns the mass from which a dynamic body is an obstacle to the character, in kilograms
+		*/
+		float GetObstacleMass() const;
+
+		/**
+		* Returns whether an object is an obstacle to the character by its mass: one that does not move is, whatever that is
+		* @param p_object
+		*/
+		bool IsObstacle(const PhysicalObject& p_object) const;
+
+		/**
 		* Adds a force, applied over the next physics step
 		* @param p_force
 		*/
@@ -256,6 +274,7 @@ namespace OvPhysics::Entities
 		float m_groundSnapDistance = 0.3f;
 		float m_gravityFactor = 1.0f;
 		float m_pushStrength = 100.0f;
+		float m_obstacleMass = 0.0f;
 
 		OvMaths::FVector3 m_velocity = OvMaths::FVector3::Zero;
 		OvMaths::FVector3 m_realVelocity = OvMaths::FVector3::Zero;

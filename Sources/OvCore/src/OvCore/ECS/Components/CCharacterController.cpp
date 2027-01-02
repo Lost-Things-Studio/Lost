@@ -109,6 +109,16 @@ float OvCore::ECS::Components::CCharacterController::GetPushStrength() const
 	return GetController().GetPushStrength();
 }
 
+void OvCore::ECS::Components::CCharacterController::SetObstacleMass(float p_mass)
+{
+	GetController().SetObstacleMass(p_mass);
+}
+
+float OvCore::ECS::Components::CCharacterController::GetObstacleMass() const
+{
+	return GetController().GetObstacleMass();
+}
+
 OvMaths::FVector3 OvCore::ECS::Components::CCharacterController::GetRealVelocity() const
 {
 	return GetController().GetRealVelocity();
@@ -161,6 +171,7 @@ void OvCore::ECS::Components::CCharacterController::OnSerialize(tinyxml2::XMLDoc
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "ground_snap_distance", GetGroundSnapDistance());
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "gravity_factor", GetGravityFactor());
 	Helpers::Serializer::SerializeFloat(p_doc, p_node, "push_strength", GetPushStrength());
+	Helpers::Serializer::SerializeFloat(p_doc, p_node, "obstacle_mass", GetObstacleMass());
 	Helpers::Serializer::SerializeBoolean(p_doc, p_node, "interpolated", IsInterpolated());
 }
 
@@ -181,6 +192,7 @@ void OvCore::ECS::Components::CCharacterController::OnDeserialize(tinyxml2::XMLD
 	readFloat("ground_snap_distance", GetGroundSnapDistance(), &CCharacterController::SetGroundSnapDistance);
 	readFloat("gravity_factor", GetGravityFactor(), &CCharacterController::SetGravityFactor);
 	readFloat("push_strength", GetPushStrength(), &CCharacterController::SetPushStrength);
+	readFloat("obstacle_mass", GetObstacleMass(), &CCharacterController::SetObstacleMass);
 
 	int layer = static_cast<int>(GetCollisionLayer());
 	Helpers::Serializer::DeserializeInt(p_doc, p_node, "collision_layer", layer);
@@ -202,6 +214,7 @@ void OvCore::ECS::Components::CCharacterController::OnInspector(OvUI::Internal::
 	Helpers::GUIDrawer::DrawScalar<float>(p_root, "Mass", std::bind(&CCharacterController::GetMass, this), std::bind(&CCharacterController::SetMass, this, std::placeholders::_1), 0.1f, 0.f, 10000.f);
 	Helpers::GUIDrawer::DrawBoolean(p_root, "Interpolated", std::bind(&CCharacterController::IsInterpolated, this), std::bind(&CCharacterController::SetInterpolated, this, std::placeholders::_1));
 	Helpers::GUIDrawer::DrawScalar<float>(p_root, "Push Strength", std::bind(&CCharacterController::GetPushStrength, this), std::bind(&CCharacterController::SetPushStrength, this, std::placeholders::_1), 1.f, 0.f, 100000.f);
+	Helpers::GUIDrawer::DrawScalar<float>(p_root, "Obstacle Mass", std::bind(&CCharacterController::GetObstacleMass, this), std::bind(&CCharacterController::SetObstacleMass, this, std::placeholders::_1), 0.1f, 0.f, 10000.f);
 
 	DrawCollisionLayer(p_root);
 }

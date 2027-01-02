@@ -118,6 +118,18 @@ namespace OvCore::ECS::Components
 		float GetPushStrength() const;
 
 		/**
+		* Defines the mass from which a dynamic body is an obstacle to the character, in kilograms (0, every one is). A lighter one
+		* does not stop it, bear it nor move it: the character's body shoves it out of its way
+		* @param p_mass
+		*/
+		void SetObstacleMass(float p_mass);
+
+		/**
+		* Returns the mass from which a dynamic body is an obstacle to the character, in kilograms
+		*/
+		float GetObstacleMass() const;
+
+		/**
 		* Returns how fast the character really moved during the last physics step
 		*/
 		OvMaths::FVector3 GetRealVelocity() const;

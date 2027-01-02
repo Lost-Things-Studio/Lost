@@ -68,6 +68,15 @@ function CharacterController:GetPushStrength() end
 ---@param strength number
 function CharacterController:SetPushStrength(strength) end
 
+--- Returns the mass from which a dynamic body is an obstacle to the character, in kilograms
+---@return number
+function CharacterController:GetObstacleMass() end
+
+--- Sets the mass from which a dynamic body is an obstacle to the character, in kilograms (0 by default: every one is). A lighter
+--- one does not stop it, bear it nor move it: the character's body shoves it out of its way
+---@param mass number
+function CharacterController:SetObstacleMass(mass) end
+
 --- Returns how fast the character really moved during the last physics step: against a wall, 0 into it
 ---@return Vector3
 function CharacterController:GetRealVelocity() end

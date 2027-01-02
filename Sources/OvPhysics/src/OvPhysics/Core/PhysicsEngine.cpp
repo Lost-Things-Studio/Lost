@@ -117,6 +117,19 @@ namespace
 	}
 
 	/**
+	* Returns whether the controller of a character, one of two physical objects in contact, says that it touches the other one:
+	* it knows nothing of what is no obstacle to it
+	*/
+	bool IsToldByCharacter(const JPH::Body& p_body, const JPH::Body& p_other)
+	{
+		return
+			IsCharacterBody(p_body) &&
+			reinterpret_cast<const OvPhysics::Entities::CharacterController*>(p_body.GetUserData())->IsObstacle(
+				*reinterpret_cast<const OvPhysics::Entities::PhysicalObject*>(p_other.GetUserData())
+			);
+	}
+
+	/**
 	* A piece of debris rests on the world but goes through the living, and nothing ever meets it
 	*/
 	bool IsDebrisBody(const JPH::Body& p_body)
@@ -378,7 +391,7 @@ private:
 		}
 
 		// A character's controller reports what it touches, but triggers see its body
-		if ((IsCharacterBody(p_body1) || IsCharacterBody(p_body2)) && !p_body1.IsSensor() && !p_body2.IsSensor())
+		if ((IsToldByCharacter(p_body1, p_body2) || IsToldByCharacter(p_body2, p_body1)) && !p_body1.IsSensor() && !p_body2.IsSensor())
 		{
 			return;
 		}
